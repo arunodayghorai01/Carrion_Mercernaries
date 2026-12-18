@@ -1,0 +1,290 @@
+# The Carrion Company — Future features and development notes
+
+**Planning baseline · 18 December 2026**
+**Current build** — v0.0.1 Iron and Blood, a playable single-player duel.
+**Next proposed milestone** — Finish a small squad battle that can be replayed from a seed.
+
+Use this document to decide what to build and to keep design questions beside the features they affect. The [roadmap](../ROADMAP.md) gives the sequence. The [project log](../log.md) records actual changes. Version targets and priorities below are proposals, with no committed dates.
+
+## What is built and what is left
+
+**The playable loop is choose equipment → fight one opponent → review the log → rematch.** You can fight a regular enemy or either boss. The original Blood and Mud goal is six allies against eight enemies. No roster, injuries, equipment or world events carry into another battle yet.
+
+**Scope of this review** — Local Windows build checked against the supplied 17-section game design on 18 December 2026. All 38 automated tests passed. This is a local development snapshot, not a release certification. The counts below cover the 30 prototype checklist items in section 16. They do not measure total project completion or effort.
+
+| Prototype area | Built | Partial | Open | Total |
+|---|---:|---:|---:|---:|
+| Graphics | 4 | 3 | 0 | 7 |
+| Combat | 5 | 1 | 3 | 9 |
+| Artificial intelligence | 1 | 0 | 6 | 7 |
+| Interface | 4 | 1 | 2 | 7 |
+| **Total** | **14** | **5** | **11** | **30** |
+
+**Built** means the requested behaviour is available in the current duel. **Partial** means a named part is missing. **Open** means the player cannot use the feature yet. A test simulation, a design note or an empty package alone does not count as playable.
+
+### Blood and Mud checklist
+
+| Graphics | State | Evidence and remaining work |
+|---|---|---|
+| 1920 × 1080 target | Partial | The resizable window starts at 1152 × 648 and scales a 1280 × 720 canvas. Verify clarity, input and frame times at 1080p. REL-01 |
+| Isometric hex battlefield | Built | Fixed projected 20 × 16 grid with 320 hexes, including 24 impassable rocks. |
+| Animated pixel-art soldiers | Built | Original layered fighters, directional movement and distinct boss designs. |
+| Camera movement and zoom | Built | Pan, scroll zoom, full-field view and refocus. |
+| Blood and particles | Partial | Impact sparks and floating damage are visible. Blood spray, stains and persistent debris remain. UX-01 |
+| Attack and death animations | Partial | Weapon and skill tracks animate through contact. Death switches to a fallen pose. Add a timed collapse and verify the final frame. UX-01 |
+| Grimdark interface | Built | Dark armoury, equipment previews, tactical HUD and action icons. |
+
+| Combat | State | Evidence and remaining work |
+|---|---|---|
+| Six friendly mercenaries | Open | One player fighter. Add team rosters, deployment and control of six. BAT-01, BAT-02 |
+| Eight enemy soldiers | Open | One opposing fighter. Add enemy deployment and eight independent activations. BAT-01, AI-01 |
+| Procedurally generated terrain | Open | The map layout is fixed. Seeded decoration does not change traversable terrain. MAP-01 |
+| Turn-based action system | Built | Player and opponent alternate. AP, guard, skill cooldowns and end turn work. |
+| Movement and pathfinding | Built | Weighted shortest routes account for surface, elevation, occupants and rocks. |
+| Melee and ranged combat | Built | Weapon reach, projectile attacks, hit rolls, armour penetration and blocks. |
+| Health, stamina, armour and morale | Partial | HP, armour and shield durability work. Add stamina, exhaustion, morale checks and recovery. SIM-01 |
+| Permanent casualties within battle | Built | Zero HP ends the duel. Restart creates fresh fighters. Squad casualty handling and campaign death remain separate work. |
+| Victory and defeat | Built | Win, loss, round-limit draw and restart. |
+
+| Artificial intelligence | State | Evidence and remaining work |
+|---|---|---|
+| Autonomous enemy | Built | Local AI evaluates routes, equipment, expected damage, guard and skills against one target. |
+| Toggleable friendly AI | Open | Add delegation and return control at a decision boundary. AI-01 |
+| Personality attributes | Open | Classes and boss passives exist. Add traits that change choices under identical conditions. MEM-01, AI-01 |
+| Target prioritisation | Open | There is only one opponent. Score several visible targets and explain the choice. AI-01 |
+| Flanking | Open | Sprites turn visually. Add mechanical facing, approach selection and rear attacks. TAC-01 |
+| Retreat and panic | Open | Add morale thresholds, escape routes, surrender and outcomes. SIM-01 |
+| AI versus AI spectator mode | Open | Tests can drive both sides. Add player-facing spectator controls and playback. AI-01, UX-01 |
+
+| Interface | State | Evidence and remaining work |
+|---|---|---|
+| Character information panel | Built | Hover the fighter HUD to inspect equipment, protection and skill information. |
+| Turn order display | Partial | Round and active side are shown. Add an upcoming activation queue and remove defeated actors. BAT-01, BAT-02 |
+| Action bar | Built | Costs, hotkeys, availability, cooldowns and a sixth slot for Spearwall. |
+| Combat log | Built | L opens a scrollable record of actions, hits, damage and conditions. |
+| Movement and attack indicators | Built | Reachable hexes, route cost, threatened hexes, hit probability and damage previews. |
+| Battle speed controls | Open | Add deliberate pause, normal and accelerated playback. UX-01 |
+| Post-battle casualty report | Open | The result screen gives the outcome. Add names, wounds, deaths, lost gear and recoverable loot. UX-01 |
+
+### Features already built beyond the original checklist
+
+| System | Working in the local build | Remaining scope |
+|---|---|---|
+| Fighters and bosses | Peasant, swordsman, spearman, axeman and archer. Tithebreaker and Fen Warden are enemy-only bosses. F5 reloads the Warden preset in the armoury. | Persistent identities, training, backgrounds, ambitions and personality changes. |
+| Weapons and gear | Short sword, sword, spear, axe, bow and mace. Six armour choices including unarmoured, wooden and iron shields, wear, penetration and slash, pierce and blunt resistance. | Pike, dagger, greatsword, warhammer and crossbow. Add location-specific protection, weapon durability, repairs and ammunition. |
+| Weapon skills | Shield Bash, Feint, Long Thrust, Spearwall, Cleave, Crush and Long Shot. Shoot costs 4 AP at 40% accuracy. Long Shot costs 6 AP at 90%. | Dedicated shield splitting, mace stun, parry, dodge, riposte, formation bonuses and multi-target attacks. |
+| Conditions | Bleeding, off-hand loss, stagger, guard, Spearwall and boss rage. Off-hand loss removes the shield and costs 2 AP each activation. | Stun, unconsciousness, treatment, timed effect icons, detailed injuries and persistence. See [status notes](STATUS_EFFECTS.md). |
+| Terrain | Grass, woods, mud, water, ridges and rocks. Uphill entry costs double and downhill damage is multiplied by 1.5. | Separate elevation from terrain. Add sight, fog of war, friendly fire, cover and weather. |
+| Animation | Idle, walk, turns, weapon swings, bow draw and release, shield bash, hit feedback, guard, equipment changes and fallen poses. | Running, dedicated block and parry motions, dodge, reload, stagger, limp, bleed, surrender, unconsciousness and death transitions. Add independent faces, hair, gloves, boots and accessories. |
+| Environment | Ground shadows, arrow flight, impact sparks and fallen duel sprites. | Dynamic lighting and shadows, rain, fog, snow, dust, smoke, torches, banners, burning structures and persistent battlefield remains. |
+
+### Full game delivery status
+
+These rows use the version goals in section 15 of the supplied design. Some later systems have working pieces in the duel. Version numbers describe scope, not shipped releases.
+
+| Target | State | What remains to reach the design goal |
+|---|---|---|
+| v0.1 · Tactical prototype | Partial | Complete the 16 partial or open checklist items above. Preserve the quick duel for regression testing. |
+| v0.2 · Advanced AI | Partial | Add delegated, commander and spectator controls. Implement hold, cautious advance, shield wall, charge, escort, flank, leadership targeting, rescue, capture, withdrawal and last stands. Differentiate militia, bandits, professionals, knights, archers, mercenaries, cultists, wolves, undead and commanders. |
+| v0.3 · Equipment, injuries and progression | Partial | Add experience, physical and mental attributes, body locations, permanent injuries, trauma, rehabilitation, death records and retirement into noncombat roles. |
+| v0.4 · Company management | Open | Recruit, train and pay soldiers. Manage food, water, gold, medicine, ammunition, materials, horses, prisoners and gear. Add cooking, scouting, hunting, treatment, repair, gambling, drinking, worship, funerals and discipline. Model theft, desertion, infighting and mutiny. |
+| v0.5 · Procedural world | Open | Generate regions, settlements, monasteries, ruins, roads, rivers, mountains and swamps. Add travel time, day and night, weather, seasons, caravans, bandit camps and monster territories. |
+| v0.6 · Economy and contracts | Open | Add prices, shortages, negotiation and group-specific reputation. Start with escorts and bounties, then village defence, monster hunts, military service, sieges, rescue, bandit camps, rebellions, assassination, debt collection and exploration. |
+| v0.7 · Memories and relationships | Open | Generate backgrounds, social attributes and evolving traits. Store friendships, family ties, rivalries, grief and grudges. Test the brothers scenario through refusal, desertion and a later encounter. |
+| v0.8 · Politics and warfare | Open | Simulate kingdoms, noble houses, religious orders, cults, rival companies, wars, ownership changes, recruitment, plagues, refugees, poverty-driven banditry and village recovery. |
+| v0.9 · Fortress | Open | Construct barracks, armoury, smithy, infirmary, training grounds, stables, granary, tavern, prison, chapel, towers, walls, cemetery, command hall and market. Add officers, sieges, territorial control, allegiance, trade and independent rule. |
+| v1.0 · Sandbox campaign | Open | Join the full loop from recruitment and contracts through loot, burial, upkeep and expansion. Preserve the company after commander death. Test growth from 3–6 survivors toward 100+ soldiers before adopting final scale targets. |
+
+### Technical evidence and gaps
+
+- **Running** — Python and Pygame-ce power the offline Windows duel. [Game loop](../main.py), [rules](../src/carrion/combat/duel.py), [gear](../src/carrion/combat/gear.py), [AI](../src/carrion/ai/duelist.py), [animation](../src/carrion/animation/attacks.py) and [action bar](../src/carrion/ui/action_bar.py) are implemented. Movement uses Dijkstra-style weighted search. The [Warden preset](../data/fen_warden.json) is editable JSON.
+- **Still needed** — Stable company IDs, SQLite saves and migrations, world generation, wider content definitions, squad planning, sound playback and a tested standalone Windows distribution. The current launcher uses a Python environment.
+- **Evaluate when needed** — A*, influence maps, behaviour trees, NumPy, noise libraries, ModernGL and dedicated art tools are design options. Choose them against measured needs.
+- **Verification** — Run the [setup and test commands](../README.md). Check presentation separately. Automated tests cover rules and animation behaviour but cannot establish visual quality, 1080p performance or campaign readiness.
+
+### Recommended next build
+
+1. **BAT-01 and BAT-02** — Complete a fixed two-versus-two battle with explicit actor IDs, target selection and visible turn order. Verify that a surviving ally continues after the first death.
+2. **MAP-01 and AI-01** — Add seeded deployment and AI control for either side. Expand to six versus eight after the small battle works.
+3. **UX-01** — Add speed controls, death transitions and the casualty report. Compare replay results at each speed.
+
+The original prototype also requests stamina, personality, flanking and panic. The queue below currently schedules these across later milestones. Keep them open against v0.1 until implemented or explicitly deferred by a scope decision.
+
+When changing a status, update its evidence, the counts above and [log.md](../log.md). See [combat rules](COMBAT_RULES.md) for live calculations.
+
+## Development queue
+
+**Next** means the feature supports the first squad battle. **Later** means it depends on an earlier playable system. **Explore** means the design still needs a decision. Every item starts as proposed unless its entry names existing work. Role names refer to the [team directory](TEAM.md).
+
+| ID | Feature | Priority | Proposed target | Depends on |
+|---|---|---|---|---|
+| BAT-01 | Multiple fighters and turn order | Next | First skirmish | Existing duel |
+| BAT-02 | Selection, targeting and action bar | Next | First skirmish | BAT-01 |
+| MAP-01 | Seeded battlefield and deployment | Next | First skirmish | Existing terrain |
+| AI-01 | Enemy squads, delegated allies and spectator mode | Next | First skirmish | BAT-01, BAT-02 |
+| UX-01 | Battle playback and casualty report | Next | First skirmish | BAT-01 |
+| TAC-01 | Facing, formations and reactions | Later | v0.2 | BAT-01, AI-01 |
+| MAP-02 | Elevation, sight and cover | Later | v0.2 | MAP-01, BAT-02 |
+| SIM-01 | Stamina, morale and retreat | Later | v0.2 | BAT-01, AI-01 |
+| FX-01 | Status effects and treatment | Later | v0.3 | Existing duel, BAT-02 for squad UI |
+| GEAR-01 | Body locations, injuries and equipment | Later | v0.3 | FX-01, UX-01 |
+| SAVE-01 | Persistent company and saves | Later | v0.3 | BAT-01, UX-01 |
+| CAMP-01 | Recruitment, upkeep and camp | Later | v0.4 | GEAR-01, SAVE-01 |
+| WORLD-01 | Travel and a changing region | Later | v0.5 | MAP-01, CAMP-01 |
+| JOB-01 | Contracts, markets and reputation | Later | v0.6 | WORLD-01 |
+| MEM-01 | Memories, loyalty and succession | Later | v0.7 | SAVE-01, CAMP-01, JOB-01 |
+| POL-01 | Factions, wars and rival companies | Later | v0.8 | WORLD-01, JOB-01, MEM-01 |
+| FORT-01 | Stronghold and sieges | Later | v0.9 | POL-01, CAMP-01 |
+| REL-01 | Offline distribution, accessibility and performance | Later | v1.0 | Playable campaign |
+
+## First skirmish
+
+### BAT-01 · Multiple fighters and turn order
+
+**Player goal** — Fight alongside another mercenary, choose which threat to engage and continue after a casualty.
+
+**First pass** — Use a fixed two-versus-two scenario. Give each fighter a stable ID, team, position and activation state. Replace assumptions about exactly two fighters in combat resolution, pathfinding, AI, HUD and animation. Keep movement and attack requests separate from rendering. Expand to six mercenaries against eight bandits after the small scenario passes.
+
+**Development notes** — Start in `src/carrion/combat/duel.py` and `main.py`. The current opponent lookup assumes one other fighter. A command should identify its actor and target explicitly. Record the order of reactions, deaths and turn changes so the renderer can play them in sequence.
+
+**Acceptance checks**
+
+- [ ] Two allies cannot share a hex, attack a dead opponent or spend each other's AP.
+- [ ] A fighter killed before activation is skipped. The death of the first player unit does not end the battle while an ally can fight.
+- [ ] Replaying the same seed and commands produces the same event order and final state.
+- [ ] Existing one-versus-one weapon, terrain and boss tests still pass.
+
+**Decision** — Choose initiative order or alternating team activations. Define how ties and simultaneous defeat resolve before exposing turn order in the HUD.
+
+### BAT-02 · Selection, targeting and action bar
+
+**Player goal** — Know who is acting, what they can do and exactly who will be hit.
+
+**First pass** — Select the current fighter, highlight legal targets, preview AP, hit chance, shield block and HP damage, then issue a command. Preserve direct clicks in duels. In squad battles, selecting a targeted skill should request a target before spending AP. Keep defensive actions immediate.
+
+**Acceptance checks**
+
+- [ ] Cancel targeting without consuming AP or a cooldown. Switching focus clears stale previews.
+- [ ] Hovering two enemies with different armour shows the correct forecast for each.
+- [ ] Disabled actions explain the cause. Mouse and keyboard select the same actions.
+- [ ] At 1280 × 720, a six-slot spear bar, status icons and turn order remain readable.
+
+### MAP-01 · Seeded battlefield and deployment
+
+**First pass** — Retain the fixed test map. Add a second option that generates a 20 × 16 field using a visible seed. Reserve opposite deployment areas, then place rocks, woods, water, mud and ridges. Validate reachability and use a known-good fallback if generation repeatedly fails.
+
+**Acceptance checks** — Across 100 seeds, provide six and eight distinct legal starts, at least one connected route between teams and no isolated deployment hex. Record failed seeds. A given seed must reproduce terrain and starts independently of attack rolls.
+
+### AI-01 · Enemy squads and delegated allies
+
+**First pass** — Score legal targets using expected damage, danger, orders and movement cost. Allow direct control, delegation of one ally and full spectator mode. Start with hold position, protect an ally and advance. Keep threat calculations limited to visible information.
+
+**Acceptance checks** — Switch control only at a decision boundary. Verify an archer seeks distance, a spearman can protect an approach and a blocked fighter ends its turn. Run 100 seeded battles. Report wins, draws, round caps, illegal actions and stalls separately. Preserve failing seeds for regression tests.
+
+**Decision** — Determine whether a mercenary may disobey a direct command before adding personality-driven exceptions. See [AI design](AI_DESIGN.md).
+
+### UX-01 · Playback, audio and casualty report
+
+**First pass** — Add pause, normal and fast playback. Queue movement, weapon contact, shield breaks, wound feedback and death in resolution order. Add optional impact and terrain sounds, mute controls and silent fallback. Summarise survivors, injuries, fallen fighters, lost gear and recoverable loot.
+
+**Acceptance checks** — Changing speed cannot alter combat results or replay a damage event. The final casualty list agrees with the battle log. A restart clears all pending effects. Verify both with and without an audio device.
+
+## Tactical development
+
+### TAC-01 · Facing, formations and reactions
+
+**Design** — Track mechanical facing separately from the sprite's visual orientation. Prototype rear attacks, directional shield coverage, flanking, zones of control and attacks of opportunity. Add shield walls and coordinated spear lines once a single reaction is predictable.
+
+**Decision** — Define rotation cost, whether allies obstruct movement and how overlapping Spearwalls resolve. Decide whether forced movement can trigger a second reaction.
+
+**Acceptance** — Preview threatened hexes before movement. Resolve each reaction once and stop the path on death, displacement or immobilisation. Test all six directions and prevent pushback loops.
+
+### MAP-02 · Independent elevation, sight and cover
+
+**Design** — Store height independently of surface so a wooded hill or muddy slope is possible. Begin with three levels and preserve existing uphill AP and downhill damage on the legacy field. Trace sight through intermediate hexes for ranged attacks. Consider partial cover, fog of war and weather later.
+
+**Decision** — Decide whether intervening allies block shots, whether friendly fire is possible and whether obscured targets remain visible as last-known positions. Keep fixed bow accuracy unchanged until an explicit balance decision.
+
+**Acceptance** — Test all terrain pairings at equal and different heights. A blocked shot cannot consume AP. Preview, AI and resolution must agree on visibility.
+
+### SIM-01 · Stamina, morale and retreat
+
+**Design** — AP controls one turn. Stamina carries exertion across turns. Track movement, heavy attacks, armour load and recovery. Start morale checks with a nearby ally's death, being surrounded and loss of leadership. Introduce shaken, panic, surrender and orderly retreat in stages.
+
+**Acceptance** — Explain every morale change in the log. Show fatigue costs before an action. A broken unit must be able to flee, surrender or end its turn when exits are blocked. Define whether retreat preserves equipment.
+
+## Wounds, equipment and persistence
+
+### FX-01 · Status effects and treatment
+
+**Design reference** — [Wounds of War](STATUS_EFFECTS.md) holds the full catalogue, proposed percentages, combinations, recovery actions and implementation checklist.
+
+**First pass** — Preserve the six live mechanics in regression tests. Add a common representation for source, target, duration, trigger, resistance, stacking and removal. Pilot **stun** and **bandage** before adding the remaining conditions. Give mace Crush a testable stun roll. Show the skipped activation, remove the effect and restore control. Bandage should be available only to a bleeding fighter.
+
+**Decisions** — Approve stun odds and immunity after recovery, whether repeated bleeding refreshes or worsens, whether treatment consumes supplies and the order of bleed ticks, death, skipped turns and recovery.
+
+**Acceptance** — A stunned fighter skips exactly one activation. Timed effects expire even when a turn is skipped. A lethal bleed ends the activation before AI or player input. The HUD shows source, duration and a legal countermeasure. Restart removes all effects.
+
+### GEAR-01 · Hit locations, wounds and equipment
+
+**First pass** — Add head, torso, arms and legs with visible equipped protection. Keep current off-hand loss until location-specific rules are tested. Separate temporary wounds, treatable injuries and permanent disability. Add a field treatment screen after combat.
+
+**Later options** — Helmets, gloves, boots, hand-specific weapons, aimed attacks, repairs, weapon breakage, hammers, daggers and crossbows. Add corresponding modular sprites, effects and AI evaluations together.
+
+**Acceptance** — Equipment requirements remain valid after injury. A missing hand cannot hold a shield. Broken gear provides no protection. Inspecting a wound explains its cause and gameplay impact. Verify sprite alignment and mirrored poses using the [art guide](ART_DIRECTION.md).
+
+### SAVE-01 · Persistent company and saves
+
+**First pass** — Save named fighters, gear instances, wounds, company inventory, campaign time, seeds and rules version. Use versioned SQLite transactions. Start with saves between battles. Decide on mid-battle saves separately.
+
+**Acceptance** — A load restores identical IDs and ownership. Applying a casualty or reward report twice does not duplicate outcomes. A failed save leaves the prior save readable. Include an upgrade fixture before changing the schema.
+
+## Campaign development
+
+| ID | Smallest playable feature | Acceptance scenario |
+|---|---|---|
+| CAMP-01 | Recruit from a tavern, negotiate wages, buy food, camp and treat a wound. Assign retired veterans to camp jobs. | Advance seven days. Reconcile gold, food and wages, including a shortage. Verify recovery and unpaid morale penalties after loading. |
+| WORLD-01 | Generate one region with three settlements, roads, travel time, weather and encounters. | Take two routes to the same town. Time and supply costs differ predictably. A battle returns the company to the correct position. |
+| JOB-01 | Escort a caravan, collect a bounty and negotiate pay. Track local prices and reputation. | Interrupt a road, create a shortage and escort supplies. Prices recover after delivery. Re-entering town cannot pay twice. |
+| MEM-01 | Record relationships and dated memories. Let the company choose a successor. | Recruit two brothers. One dies. The survivor recognises the responsible faction when it offers work. Explain the grievance before accepting. The founder's death still permits continuation. |
+| POL-01 | Two factions compete over a settlement while a rival company pursues contracts. | Ownership changes without player intervention. Check trade, recruitment and reputation consequences. Preserve named characters when distant armies become tactical units. |
+| FORT-01 | Repair a ruined keep, store supplies, appoint an officer and defend the gate. | Move gear between company and keep without duplication. A lost siege has a defined outcome for garrison, stores and survivors. |
+| REL-01 | Package a Windows build, expose graphics, input and sound settings and collect performance measurements. | Launch offline on a clean machine. Complete a battle, save, reload and restart. Measure frame time and AI decision time on documented hardware. |
+
+See [world simulation](WORLD_SIMULATION.md) and [game design](GAME_DESIGN.md) for campaign intent.
+
+## Ideas to explore
+
+| Idea | Question to answer before scheduling |
+|---|---|
+| Mounted combat and cavalry | Can the battlefield support charges, turning and spear counters without crowding infantry? |
+| Fire, snow, ice, trenches and destructible cover | Which surfaces create meaningful choices without double-counting terrain and status penalties? |
+| Monsters, cults and rare supernatural encounters | What information lets the player prepare for an unfamiliar enemy? |
+| Capture, ransom, burial and battlefield recovery | How much time and risk should recovery cost after victory or retreat? |
+| Company-scale commands and multiple armies | At what roster size do players need formations and officers instead of individual orders? |
+| In-game sprite and boss editor | Can the existing Fen Warden preset be edited, previewed, validated and restored without touching JSON? |
+
+## Feature note template
+
+Copy this section for each new idea. Keep its ID stable when priorities change.
+
+~~~markdown
+### ID · Working title
+State — Proposed / Designing / In development / Verified / Deferred
+Priority and target —
+Owner and dependencies —
+Player decision or problem —
+Current behaviour —
+Smallest playable change —
+Rules, costs, timing and edge cases —
+HUD, controls, sprites and audio —
+AI behaviour and information limits —
+Save data and compatibility —
+Out of scope —
+Open decisions and alternatives —
+Acceptance checks —
+Test scenarios, seeds and evidence —
+Last updated and project log entry —
+~~~
+
+Before implementation, record the scope and unresolved decisions. During development, update the entry and [log every change](../log.md). When verified, move the live rules into the relevant design or controls document and link the evidence. Leave unfinished options here.

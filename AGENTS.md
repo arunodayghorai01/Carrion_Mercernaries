@@ -12,3 +12,8 @@ When delegating, assign a bounded deliverable, writable paths and acceptance tes
 - Document changes to rules, data formats and public interfaces. Include migration tests for save changes.
 - Run the README checks. For visuals inspect native scale and a smaller window. For bugs add a reproducible case. State any checks skipped.
 - Finish with changed paths, evidence and remaining risks. Mark milestones complete only after acceptance checks pass.
+
+## Required project log
+For feature planning, maintain docs/FUTURE_FEATURES.md. Reuse existing feature IDs, record decisions and acceptance checks, and distinguish proposals from verified behaviour.
+
+Read log.md at the start of each task. Record every project change in root log.md before completing work, including fixes, balancing, scripts, assets, configuration, tests and documentation. Include date, affected paths, behaviour, checks and outstanding limitations. Keep earlier entries. The integrator must include delegated work. Use CHANGELOG.md only as a historical summary.

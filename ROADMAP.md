@@ -1,6 +1,8 @@
 # Blood and Mud
 
-## Current phase · Playable duel
+**[Future features and development notes](docs/FUTURE_FEATURES.md)** contains the feature queue, dependencies, acceptance checks and open design decisions. Use this roadmap for milestone order.
+
+## Current phase · v0.0.1 playable duel
 The two-unit demo uses a fixed 320-hex map. Procedural generation remains open.
 
 ## First playable battle
@@ -13,5 +15,7 @@ The two-unit demo uses a fixed 320-hex map. Procedural generation remains open.
 
 ## Campaign sequence
 v0.2 squad tactics → v0.3 lasting injuries and gear → v0.4 recruitment and camp → v0.5 travel → v0.6 contracts and economy → v0.7 memories → v0.8 factions → v0.9 fortress → v1.0 campaign polish.
+
+See [Wounds of War — status effects](docs/STATUS_EFFECTS.md) for deferred v0.3 injury, resistance and recovery ideas.
 
 Reassess scope after the first playable battle.
