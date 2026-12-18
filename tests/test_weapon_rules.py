@@ -27,11 +27,33 @@ def test_wall():
     assert not g.play("wall")
     g.ap = 8
     assert g.play("wall") and g.ap == 2
+    g.rng = Rolls(90, 70, 90, 71)
     g.play("guard")
     event = g.play("move", (8, 7))
     assert event[1] == "repelled" and event[2][-2:] == [(8, 7), (9, 7)]
-    assert b.pos == (9, 7) and b.hp == 7 and g.ap == 2 and not a.wall
-    assert g.play("move", (8, 7)) and b.hp == 7
+    assert b.pos == (9, 7) and b.hp == 7 and g.ap == 2 and a.wall
+    assert g.play("move", (8, 7)) and b.hp == 4 and not a.wall
+
+
+@pytest.mark.parametrize("hit", [90, 91])
+@pytest.mark.parametrize("push", [70, 71])
+def test_wall_independent_rolls(hit, push):
+    g = duel("Spear")
+    a, b = g.fighters
+    b.pos = (9, 7)
+    g.rng = Rolls(hit, push)
+    assert g.play(at(layout(True)[5].center, True))
+    assert a.wall and g.paths() == {a.pos: []}
+    assert entries(g, False)[0][2] == "Braced"
+    assert not g.play("move", (6, 7))
+    assert a.pos == (7, 7) and g.ap == 2
+    g.play("wait")
+    _, action, path, damage = g.play("move", (8, 7))
+    assert action == ("repelled" if push <= 70 else "intercepted")
+    assert b.pos == path[-1] == ((9, 7) if push <= 70 else (8, 7))
+    assert damage == (3 if hit <= 90 else None)
+    assert b.hp == (7 if hit <= 90 else 10)
+    assert g.ap == 6
 
 
 def test_wall_expires():
@@ -41,8 +63,8 @@ def test_wall_expires():
     g.play("wait")
     assert not g.fighters[0].wall
     g.play("wall")
-    g.play("move", (6, 7))
-    assert not g.fighters[0].wall
+    assert not g.play("move", (6, 7))
+    assert g.fighters[0].wall
     assert not duel("Sword").play("wall")
 
 

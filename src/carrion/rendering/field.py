@@ -128,7 +128,18 @@ def pose(positions, moving, route, progress):
     return feet, headings
 
 
-def equipped(i, f, t, walking=False, swing=0, heading=None, *, body_only=False):
+def equipped(
+    i,
+    f,
+    t,
+    walking=False,
+    swing=0,
+    heading=None,
+    *,
+    body_only=False,
+    braced=None,
+    hide_weapon=False,
+):
     if not f.hp:
         t = 0
     left = bool(i) if heading is None else heading.x < 0 or (heading.x == 0 and bool(i))
@@ -139,13 +150,39 @@ def equipped(i, f, t, walking=False, swing=0, heading=None, *, body_only=False):
     suit = f.suit if f.armour else "Unarmoured"
     shield = f.offhand if f.shield else "None"
     sprite = knight(
-        i, t, walking, swing, f.guard, not f.hp, style, suit, shield, f.armour, slope, body_only
+        i,
+        t,
+        walking,
+        swing,
+        f.guard,
+        not f.hp,
+        style,
+        suit,
+        shield,
+        f.armour,
+        slope,
+        body_only,
+        f.wall if braced is None else braced,
+        hide_weapon,
     )
     return pg.transform.flip(sprite, left, False)
 
 
 def knight(
-    i, t, walking, swing, guard, dead, kind, suit, shield, integrity, slope, body_only=False
+    i,
+    t,
+    walking,
+    swing,
+    guard,
+    dead,
+    kind,
+    suit,
+    shield,
+    integrity,
+    slope,
+    body_only=False,
+    braced=False,
+    hide_weapon=False,
 ):
     s = pg.Surface((48, 48), pg.SRCALPHA)
     c = [BLUE, RED][i]
@@ -211,7 +248,7 @@ def knight(
         box(15, 30 + y, 16, 2, INK)
         if integrity * 2 < ARMOUR[suit].durability:
             D.lines(s, INK, False, [(28, 20 + y), (23, 24 + y), (26, 25 + y), (22, 29 + y)], 2)
-    if body_only:
+    if body_only or hide_weapon:
         pass
     elif kind == "Mace":
         tip = (34 + int(swing * 8), 10 + y + int(swing * 14))
@@ -224,6 +261,16 @@ def knight(
         D.lines(s, light, False, [(32, 9 + y), (30 - int(swing * 9), 25 + y), (32, 41 + y)])
         D.line(s, light, (23, 25 + y), (47, 25 + y), 2)
         box(17, 6 + y, 13, 6, dark)
+    elif kind == "Spearman" and braced and not dead:
+        grip = pg.Vector2(34, 26 + y)
+        axis = pg.Vector2(7, -40).normalize().rotate(20)
+        across = axis.rotate(90)
+        tip = grip + axis * 25
+        base = tip - axis * 8
+        D.line(s, INK, grip - axis * 16, base, 4)
+        D.line(s, GOLD, grip - axis * 16, base, 2)
+        D.polygon(s, light, [tip, base - across * 3, base + across * 3])
+        D.polygon(s, steel, [tip, base, base + across * 3])
     elif kind == "Spearman":
         tip = (37 + int(9 * swing), 2 + y + int(20 * swing))
         D.line(s, GOLD, (30 - int(12 * swing), 42 + y), tip, 2)
@@ -254,7 +301,7 @@ def knight(
                 width,
             )
         box(30, 23 + y, 10, 2, GOLD)
-    if not body_only:
+    if not body_only and not hide_weapon:
         box(32, 25 + y, 5, 4, INK)
     if not body_only and shield != "None":
         x = 22 if guard else 11

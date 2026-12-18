@@ -2,6 +2,19 @@
 
 This is the running record of project changes. Add dated entries above the previous work. Preserve the history. The in-game L key opens the separate combat log.
 
+## 2026-12-18 — Spearwall counterattack animation
+
+- Replaced the gold line and dot in main.py with a planted spear thrust in src/carrion/animation/attacks.py. The arm draws back, drives the spear into the entry hex and returns to the brace. Misses angle away. Damage, armour changes and pushback appear at contact. Repelled fighters face the spear while sliding back.
+- Added a weapon visibility option in src/carrion/rendering/field.py to keep the shield visible without drawing two spears. Combat rules and odds are unchanged.
+- Added contact timing and six-direction hit and miss checks in tests/test_animations.py. All 44 tests and Ruff passed. Inspected simulated pushback and stationary frames at 1280×720 and 800×450 in reports/thrust*.png. Live playback speed was not assessed.
+
+## 2026-12-18 — Spearwall stance fix
+
+- Updated src/carrion/combat/duel.py to lock movement for 6 AP until the owner's next turn. Every approach from outside the ring rolls independently for a hit (90%) and one hex of pushback (70%). Armour still mitigates hits. Survivors can retry with remaining AP.
+- Updated main.py, src/carrion/ui/action_bar.py and src/carrion/rendering/field.py to remove movement prompts while braced, tilt the spear forward 20 degrees from idle and show both pushed and stationary reactions.
+- Updated README.md, docs/COMBAT_RULES.md and docs/STATUS_EFFECTS.md. Added threshold, re-entry and movement checks in tests/test_weapon_rules.py.
+- Verified 42 tests and Ruff. Inspected simulated Move → Spearwall → Move clicks at 1280×720 and 800×450 in reports/brace*.png. Verification covers the current two-fighter duel only.
+
 ## 2026-12-18 — v0.0.1 source release preparation
 
 - Set the package version in pyproject.toml and identified the game window as v0.0.1. Reorganised README.md around setup, controls, Fen Warden customisation and verification. Removed obsolete default-enemy guidance.

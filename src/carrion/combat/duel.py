@@ -315,6 +315,8 @@ class Duel:
     def paths(self):
         a, b = self.fighters[self.turn], self.fighters[1 - self.turn]
         paths = {a.pos: []}
+        if a.wall:
+            return paths
         queue = [(0, a.pos)]
         costs = {a.pos: 0}
         while queue:
@@ -341,23 +343,30 @@ class Duel:
             route = self.paths().get(target)
             if not route or cost(start, route) > self.ap:
                 return
-            a.wall = False
+            self.impact = None
             for idx, q in enumerate(route):
                 previous = a.pos
                 self.ap -= entry(TILES[previous], TILES[q])
                 a.pos = q
                 if b.wall and distance(previous, b.pos) > 1 and distance(q, b.pos) == 1:
-                    b.wall = False
-                    self.impact = forecast(b, a).normal
-                    a.hp = max(0, a.hp - self.impact.hp)
-                    a.armour -= self.impact.wear
-                    damage = self.impact.hp
-                    a.pos = previous
-                    route = route[: idx + 1] + [previous]
-                    action = "repelled"
-                    self.log.append(
-                        f"Spearwall: {a.kind} pushed back to {previous}, -{damage} HP, -{self.impact.wear} armour"
-                    )
+                    hit = self.rng.randint(1, 100) <= 90
+                    push = self.rng.randint(1, 100) <= 70
+                    damage = None
+                    if hit:
+                        self.impact = forecast(b, a).normal
+                        damage = min(a.hp, self.impact.hp)
+                        a.hp -= damage
+                        a.armour -= self.impact.wear
+                        a.guard = False
+                    route = route[: idx + 1]
+                    action = "intercepted"
+                    if push and a.hp:
+                        a.pos = previous
+                        route.append(previous)
+                        action = "repelled"
+                    outcome = f"-{damage} HP, -{self.impact.wear} armour" if hit else "miss"
+                    result = "killed" if not a.hp else "pushed back" if push else "held ground"
+                    self.log.append(f"Spearwall: {a.kind} at {q} / {outcome} / {result} at {a.pos}")
                     break
         elif action == "wall":
             if self.wall_block():

@@ -47,8 +47,10 @@ def entries(game: Duel, can_move: bool):
         (
             "Move",
             "2-6 AP / hex",
-            "" if can_move else "No route",
-            "Choose a highlighted hex. Uphill movement costs double.",
+            "Braced" if a.wall else "" if can_move else "No route",
+            "Spearwall locks movement. Guard or end turn."
+            if a.wall
+            else "Choose a highlighted hex. Uphill movement costs double.",
         ),
         (
             basic,
@@ -73,7 +75,7 @@ def entries(game: Duel, can_move: bool):
                 "Spearwall",
                 "6 AP",
                 game.wall_block() if not game.turn else "",
-                "First adjacent entry takes spear damage and is pushed back. Moving cancels the stance.",
+                "Lock position until next turn. Each approach rolls 90% damage chance and 70% pushback by 1 hex.",
             )
         )
     return result
@@ -149,7 +151,10 @@ def draw(s, label, game, mouse, active, can_move, moving, hint):
             accent,
         )
         if hover and active:
-            hint = desc
+            if a.wall and j == 5:
+                hint = "Braced. Each approach rolls 90% to hit and 70% to push back 1 hex. Guard or end turn."
+            else:
+                hint = desc
             if j == 2:
                 hint += f"   /   Range {a.skill.minimum}-{a.skill.reach}   /   2 rounds"
                 if not reason:

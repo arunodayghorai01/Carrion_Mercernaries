@@ -15,6 +15,9 @@ D = pg.draw
 STEEL = (175, 197, 204)
 EDGE = (255, 242, 203)
 WOOD = (142, 86, 49)
+STEP = 0.19
+WALL_DRIVE = 0.30
+WALL_RECOVERY = 0.38
 
 
 @dataclass(frozen=True)
@@ -108,6 +111,43 @@ def blade(s, grip, axis, length, weapon, boss, pole=0):
             D.polygon(s, STEEL, points)
             D.lines(s, INK, True, points, 2)
             D.lines(s, EDGE, False, points[2:], 3)
+
+
+def wall_timing(elapsed: float, entry: int, pushed: bool) -> tuple[float, float]:
+    """Return route progress and seconds relative to spear contact."""
+    phase = elapsed - (entry - 1) * STEP - WALL_DRIVE
+    if phase < -WALL_DRIVE:
+        step = elapsed / STEP
+    elif phase < 0:
+        step = entry + phase / WALL_DRIVE
+    else:
+        step = entry + pushed * ramp(phase, 0, 0.26)
+    return step / (entry + pushed), phase
+
+
+def spearwall_thrust(s: pg.Surface, feet: V, goal: V, phase: float, hit: bool) -> None:
+    """Pivot from the braced grip and slide a rigid spear through the hand."""
+    facing = 1 if goal.x > feet.x else -1
+    shoulder = feet + V(11 * facing, -39)
+    rest = feet + V(20 * facing, -34)
+    upright = V(7 * facing, -40).normalize().rotate(20 * facing)
+    aim = (goal - shoulder).normalize()
+    if not hit:
+        aim = aim.rotate(26 * facing)
+    lower = ramp(phase, -WALL_DRIVE, -0.06) * (1 - ramp(phase, 0.11, WALL_RECOVERY))
+    draw = ramp(phase, -WALL_DRIVE, -0.16) * (1 - ramp(phase, -0.16, 0))
+    drive = ramp(phase, -0.16, 0) * (1 - ramp(phase, 0.04, 0.29))
+    turn = (upright.angle_to(aim) + 180) % 360 - 180
+    axis = upright.rotate(turn * lower)
+    grip = rest.lerp(shoulder + aim * (13 - 10 * draw + 19 * drive), lower)
+    reach = min(77, goal.distance_to(shoulder) - 32)
+    length = 50 + (reach - 50) * drive - 8 * draw
+    elbow = shoulder.lerp(grip, 0.5) + V(-5 * facing, 9) * (1 - drive)
+    shaft(s, shoulder, elbow, STEEL, 7)
+    shaft(s, elbow, grip, STEEL, 7)
+    blade(s, grip, axis, length, "Spear", False, pole=82)
+    D.circle(s, INK, grip, 6)
+    D.circle(s, STEEL, grip, 4)
 
 
 def bow(s, hand, direction, goal, t, special, hit):

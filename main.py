@@ -5,7 +5,15 @@ from secrets import randbits
 import pygame as pg
 
 from carrion.ai.duelist import decide
-from carrion.animation.attacks import animate, track
+from carrion.animation.attacks import (
+    STEP,
+    WALL_DRIVE,
+    WALL_RECOVERY,
+    animate,
+    spearwall_thrust,
+    track,
+    wall_timing,
+)
 from carrion.combat import warden
 from carrion.combat.duel import (
     BOARD,
@@ -184,7 +192,11 @@ def run():
             and not moving_mode
             and not any(route and cost(player.pos, route) <= g.ap for route in g.paths().values())
         ):
-            note = "No reachable hex. Guard or end your turn."
+            note = (
+                "Spearwall active. Guard or end turn."
+                if player.wall
+                else "No reachable hex. Guard or end your turn."
+            )
             action = None
         if action == "move_mode" and ready:
             moving_mode = not moving_mode
@@ -214,9 +226,11 @@ def run():
         if not journal and not anim and not g.over and (g.turn or action):
             if g.turn:
                 action, target = decide(g)
-            if action in ("strike", "skill"):
+            if action in ("strike", "skill", "move"):
                 before = deepcopy(g.fighters)
+            if action in ("strike", "skill"):
                 motion = track(g.fighters[g.turn], action == "skill")
+            braced = [unit.wall for unit in g.fighters]
             anim = g.play(action, target)
             if anim:
                 moving_mode = False
@@ -225,12 +239,15 @@ def run():
                     dmg = g.impact.hp
                 start = t
                 end = t + (
-                    0.19 * (len(path) - 1)
-                    if act in ("move", "repelled")
+                    STEP * (len(path) - 1)
+                    if act == "move"
                     else motion.seconds
                     if act in ("strike", "skill")
                     else 0.62
                 )
+                if act in ("repelled", "intercepted"):
+                    entry = len(path) - 1 - int(act == "repelled")
+                    end = start + STEP * (entry - 1) + WALL_DRIVE + WALL_RECOVERY
                 note = (
                     g.fighters[i].kind
                     + {
@@ -238,8 +255,11 @@ def run():
                         + g.fighters[i].skill.name
                         + (" missed" if dmg is None else f"  /  {dmg} damage"),
                         "move": " advances.",
-                        "wall": " braces. Hold position to repel the next approach.",
-                        "repelled": f" pushed back by Spearwall. -{dmg} HP.",
+                        "wall": " braces in place. Guard or end turn.",
+                        "repelled": " pushed back one hex."
+                        + (" Miss." if dmg is None else f" -{dmg} HP."),
+                        "intercepted": " enters Spearwall."
+                        + (" Miss." if dmg is None else f" -{dmg} HP."),
                         "wait": " ends the turn.",
                         "guard": " braces for the next hit.",
                         "strike": " misses." if dmg is None else f" strikes for {dmg} damage.",
@@ -254,6 +274,8 @@ def run():
                     else (
                         "Attack requires 4 AP and a target in range."
                         if action == "strike"
+                        else "Spearwall active. Guard or end turn."
+                        if player.wall
                         else "Choose a highlighted tile or end your turn."
                     )
                 )
@@ -280,21 +302,28 @@ def run():
                 for q in paths[p]:
                     D.polygon(screen, GOLD, hexagon(q, 0.9), 3)
                 label(str(cost(player.pos, paths[p])) + " AP", *point(p), 16, WHITE, True)
-        moving = i if anim and act in ("move", "repelled") else None
+        moving = i if anim and act in ("move", "repelled", "intercepted") else None
         u = (t - start) / (end - start) if anim else 0
         striking = bool(anim and act in ("strike", "skill"))
         pending = striking and u < motion.contact
-        visible = before if pending else g.fighters
+        counter = bool(anim and act in ("repelled", "intercepted"))
+        if counter:
+            u, phase = wall_timing(t - start, entry, act == "repelled")
+        thrust = counter and phase >= -WALL_DRIVE
+        visible = before if pending or (counter and phase < 0) else g.fighters
         feet, headings = pose([f.pos for f in g.fighters], moving, path if anim else [], u)
-        for owner in visible:
-            if owner.wall:
+        if counter and phase >= 0:
+            headings[i] = feet[1 - i] - feet[i]
+        walls = braced if moving is not None else [unit.wall for unit in visible]
+        for owner, active_wall in zip(visible, walls, strict=True):
+            if active_wall:
                 for tile in adjacent(owner.pos):
                     D.polygon(screen, GOLD, hexagon(tile, 0.88), 3)
         for j in sorted(range(2), key=lambda j: feet[j].y):
             f = visible[j]
             x, y = feet[j]
             c = [BLUE, RED][j]
-            walk = moving == j
+            walk = moving == j and not (counter and phase >= 0)
             if striking and j != i and not pending:
                 reaction = (u - motion.contact) / (1 - motion.contact)
                 if reaction < 0.95:
@@ -346,7 +375,9 @@ def run():
                 if f.boss:
                     D.ellipse(screen, GOLD, (x - 47, y - 11, 94, 30), 2)
                 continue
-            sprite = equipped(j, f, t, walk, 0, headings[j])
+            sprite = equipped(
+                j, f, t, walk, 0, headings[j], braced=walls[j], hide_weapon=thrust and j != i
+            )
             anchor = (137 if f.boss else 86) if f.hp else (100 if f.boss else 53)
             if f.boss and f.hp:
                 D.ellipse(screen, RED if f.enraged else GOLD, (x - 47, y - 11, 94, 30), 2)
@@ -354,15 +385,18 @@ def run():
             if f.hp:
                 D.rect(screen, INK, (x - 32, y + 20, 64, 8))
                 D.rect(screen, c, (x - 30, y + 22, 60 * f.hp / f.stats.hp, 4))
-        if anim and act == "repelled":
-            peak = (len(path) - 2) / (len(path) - 1)
-            thrust = max(0, 1 - abs(u - peak) * (len(path) - 1))
-            if thrust > 0:
-                origin = feet[1 - i] - pg.Vector2(0, 40)
-                tip = origin.lerp(feet[i] - pg.Vector2(0, 38), 0.4 + 0.6 * thrust)
-                D.line(screen, GOLD, origin, tip, 5)
-                D.circle(screen, WHITE, tip, 6)
-                label(f"-{dmg} HP", feet[i].x, feet[i].y - 97, 18, RED, True)
+        if thrust:
+            goal = pg.Vector2(point(path[entry])) - pg.Vector2(0, 50 if visible[i].boss else 38)
+            spearwall_thrust(screen, feet[1 - i], goal, phase, dmg is not None)
+            if phase >= 0:
+                label(
+                    "MISS" if dmg is None else f"-{dmg} HP",
+                    feet[i].x,
+                    feet[i].y - (147 if visible[i].boss else 97) - phase * 55,
+                    18,
+                    RED,
+                    True,
+                )
         if striking:
             goal = feet[1 - i] - pg.Vector2(0, 50 if visible[1 - i].boss else 38)
             animate(screen, i, visible[i], feet[i], goal, u, act == "skill", dmg is not None)
@@ -427,8 +461,14 @@ def run():
             active and any(route and cost(player.pos, route) <= g.ap for route in paths.values())
         )
         hint = (visible[i].skill.name if act == "skill" else visible[i].weapon) if pending else note
+        if counter and phase < 0:
+            hint = "Approaching Spearwall"
         hovered = pick(project(mouse)) if 100 <= mouse[1] < 620 else None
-        if active and hovered:
+        if active and player.wall:
+            hint = (
+                "Spearwall active. Position locked until next turn. Guard (G) or end turn (Space)."
+            )
+        elif active and hovered:
             kind = TILES[hovered]
             hint = f"{kind}   /   {EFFECT[kind]}"
             if hovered in paths and hovered != player.pos:

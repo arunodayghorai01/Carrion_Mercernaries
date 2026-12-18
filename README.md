@@ -30,7 +30,7 @@ Press **Enter** to begin. Your fighter has a teal ring. Move by clicking a highl
 | 3 or S | Weapon skill |
 | 4 or G | Guard and end turn |
 | 5 or Space | End turn |
-| 6 or W | Spearwall with a spear equipped |
+| 6 or W | Spearwall locks your current hex for 6 AP. Guard or end turn. Each approach has a 90% hit chance and an independent 70% chance to push back one hex. |
 | L | Toggle the scrollable battle log |
 | Wheel, arrow keys or right drag | Zoom or pan |
 | F / C | Fit the map / centre on your fighter |

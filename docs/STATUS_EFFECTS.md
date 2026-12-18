@@ -21,7 +21,7 @@ Deferred design notes for the proposed v0.3 injury milestone. The [combat rules]
 | Exhausted | Proposed | Lose 2 AP and 15 accuracy points for 2 turns. Requires a fatigue trigger. | Catch breath, 4 AP |
 | Guarded | Live | Absorb up to 3 damage from the next hit. Guard costs 2 AP and ends the turn. | Consumed on hit or expires next activation |
 | Braced | Proposed | Prevent knockback for 1 turn. Decide whether reactive damage still applies. | Automatic |
-| Spearwall | Live | Spend 6 AP to damage and repel the first approaching enemy entering an adjacent hex. | Trigger, movement or next activation |
+| Spearwall | Live | Spend 6 AP to lock position. Each approach into the adjacent ring has independent chances to hit (90%) and push back one hex (70%). | Owner's next activation |
 | Enraged | Live, bosses only | Half HP or less grants the Tithebreaker +2 base damage and the Fen Warden its configured bonus. | Derived from HP |
 | Focused | Proposed | Add 20 accuracy points to the next attack. | Consume on attempt |
 
