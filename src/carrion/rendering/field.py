@@ -1,11 +1,11 @@
 import math
 import random
-from functools import lru_cache
-from pathlib import Path
 
 import pygame as pg
 
 from carrion.combat.duel import BOARD, ROCKS, TILES
+from carrion.combat.gear import ARMOUR
+from carrion.rendering.tithebreaker import boss_sprite
 
 D = pg.draw
 GOLD = (226, 187, 112)
@@ -114,24 +114,39 @@ def landscape():
     return s
 
 
-@lru_cache
-def peasant():
-    source = pg.image.load(Path(__file__).resolve().parents[3] / "assets/sprites/peasant.png")
-    sprite = source.subsurface((286, 104, 272, 216)).copy().convert_alpha()
-    for key in [(248, 141, 149), (253, 194, 175)]:
-        pg.transform.threshold(sprite, sprite, key, (1, 1, 1, 1), (0, 0, 0, 0), 1, None, True)
-    return pg.transform.scale(sprite, (136, 108))
+def pose(positions, moving, route, progress):
+    """Return foot positions and facing vectors for the current movement segment."""
+    feet = [pg.Vector2(point(p)) for p in positions]
+    if moving is not None:
+        step = progress * (len(route) - 1)
+        k = min(int(step), len(route) - 2)
+        start, end = (pg.Vector2(point(cell)) for cell in route[k : k + 2])
+        feet[moving] = start.lerp(end, step - k)
+    headings = [feet[1] - feet[0], feet[0] - feet[1]]
+    if moving is not None:
+        headings[moving] = end - start
+    return feet, headings
 
 
-def knight(i, t, walking, swing, guard, dead, kind="Swordsman"):
-    if kind == "Peasant":
-        frame = pg.Surface((144, 128), pg.SRCALPHA)
-        lift = abs(int(math.sin(t * 22) * 6)) if walking else round(math.sin(t * 3) * 2)
-        sprite = peasant()
-        if swing or dead or guard:
-            sprite = pg.transform.rotate(sprite, -90 if dead else (8 if guard else -18 * swing))
-        frame.blit(sprite, sprite.get_rect(midbottom=(72, 115 - lift)))
-        return pg.transform.flip(frame, bool(i), False)
+def equipped(i, f, t, walking=False, swing=0, heading=None, *, body_only=False):
+    if not f.hp:
+        t = 0
+    left = bool(i) if heading is None else heading.x < 0 or (heading.x == 0 and bool(i))
+    slope = 0 if heading is None else (1 if heading.y > 0 else -1 if heading.y < 0 else 0)
+    if f.boss:
+        return boss_sprite(f, t, walking, left, slope, body_only)
+    style = "Short sword" if f.arm.style == "Peasant" else f.arm.style
+    suit = f.suit if f.armour else "Unarmoured"
+    shield = f.offhand if f.shield else "None"
+    sprite = knight(
+        i, t, walking, swing, f.guard, not f.hp, style, suit, shield, f.armour, slope, body_only
+    )
+    return pg.transform.flip(sprite, left, False)
+
+
+def knight(
+    i, t, walking, swing, guard, dead, kind, suit, shield, integrity, slope, body_only=False
+):
     s = pg.Surface((48, 48), pg.SRCALPHA)
     c = [BLUE, RED][i]
     dark = [(26, 93, 101), (132, 43, 34)][i]
@@ -162,7 +177,49 @@ def knight(i, t, walking, swing, guard, dead, kind="Swordsman"):
     box(17, 18 + y, 14, 3, c)
     box(15, 8 + y, 3, 9, dark)
     box(29, 21 + y, 7, 6, steel)
-    if kind == "Archer":
+    metal = (142, 162, 173)
+    palette = {
+        "Leather": (141, 84, 49),
+        "Gambeson": (191, 151, 90),
+        "Brigandine": (115, 60, 46),
+        "Chainmail": (103, 119, 126),
+        "Plate": metal,
+    }
+    if suit == "Unarmoured":
+        box(17, 6 + y, 13, 12, (200, 133, 81))
+        box(16, 5 + y, 14, 5, (73, 45, 31))
+        box(25, 12 + y, 3, 2, INK)
+    else:
+        col = palette[suit]
+        box(15, 20 + y, 16, 13, col)
+        box(16, 6 + y, 15, 5, col)
+        if suit == "Plate":
+            box(12, 18 + y, 22, 6, metal)
+            box(12, 18 + y, 22, 2, light)
+            box(25, 22 + y, 2, 9, light)
+            box(16, 10 + y, 16, 2, light)
+            box(19, 3 + y, 7, 3, c)
+        elif suit in ("Brigandine", "Chainmail"):
+            for dy in range(21, 33, 3):
+                for dx in range(16, 31, 3):
+                    box(dx, dy + y, 2, 1, GOLD if suit == "Brigandine" else light)
+        elif suit == "Gambeson":
+            for dx in range(17, 31, 4):
+                box(dx, 20 + y, 1, 13, (112, 77, 42))
+        else:
+            D.line(s, GOLD, (16, 21 + y), (29, 32 + y), 2)
+        box(15, 30 + y, 16, 2, INK)
+        if integrity * 2 < ARMOUR[suit].durability:
+            D.lines(s, INK, False, [(28, 20 + y), (23, 24 + y), (26, 25 + y), (22, 29 + y)], 2)
+    if body_only:
+        pass
+    elif kind == "Mace":
+        tip = (34 + int(swing * 8), 10 + y + int(swing * 14))
+        D.line(s, GOLD, (30, 31 + y), tip, 3)
+        D.circle(s, INK, tip, 6)
+        D.circle(s, metal, tip, 5)
+        D.line(s, light, (tip[0], tip[1] - 5), (tip[0], tip[1] + 5), 2)
+    elif kind == "Archer":
         D.arc(s, GOLD, (20, 9 + y, 23, 33), -1.5, 1.5, 3)
         D.lines(s, light, False, [(32, 9 + y), (30 - int(swing * 9), 25 + y), (32, 41 + y)])
         D.line(s, light, (23, 25 + y), (47, 25 + y), 2)
@@ -187,7 +244,8 @@ def knight(i, t, walking, swing, guard, dead, kind="Swordsman"):
         box(18, 8 + y, 13, 4, dark)
     else:
         angle = 0.18 + swing * 1.55
-        for length, width, col in [(17, 5, INK), (16, 3, light)]:
+        blade = 12 if kind == "Short sword" else 17
+        for length, width, col in [(blade, 5, INK), (blade - 1, 3, light)]:
             D.line(
                 s,
                 col,
@@ -196,17 +254,25 @@ def knight(i, t, walking, swing, guard, dead, kind="Swordsman"):
                 width,
             )
         box(30, 23 + y, 10, 2, GOLD)
-    box(32, 25 + y, 5, 4, INK)
-    if guard or kind in ("Swordsman", "Spearman"):
+    if not body_only:
+        box(32, 25 + y, 5, 4, INK)
+    if not body_only and shield != "None":
         x = 22 if guard else 11
         D.circle(s, INK, (x + 5, 27 + y), 9)
         D.circle(s, GOLD, (x + 5, 27 + y), 8)
-        D.circle(s, dark, (x + 5, 27 + y), 7)
+        D.circle(s, metal if shield == "Iron" else (102, 63, 38), (x + 5, 27 + y), 7)
         box(x + 4, 21 + y, 3, 13, c)
         box(x, 25 + y, 11, 3, c)
         box(x + 4, 26 + y, 3, 3, light)
-    if i:
-        s = pg.transform.flip(s, True, False)
+    if slope < 0:
+        # Show the back of the head and cloak while moving up the field.
+        box(17, 10 + y, 11, 8, steel if suit != "Unarmoured" else (73, 45, 31))
+        box(17, 16 + y, 11, 2, INK)
+        box(18, 19 + y, 9, 6, dark)
+        box(19, 20 + y, 7, 1, c)
+    elif slope > 0:
+        box(20, 13 + y, 10, 2, INK)
+        box(23, 13 + y, 2, 2, steel if suit != "Unarmoured" else (200, 133, 81))
     if dead:
         s = pg.transform.rotate(s, 90)
-    return pg.transform.scale(s, (120, 120))
+    return pg.transform.scale(s, (96, 96))

@@ -1,26 +1,40 @@
 import math
+from copy import deepcopy
 from secrets import randbits
 
 import pygame as pg
 
 from carrion.ai.duelist import decide
+from carrion.animation.attacks import animate, track
+from carrion.combat import warden
 from carrion.combat.duel import (
     BOARD,
     EFFECT,
-    SKILLS,
     TILES,
-    UNITS,
     Duel,
     Fighter,
+    adjacent,
     cost,
     distance,
-    preview,
+    forecast,
 )
-from carrion.rendering.field import BLUE, GOLD, INK, RED, D, hexagon, knight, landscape, point
+from carrion.combat.gear import ARMOUR, SHIELDS
+from carrion.rendering.field import (
+    BLUE,
+    GOLD,
+    INK,
+    RED,
+    D,
+    equipped,
+    hexagon,
+    landscape,
+    point,
+    pose,
+)
+from carrion.ui import action_bar, armoury
 
 WHITE = (238, 228, 199)
 MUTED = (175, 175, 155)
-buttons = [pg.Rect(564 + j * 141, 641, 134, 58) for j in range(5)]
 
 
 def pick(mouse):
@@ -34,7 +48,7 @@ def pick(mouse):
 def run():
     pg.init()
     window = pg.display.set_mode((1152, 648), pg.RESIZABLE)
-    pg.display.set_caption("The Carrion Company  •  Blood and Mud")
+    pg.display.set_caption("The Carrion Company  •  Iron and Blood  v0.0.1")
     screen = pg.Surface((1280, 720))
     hud = screen
     field = landscape()
@@ -52,19 +66,18 @@ def run():
         img = fonts[key].render(msg, True, col)
         screen.blit(img, img.get_rect(center=(x, y)) if center else (x, y))
 
-    choices = ["Swordsman", "Peasant"]
+    design_note = warden.status if warden.status.startswith("Kept") else ""
+    team = [Fighter((7, 7)), Fighter((12, 7), warden.WARDEN)]
 
     def new_game():
-        return Duel([Fighter((7, 7), choices[0]), Fighter((12, 7), choices[1])], seed=randbits(32))
+        return Duel(deepcopy(team), seed=randbits(32))
 
     g = new_game()
+    moving_mode = False
     menu = True
-    cards = [
-        (side, name, pg.Rect(164 + idx * 192, 155 + side * 194, 180, 161))
-        for side in range(2)
-        for idx, name in enumerate(UNITS)
-    ]
-    begin = pg.Rect(475, 545, 330, 51)
+    journal = False
+    scroll = 0
+    begin = pg.Rect(475, 603, 330, 54)
     change = pg.Rect(536, 69, 208, 26)
     anim = None
     note = "Close the distance. Click the raider to strike."
@@ -86,7 +99,7 @@ def run():
         if anim and t >= end:
             anim = None
         player, foe = g.fighters
-        near = distance(player.pos, foe.pos) <= player.stats.reach
+        near = distance(player.pos, foe.pos) <= player.arm.reach
         ready = not (anim or g.turn or g.over)
         action = None
         target = None
@@ -95,11 +108,12 @@ def run():
                 pg.quit()
                 return
             if menu:
-                if e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
-                    m = local(e.pos)
-                    for side, name, rect in cards:
-                        if rect.collidepoint(m):
-                            choices[side] = name
+                if e.type == pg.KEYDOWN and e.key == pg.K_F5:
+                    design_note = warden.reload_design()
+                    team[1] = Fighter(team[1].pos, warden.WARDEN)
+                    continue
+                if e.type == pg.MOUSEBUTTONDOWN and e.button in (1, 3):
+                    armoury.cycle(team, local(e.pos), e.button)
                 if (e.type == pg.KEYDOWN and e.key == pg.K_RETURN) or (
                     e.type == pg.MOUSEBUTTONDOWN
                     and e.button == 1
@@ -118,6 +132,14 @@ def run():
             ):
                 menu = True
                 break
+            if e.type == pg.KEYDOWN and e.key == pg.K_l:
+                journal = not journal
+                scroll = 0
+                continue
+            if journal:
+                if e.type == pg.MOUSEWHEEL:
+                    scroll = max(0, min(len(g.log) - 11, scroll + e.y))
+                continue
             if e.type == pg.MOUSEWHEEL:
                 zoom = max(0.45, min(1.6, zoom * 1.2**e.y))
             if e.type == pg.MOUSEMOTION and e.buttons[2]:
@@ -130,6 +152,9 @@ def run():
                     zoom = 1
                     center.update(point(player.pos))
                 action = {
+                    **dict(zip(range(pg.K_1, pg.K_6), action_bar.ACTIONS, strict=True)),
+                    pg.K_6: "wall",
+                    pg.K_w: "wall",
                     pg.K_r: "reset",
                     pg.K_SPACE: "wait",
                     pg.K_g: "guard",
@@ -147,9 +172,24 @@ def run():
                     and 100 <= m[1] < 620
                     else "move"
                 )
-                for j, rect in enumerate(buttons):
-                    if rect.collidepoint(m):
-                        action = ["strike", "skill", "guard", "wait", "reset"][j]
+                if m[1] >= 620:
+                    action = action_bar.at(m, player.weapon == "Spear")
+                elif m[1] < 100:
+                    action = None
+                elif moving_mode:
+                    action = "move"
+        if (
+            action == "move_mode"
+            and ready
+            and not moving_mode
+            and not any(route and cost(player.pos, route) <= g.ap for route in g.paths().values())
+        ):
+            note = "No reachable hex. Guard or end your turn."
+            action = None
+        if action == "move_mode" and ready:
+            moving_mode = not moving_mode
+            note = "Select a highlighted hex to move." if moving_mode else "Direct control"
+            action = None
         if menu:
             screen = hud
             screen.blit(field, (-640, -360))
@@ -157,58 +197,7 @@ def run():
             veil.fill((13, 18, 20))
             veil.set_alpha(223)
             screen.blit(veil, (0, 0))
-            label("THE CARRION COMPANY", 640, 34, 16, GOLD, True)
-            label("Choose your duel", 640, 79, 40, WHITE, True, True)
-            for side, name, r in cards:
-                c = [BLUE, RED][side]
-                if name == "Peasant":
-                    label(["YOUR MERCENARY", "ENEMY"][side], 164, r.y - 29, 17, c)
-                selected = choices[side] == name
-                D.rect(screen, (44, 55, 55) if selected else (26, 32, 34), r)
-                D.rect(
-                    screen,
-                    c if selected else GOLD if r.collidepoint(mouse) else (74, 73, 62),
-                    r,
-                    3 if selected else 1,
-                )
-                art = knight(side, t, False, 0, False, False, name)
-                art = pg.transform.scale_by(art, 0.72)
-                screen.blit(art, art.get_rect(center=(r.centerx, r.y + 45)))
-                label(name, r.centerx, r.y + 94, 19, c if selected else WHITE, True)
-                stats = UNITS[name]
-                label(
-                    f"{stats.hp} HP    {stats.armour} armour", r.centerx, r.y + 119, 15, MUTED, True
-                )
-                label(
-                    f"{stats.damage} damage    Range {stats.reach}",
-                    r.centerx,
-                    r.y + 140,
-                    15,
-                    GOLD,
-                    True,
-                )
-            for _, name, r in cards:
-                if r.collidepoint(mouse):
-                    info = SKILLS[name]
-                    label(
-                        f"{info.name}   /   {info.ap} AP   /   {info.effect}",
-                        640,
-                        526,
-                        16,
-                        GOLD,
-                        True,
-                    )
-            D.rect(screen, GOLD if not begin.collidepoint(mouse) else WHITE, begin)
-            label("Begin duel    [Enter]", 640, 570, 21, INK, True)
-            label(
-                "Uphill costs double   /   Downhill deals 1.5x damage   /   Woods provide cover",
-                640,
-                639,
-                17,
-                WHITE,
-                True,
-            )
-            label("Hover over a hex during battle to inspect it.", 640, 669, 15, MUTED, True)
+            armoury.draw(screen, label, team, t, mouse, begin, design_note)
             window.fill("black")
             pg.transform.smoothscale(screen, area.size, window.subsurface(area))
             pg.display.flip()
@@ -216,18 +205,32 @@ def run():
         if action == "reset":
             zoom = 1
             center.update(1280, 720)
+            journal = False
+            moving_mode = False
             g = new_game()
             anim = None
             note = "Click a highlighted hex to move or the enemy to attack."
             continue
-        if not anim and not g.over and (g.turn or action):
+        if not journal and not anim and not g.over and (g.turn or action):
             if g.turn:
                 action, target = decide(g)
+            if action in ("strike", "skill"):
+                before = deepcopy(g.fighters)
+                motion = track(g.fighters[g.turn], action == "skill")
             anim = g.play(action, target)
             if anim:
+                moving_mode = False
                 i, act, path, dmg = anim
+                if g.impact and act in ("skill", "strike"):
+                    dmg = g.impact.hp
                 start = t
-                end = t + (0.19 * (len(path) - 1) if act == "move" else 0.62)
+                end = t + (
+                    0.19 * (len(path) - 1)
+                    if act in ("move", "repelled")
+                    else motion.seconds
+                    if act in ("strike", "skill")
+                    else 0.62
+                )
                 note = (
                     g.fighters[i].kind
                     + {
@@ -235,6 +238,8 @@ def run():
                         + g.fighters[i].skill.name
                         + (" missed" if dmg is None else f"  /  {dmg} damage"),
                         "move": " advances.",
+                        "wall": " braces. Hold position to repel the next approach.",
+                        "repelled": f" pushed back by Spearwall. -{dmg} HP.",
                         "wait": " ends the turn.",
                         "guard": " braces for the next hit.",
                         "strike": " misses." if dmg is None else f" strikes for {dmg} damage.",
@@ -242,7 +247,9 @@ def run():
                 )
             else:
                 note = (
-                    g.skill_block()
+                    g.wall_block()
+                    if action == "wall"
+                    else g.skill_block()
                     if action == "skill"
                     else (
                         "Attack requires 4 AP and a target in range."
@@ -273,64 +280,99 @@ def run():
                 for q in paths[p]:
                     D.polygon(screen, GOLD, hexagon(q, 0.9), 3)
                 label(str(cost(player.pos, paths[p])) + " AP", *point(p), 16, WHITE, True)
-        for j in sorted(range(2), key=lambda j: g.fighters[j].pos[1]):
-            f = g.fighters[j]
-            x, y = point(f.pos)
+        moving = i if anim and act in ("move", "repelled") else None
+        u = (t - start) / (end - start) if anim else 0
+        striking = bool(anim and act in ("strike", "skill"))
+        pending = striking and u < motion.contact
+        visible = before if pending else g.fighters
+        feet, headings = pose([f.pos for f in g.fighters], moving, path if anim else [], u)
+        for owner in visible:
+            if owner.wall:
+                for tile in adjacent(owner.pos):
+                    D.polygon(screen, GOLD, hexagon(tile, 0.88), 3)
+        for j in sorted(range(2), key=lambda j: feet[j].y):
+            f = visible[j]
+            x, y = feet[j]
             c = [BLUE, RED][j]
-            swing = 0
-            walk = False
-            if anim:
-                u = (t - start) / (end - start)
-                if j == i and act == "move":
-                    v = u * (len(path) - 1)
-                    k = int(v)
-                    x, y = pg.Vector2(point(path[k])).lerp(point(path[k + 1]), v - k)
-                    walk = True
-                if act in ("strike", "skill"):
-                    if j == i:
-                        swing = math.sin(u * math.pi)
-                        tx, ty = point(g.fighters[1 - j].pos)
-                        if f.kind == "Archer":
-                            arrow = pg.Vector2(x, y - 46).lerp((tx, ty - 46), min(1, u * 1.7))
-                            D.line(
-                                screen,
-                                GOLD,
-                                arrow,
-                                arrow + pg.Vector2(x - tx, y - ty).normalize() * 30,
-                                4,
+            walk = moving == j
+            if striking and j != i and not pending:
+                reaction = (u - motion.contact) / (1 - motion.contact)
+                if reaction < 0.95:
+                    label(
+                        "MISS" if dmg is None else ("BLOCK" if not dmg else "-" + str(dmg)),
+                        x,
+                        y - 110 - reaction * 30,
+                        26,
+                        RED,
+                        True,
+                    )
+                    if g.impact:
+                        if g.impact.shield or g.impact.wear:
+                            for n in range(9):
+                                radius = reaction * 64
+                                dx, dy = math.cos(n * 2.4), math.sin(n * 2.4)
+                                D.line(
+                                    screen,
+                                    GOLD if n % 2 else WHITE,
+                                    (x + dx * radius, y - 54 + dy * radius),
+                                    (x + dx * (radius + 8), y - 54 + dy * (radius + 8)),
+                                    3,
+                                )
+                        if g.impact.wear:
+                            label(
+                                f"-{g.impact.wear} armour",
+                                x,
+                                y - 151 - reaction * 30,
+                                16,
+                                (138, 204, 255),
+                                True,
                             )
-                            D.circle(screen, WHITE, arrow, 4)
-                        else:
-                            x += (tx - x) * 0.26 * swing
-                            y += (ty - y) * 0.26 * swing
-                    elif 0.35 < u < 0.93:
-                        label(
-                            "MISS" if dmg is None else ("BLOCK" if not dmg else "-" + str(dmg)),
-                            x,
-                            y - 110 - u * 30,
-                            26,
-                            RED,
-                            True,
-                        )
-                        if dmg:
-                            x += math.sin(u * 40) * 4
+                        if g.impact.shield:
+                            label(
+                                f"-{g.impact.shield} shield",
+                                x,
+                                y - 130 - reaction * 30,
+                                16,
+                                GOLD,
+                                True,
+                            )
+                    if dmg:
+                        x += math.sin(reaction * math.pi) * headings[i].normalize().x * 10
             x, y = int(x), int(y)
             D.ellipse(screen, INK if f.hp else (86, 29, 22), (x - 43, y - 8, 86, 24))
             if f.hp:
                 D.ellipse(screen, c, (x - 43, y - 8, 86, 24), 3)
-            sprite = knight(j, t, walk, swing, f.guard, not f.hp, f.kind)
-            if point(player.pos)[0] > point(foe.pos)[0]:
-                sprite = pg.transform.flip(sprite, True, False)
-            screen.blit(
-                sprite,
-                (
-                    x - sprite.get_width() // 2,
-                    y - ((110 if f.kind == "Peasant" else 100) if f.hp else 66),
-                ),
-            )
+            if striking and j == i:
+                if f.boss:
+                    D.ellipse(screen, GOLD, (x - 47, y - 11, 94, 30), 2)
+                continue
+            sprite = equipped(j, f, t, walk, 0, headings[j])
+            anchor = (137 if f.boss else 86) if f.hp else (100 if f.boss else 53)
+            if f.boss and f.hp:
+                D.ellipse(screen, RED if f.enraged else GOLD, (x - 47, y - 11, 94, 30), 2)
+            screen.blit(sprite, (x - sprite.get_width() // 2, y - anchor))
             if f.hp:
                 D.rect(screen, INK, (x - 32, y + 20, 64, 8))
                 D.rect(screen, c, (x - 30, y + 22, 60 * f.hp / f.stats.hp, 4))
+        if anim and act == "repelled":
+            peak = (len(path) - 2) / (len(path) - 1)
+            thrust = max(0, 1 - abs(u - peak) * (len(path) - 1))
+            if thrust > 0:
+                origin = feet[1 - i] - pg.Vector2(0, 40)
+                tip = origin.lerp(feet[i] - pg.Vector2(0, 38), 0.4 + 0.6 * thrust)
+                D.line(screen, GOLD, origin, tip, 5)
+                D.circle(screen, WHITE, tip, 6)
+                label(f"-{dmg} HP", feet[i].x, feet[i].y - 97, 18, RED, True)
+        if striking:
+            goal = feet[1 - i] - pg.Vector2(0, 50 if visible[1 - i].boss else 38)
+            animate(screen, i, visible[i], feet[i], goal, u, act == "skill", dmg is not None)
+            x, y = feet[i]
+            D.rect(screen, INK, (x - 32, y + 20, 64, 8))
+            D.rect(
+                screen,
+                [BLUE, RED][i],
+                (x - 30, y + 22, 60 * visible[i].hp / visible[i].stats.hp, 4),
+            )
         screen = hud
         screen.fill(INK)
         crop = view.clip(world.get_rect())
@@ -340,58 +382,53 @@ def run():
         pg.transform.scale(world.subsurface(crop), dest.size, screen.subsurface(dest))
         D.rect(screen, INK, (0, 0, 1280, 99))
         D.line(screen, GOLD, (0, 98), (1280, 98))
-        for j, f in enumerate(g.fighters):
-            x = 32 + j * 891
+        for j, f in enumerate(visible):
+            x = 22 + j * 830
             c = [BLUE, RED][j]
-            label(f.kind.upper() + ["   /   YOU", "   /   ENEMY"][j], x, 12, 19, c)
-            D.rect(screen, (61, 58, 53), (x, 44, 325, 8))
-            D.rect(screen, c, (x, 44, int(325 * f.hp / f.stats.hp), 8))
             label(
-                f"{f.hp} / {f.stats.hp} HP      {f.armour} ARMOUR"
-                + ("     GUARDED" if f.guard else ""),
+                f.kind.upper()
+                + ("   /   BOSS" if f.boss else "   /   YOU" if not j else "   /   ENEMY")
+                + (f"   +{f.bonus} DMG" if f.enraged else "   GUARDED" if f.guard else ""),
                 x,
-                60,
+                6,
                 16,
+                c,
             )
+            label(
+                f"{f.weapon}   /   {f.suit}   /   "
+                + (f"{f.offhand} shield" if f.offhand != "None" else "No shield"),
+                x,
+                29,
+                15,
+                WHITE,
+            )
+            for n, (title, val, cap, col) in enumerate(
+                [
+                    ("HP", f.hp, f.stats.hp, c),
+                    ("Armour", f.armour, ARMOUR[f.suit].durability, (138, 204, 255)),
+                    ("Shield", f.shield, SHIELDS[f.offhand].durability, GOLD),
+                ]
+            ):
+                left = x + 138 * n
+                label(f"{title} {val}/{cap}" if cap else f"{title} --", left, 53, 14, MUTED)
+                D.rect(screen, (59, 60, 56), (left, 79, 120, 6))
+                if cap:
+                    D.rect(screen, col, (left, 79, int(120 * val / cap), 6))
         label("THE CARRION COMPANY", 640, 24, 15, GOLD, True)
-        label("Blood and Mud", 640, 47, 30, WHITE, True, True)
-        label("Change units   [Tab]", 640, 81, 15, GOLD, True)
-        D.rect(screen, INK, (0, 620, 1280, 100))
-        D.line(screen, GOLD, (0, 620), (1280, 620))
-        label(f"ROUND {g.round:02d}", 26, 638, 16, GOLD)
-        label("Duel over" if g.over else ("Enemy turn" if g.turn else "Your turn"), 26, 663, 22)
-        label(f"{g.ap} / 8 AP", 180, 638, 18, BLUE if not g.turn else RED)
-        label("A Attack   |   S Skill   |   G Guard", 298, 640, 14, MUTED)
-        if anim and act == "skill":
-            label(note, 640, 128, 19, GOLD, True)
-        elif buttons[1].collidepoint(mouse):
-            info = player.skill
-            chance, power = preview(player, foe, skill=True)
-            status = g.skill_block() if not g.turn else "Enemy turn"
-            D.rect(screen, INK, (380, 512, 520, 100))
-            D.rect(screen, GOLD, (380, 512, 520, 100), 1)
-            label(
-                f"{info.name}   /   {info.ap} AP   /   Range {info.minimum}-{info.reach}   /   Every 2 rounds",
-                640,
-                531,
-                17,
-                GOLD,
-                True,
-            )
-            label(info.effect, 640, 561, 16, WHITE, True)
-            label(
-                status
-                or f"{chance}% hit   /   {power} before armour   /   {max(0, power - foe.armour)} HP damage",
-                640,
-                590,
-                16,
-                BLUE,
-                True,
-            )
+        label("Iron and Blood", 640, 47, 30, WHITE, True, True)
+        label("Tab   Equipment     |     L   Log", 640, 81, 15, GOLD, True)
+        for side, unit in enumerate(visible):
+            if unit.status:
+                left = 22 + side * 830
+                D.rect(screen, INK, (left, 101, 405, 28))
+                label(unit.status, left + 10, 103, 16, GOLD if unit.wall else RED)
+        active = ready and not anim and not journal
+        can_move = bool(
+            active and any(route and cost(player.pos, route) <= g.ap for route in paths.values())
+        )
+        hint = (visible[i].skill.name if act == "skill" else visible[i].weapon) if pending else note
         hovered = pick(project(mouse)) if 100 <= mouse[1] < 620 else None
-        if ready and not anim and buttons[0].collidepoint(mouse):
-            hovered = foe.pos
-        if hovered and ready and not anim:
+        if active and hovered:
             kind = TILES[hovered]
             hint = f"{kind}   /   {EFFECT[kind]}"
             if hovered in paths and hovered != player.pos:
@@ -399,43 +436,8 @@ def run():
                     f"{kind}   /   {cost(player.pos, paths[hovered])} AP route   /   {EFFECT[kind]}"
                 )
             if hovered == foe.pos:
-                chance, power = preview(player, foe)
-                status = "In range" if near else "Out of range"
-                hint = f"{kind}   /   {status}   /   {chance}% hit   /   {power} before armour"
-            label(hint, 180, 668, 14, WHITE)
-        else:
-            label(note, 180, 668, 13, MUTED)
-        for j, r in enumerate(buttons):
-            on = [ready and near and g.ap >= 4, ready and not g.skill_block(), ready, ready, True][
-                j
-            ]
-            D.rect(screen, (68, 62, 46) if on and r.collidepoint(mouse) else (33, 39, 40), r)
-            D.rect(screen, GOLD if on else (66, 69, 65), r, 1)
-            label(
-                [
-                    "Shoot   4 AP" if player.kind == "Archer" else "Strike   4 AP",
-                    player.skill.name,
-                    "Guard   2 AP",
-                    "End turn",
-                    "Restart",
-                ][j],
-                r.centerx,
-                r.centery - (10 if j == 1 else 0),
-                16,
-                WHITE if on else MUTED,
-                True,
-            )
-            if j == 1:
-                label(
-                    f"Round {player.ready_round}"
-                    if player.ready_round > g.round
-                    else f"S   /   {player.skill.ap} AP",
-                    r.centerx,
-                    r.centery + 12,
-                    13,
-                    GOLD,
-                    True,
-                )
+                hint = forecast(player, foe).summary() if near else f"{kind}   /   Out of range"
+        action_bar.draw(screen, label, g, mouse, active, can_move, moving_mode, hint)
         if g.over and not anim:
             D.rect(screen, INK, (400, 265, 480, 138))
             D.rect(screen, GOLD, (400, 265, 480, 138), 2)
@@ -449,6 +451,50 @@ def run():
                 True,
             )
             label("Press R to fight again", 640, 367, 19, WHITE, True)
+        if journal:
+            D.rect(screen, INK, (124, 119, 1032, 480))
+            D.rect(screen, GOLD, (124, 119, 1032, 480), 2)
+            label("Combat log", 160, 140, 28, WHITE, title=True)
+            label("Wheel to scroll    /    L to close", 865, 153, 16, MUTED)
+            for idx, line in enumerate(
+                list(reversed(g.log))[scroll : scroll + 11] or ["No actions yet."]
+            ):
+                label(line, 160, 201 + idx * 34, 16, WHITE if idx else GOLD)
+        elif mouse[1] < 98 and (mouse[0] < 435 or mouse[0] > 845):
+            j = int(mouse[0] > 640)
+            f = g.fighters[j]
+            x = 22 + 815 * j
+            a = ARMOUR[f.suit]
+            D.rect(screen, INK, (x, 105, 421, 137))
+            D.rect(screen, GOLD, (x, 105, 421, 137), 1)
+            label(
+                f"{f.weapon}   /   {f.arm.family}   /   {f.arm.penetration}% penetration",
+                x + 14,
+                115,
+                16,
+                WHITE,
+            )
+            label(
+                f"{f.suit} intact   /   {a.slash}% slash   {a.pierce}% pierce   {a.blunt}% blunt",
+                x + 14,
+                147,
+                15,
+                MUTED,
+            )
+            label(
+                f"{f.offhand}   /   {SHIELDS[f.offhand].block if f.shield else 0}% block",
+                x + 14,
+                177,
+                16,
+                GOLD,
+            )
+            label(
+                f"{f.skill.name}   /   {f.skill.ap} AP   /   Range {f.skill.minimum}-{f.skill.reach}",
+                x + 14,
+                207,
+                16,
+                WHITE,
+            )
         window.fill("black")
         pg.transform.smoothscale(screen, area.size, window.subsurface(area))
         pg.display.flip()

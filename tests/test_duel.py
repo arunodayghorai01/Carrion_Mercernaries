@@ -20,7 +20,12 @@ def test_field():
 
 def test_victory_replay():
     def replay():
-        g = Duel()
+        g = Duel(
+            [
+                Fighter((7, 7), suit="Unarmoured", offhand="None"),
+                Fighter((12, 7), suit="Unarmoured", offhand="None"),
+            ]
+        )
         events = [g.play("wait")]
         assert g.turn == 1
         events.append(g.play(*decide(g)))
@@ -29,7 +34,7 @@ def test_victory_replay():
         while g.turn:
             events.append(g.play(*decide(g)))
         events.append(g.play("strike"))
-        assert g.over and g.fighters[0].hp == 4
+        assert g.over and g.fighters[0].hp == 2
         assert not g.play("wait")
         return events
 
@@ -50,9 +55,9 @@ def test_guard():
     g.fighters[1].pos = (8, 7)
     g.play("guard")
     g.play("strike")
-    assert g.fighters[0].armour == 1
+    assert g.fighters[0].armour == 44 and g.fighters[0].hp == 9
     g.play("strike")
-    assert g.fighters[0].hp == 7
+    assert g.fighters[0].hp == 9 and g.fighters[0].shield == 10
 
 
 def test_all_matchups_finish():
@@ -79,7 +84,7 @@ def test_terrain():
 
 def test_range():
     for kind in UNITS:
-        reach = UNITS[kind].reach
+        reach = Fighter((7, 7), kind).arm.reach
         game = Duel([Fighter((7, 7), kind), Fighter((8 + reach, 7))])
         assert not game.play("strike")
         game.fighters[1].pos = (7 + reach, 7)
@@ -111,7 +116,12 @@ def test_miss_preserves_guard():
     game = Duel([Fighter((7, 7)), Fighter((8, 7))], seed=19)
     game.fighters[1].guard = True
     assert game.play("strike")[-1] is None
-    assert game.ap == 4 and game.fighters[1].guard and game.fighters[1].armour == 2
+    assert (
+        game.ap == 4
+        and game.fighters[1].guard
+        and game.fighters[1].armour == 45
+        and game.fighters[1].shield == 14
+    )
 
 
 def test_climb_budget():
@@ -128,7 +138,7 @@ def test_skill_damage_and_cooldown():
     g = Duel([Fighter((7, 7)), Fighter((8, 7))])
     g.fighters[1].guard = True
     assert g.play("skill")[-1] == 4
-    assert (g.fighters[1].armour, g.fighters[1].hp) == (0, 8)
+    assert (g.fighters[1].armour, g.fighters[1].hp) == (41, 8)
     assert not g.play("skill")
     g.play("wait")
     g.play("wait")

@@ -1,18 +1,27 @@
-from carrion.combat.duel import Duel, cost, distance, preview
+from carrion.combat.duel import Duel, cost, distance, forecast
 
 
 def decide(game: Duel):
     a, b = game.fighters[game.turn], game.fighters[1 - game.turn]
-    reach = a.stats.reach
+    reach = a.arm.reach
+    if a.wall:
+        return "guard", None
+    if (
+        not game.wall_block()
+        and b.arm.reach == 1
+        and 4 <= distance(a.pos, b.pos) <= 5
+        and game.round % 2
+    ):
+        return "wall", None
     if not game.skill_block():
-        chance, power = preview(a, b, skill=True)
-        accuracy, damage = preview(a, b)
+        special = forecast(a, b, skill=True)
+        normal = forecast(a, b)
         # Prefer two normal attacks when they have better combined value.
         if (
             distance(a.pos, b.pos) > reach
             or a.skill.ap == 4
-            or power * chance >= accuracy * damage * (game.ap // 4)
-            or damage < b.hp + b.armour <= power
+            or special.expected >= normal.expected * (game.ap // 4)
+            or normal.normal.hp < b.hp <= special.normal.hp
         ):
             return "skill", None
     if distance(a.pos, b.pos) <= reach:
@@ -23,8 +32,8 @@ def decide(game: Duel):
         return "wait", None
 
     def score(q):
-        chance, damage = preview(a, b, q)
-        return cost(a.pos, paths[q]), -chance * damage, -distance(q, b.pos), q
+        shot = forecast(a, b, q)
+        return cost(a.pos, paths[q]), -shot.expected, -distance(q, b.pos), q
 
     dest = min(
         targets,

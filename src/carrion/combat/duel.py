@@ -2,6 +2,9 @@ from dataclasses import dataclass, field
 from heapq import heappop, heappush
 from random import Random
 
+from carrion.combat import warden
+from carrion.combat.gear import ARMOUR, BOSS, DEFAULTS, SHIELDS, WEAPONS, Forecast, Impact, mitigate
+
 Cell = tuple[int, int]
 BOARD = {(x, y) for y in range(16) for x in range(20)}
 ROCKS = {
@@ -43,17 +46,15 @@ def adjacent(p: Cell):
 @dataclass(frozen=True)
 class Unit:
     hp: int
-    armour: int
-    damage: int
-    reach: int
 
 
+BOSS_STATS = Unit(18)
 UNITS = {
-    "Peasant": Unit(9, 1, 3, 1),
-    "Swordsman": Unit(10, 2, 4, 1),
-    "Spearman": Unit(10, 1, 3, 2),
-    "Axeman": Unit(12, 0, 5, 1),
-    "Archer": Unit(8, 0, 3, 4),
+    "Peasant": Unit(9),
+    "Swordsman": Unit(10),
+    "Spearman": Unit(10),
+    "Axeman": Unit(12),
+    "Archer": Unit(8),
 }
 
 
@@ -69,13 +70,14 @@ class Skill:
 
 
 SKILLS = {
+    "Mace": Skill("Crush", 6, 1, 1, 0, 2, "+2 base damage. Blunt hits wear armour twice as fast."),
     "Peasant": Skill(
         "Shield Bash", 4, 1, 1, 0, -1, "-1 base damage. On hit, enemy loses 2 AP next turn."
     ),
     "Swordsman": Skill("Feint", 4, 1, 1, 15, 0, "+15 accuracy. Bypasses guard."),
     "Spearman": Skill("Long Thrust", 4, 2, 3, 0, 1, "+1 base damage. Reaches three hexes."),
-    "Axeman": Skill("Cleave", 6, 1, 1, -10, 3, "+3 base damage. -10 accuracy."),
-    "Archer": Skill("Aimed Shot", 6, 2, 6, 15, 1, "+15 accuracy and +1 base damage."),
+    "Axeman": Skill("Cleave", 6, 1, 1, -10, 3, "+3 damage, -10 aim. 25-50% dismemberment."),
+    "Archer": Skill("Long Shot", 6, 2, 6, 0, 1, "90% accuracy. +1 base damage."),
 }
 
 COST = {"Grass": 2, "Woods": 3, "Mud": 3, "Ridge": 3, "Water": 4}
@@ -147,37 +149,107 @@ def distance(a, b):
 class Fighter:
     pos: Cell
     kind: str = "Swordsman"
+    weapon: str = ""
+    suit: str = ""
+    offhand: str = ""
+    shield: int = field(init=False)
     hp: int = field(init=False)
     armour: int = field(init=False)
 
+    design: warden.Design | None = field(init=False, default=None)
+
+    @property
+    def boss(self):
+        return self.kind in (BOSS, warden.WARDEN)
+
+    @property
+    def bonus(self):
+        return self.design.rage_bonus if self.design else 2
+
     def __post_init__(self):
+        if self.kind == warden.WARDEN:
+            self.design = warden.current
         self.hp = self.stats.hp
-        self.armour = self.stats.armour
+        w, s, h = (
+            (self.design.weapon, self.design.armour, self.design.shield)
+            if self.design
+            else DEFAULTS[self.kind]
+        )
+        if self.boss:
+            self.weapon, self.suit, self.offhand = w, s, h
+        self.weapon = self.weapon or w
+        self.suit = self.suit or s
+        self.offhand = "None" if self.weapon == "Bow" else self.offhand or h
+        self.armour = ARMOUR[self.suit].durability
+        self.shield = SHIELDS[self.offhand].durability
+
+    @property
+    def arm(self):
+        return WEAPONS[self.weapon]
 
     @property
     def stats(self):
-        return UNITS[self.kind]
+        if self.design:
+            return Unit(self.design.hp)
+        return BOSS_STATS if self.kind == BOSS else UNITS[self.kind]
+
+    @property
+    def enraged(self) -> bool:
+        return self.boss and 0 < self.hp <= self.stats.hp // 2
 
     guard: bool = False
     ready_round: int = 1
     staggered: bool = False
+    wall: bool = False
+    bleeding: int = 0
+    dismembered: bool = False
+
+    @property
+    def steel(self) -> bool:
+        return self.armour > 0 and self.suit in ("Chainmail", "Brigandine", "Plate")
+
+    @property
+    def status(self) -> str:
+        return "  /  ".join(
+            filter(
+                None,
+                [
+                    "Spearwall" if self.wall else "",
+                    f"Bleed {self.bleeding}" if self.bleeding else "",
+                    "Arm lost" if self.dismembered else "",
+                ],
+            )
+        )
 
     @property
     def skill(self) -> Skill:
-        return SKILLS[self.kind]
+        return SKILLS[self.arm.style]
 
 
 def preview(
     a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False
 ) -> tuple[int, int]:
     pos = origin or a.pos
-    base = a.stats.damage - (a.kind == "Archer" and distance(pos, b.pos) == 1)
+    base = a.arm.damage + a.bonus * a.enraged - (a.weapon == "Bow" and distance(pos, b.pos) == 1)
+    if a.weapon == "Bow":
+        _, power = attack(TILES[pos], TILES[b.pos], base + (a.skill.power if skill else 0), b.guard)
+        return (90 if skill else 40), power
     if not skill:
         return attack(TILES[pos], TILES[b.pos], base, b.guard)
     chance, power = attack(
-        TILES[pos], TILES[b.pos], base + a.skill.power, b.guard and a.kind != "Swordsman"
+        TILES[pos], TILES[b.pos], base + a.skill.power, b.guard and a.arm.style != "Swordsman"
     )
     return min(100, chance + a.skill.aim), power
+
+
+def forecast(
+    a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False
+) -> Forecast:
+    hit, raw = preview(a, b, origin, skill=skill)
+    block = SHIELDS[b.offhand].block if b.shield and raw else 0
+    normal = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, 0)
+    blocked = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, b.shield)
+    return Forecast(hit, block, raw, normal, blocked)
 
 
 @dataclass
@@ -187,6 +259,8 @@ class Duel:
     ap: int = 8
     round: int = 1
     seed: int = 3
+    log: list[str] = field(default_factory=list)
+    impact: Impact | None = None
     rng: Random = field(init=False, repr=False, compare=False)
 
     def __post_init__(self):
@@ -200,12 +274,42 @@ class Duel:
         a, b = self.fighters[self.turn], self.fighters[1 - self.turn]
         if self.over:
             return "Duel over"
+        if a.arm.style == "Peasant" and not a.shield:
+            return "Shield Bash needs an intact shield"
         if self.round < a.ready_round:
             return f"Ready in round {a.ready_round}"
         if self.ap < a.skill.ap:
             return f"Needs {a.skill.ap} AP"
         if not a.skill.minimum <= distance(a.pos, b.pos) <= a.skill.reach:
             return f"Requires range {a.skill.minimum}-{a.skill.reach}"
+        return ""
+
+    def wall_block(self) -> str:
+        a = self.fighters[self.turn]
+        if self.over:
+            return "Duel over"
+        if a.weapon != "Spear":
+            return "Requires spear"
+        if a.wall:
+            return "Braced"
+        if self.ap < 6:
+            return "Needs 6 AP"
+        return ""
+
+    def wound(self, a: Fighter, b: Fighter, special: bool, protected: bool) -> str:
+        cleave = special and a.weapon == "Axe" and not b.dismembered
+        if cleave and self.rng.randint(1, 100) <= (25 if protected else 50):
+            b.dismembered = True
+            b.shield = 0
+            return "Dismembered: off-hand lost, -2 AP per turn"
+        if (
+            not special
+            and a.weapon in ("Sword", "Short sword")
+            and not protected
+            and self.rng.randint(1, 100) <= 10
+        ):
+            b.bleeding = 3
+            return "Bleeding: 1 HP for 3 turns"
         return ""
 
     def paths(self):
@@ -237,25 +341,75 @@ class Duel:
             route = self.paths().get(target)
             if not route or cost(start, route) > self.ap:
                 return
-            self.ap -= cost(start, route)
-            a.pos = target
+            a.wall = False
+            for idx, q in enumerate(route):
+                previous = a.pos
+                self.ap -= entry(TILES[previous], TILES[q])
+                a.pos = q
+                if b.wall and distance(previous, b.pos) > 1 and distance(q, b.pos) == 1:
+                    b.wall = False
+                    self.impact = forecast(b, a).normal
+                    a.hp = max(0, a.hp - self.impact.hp)
+                    a.armour -= self.impact.wear
+                    damage = self.impact.hp
+                    a.pos = previous
+                    route = route[: idx + 1] + [previous]
+                    action = "repelled"
+                    self.log.append(
+                        f"Spearwall: {a.kind} pushed back to {previous}, -{damage} HP, -{self.impact.wear} armour"
+                    )
+                    break
+        elif action == "wall":
+            if self.wall_block():
+                return
+            a.wall = True
+            self.ap -= 6
+            self.log.append(f"{a.kind} braced a spearwall")
+
         elif action in ("strike", "skill"):
             special = action == "skill"
             if special:
                 if self.skill_block():
                     return
                 a.ready_round = self.round + 2
-            elif distance(a.pos, b.pos) > a.stats.reach or self.ap < 4:
+            elif distance(a.pos, b.pos) > a.arm.reach or self.ap < 4:
                 return
-            chance, damage = preview(a, b, skill=special)
-            if self.rng.randint(1, 100) <= chance:
-                if special and a.kind == "Peasant":
+            shot = forecast(a, b, skill=special)
+            damage = None
+            self.impact = None
+            roll = self.rng.randint(1, 100)
+            move = a.skill.name if special else a.weapon
+            event = f"R{self.round}  {'You' if not i else 'Enemy'}  /  {move}  /  {a.arm.family}  /  {roll} vs {shot.hit}%"
+            injury = ""
+            protected = b.steel
+            if roll <= shot.hit:
+                blocked = shot.block > 0 and self.rng.randint(1, 100) <= shot.block
+                hit = shot.blocked if blocked else shot.normal
+                self.impact = hit
+                if special and a.arm.style == "Peasant" and not blocked:
                     b.staggered = True
                 b.guard = False
-                b.hp = max(0, b.hp - max(0, damage - b.armour))
-                b.armour = max(0, b.armour - damage)
+                angry = b.enraged
+                b.hp = max(0, b.hp - hit.hp)
+                b.armour -= hit.wear
+                b.shield -= hit.shield
+                if hit.hp and b.hp:
+                    injury = self.wound(a, b, special, protected)
+                damage = shot.raw
+                event += f"   |   {shot.raw} power   -{hit.shield} shield   -{hit.wear} armour   -{hit.hp} HP"
+                if hit.shield and not b.shield:
+                    event += "   Shield broken"
+                if hit.wear and not b.armour:
+                    event += "   Armour broken"
             else:
-                damage = None
+                event += "   |   Miss"
+            self.log.append(event)
+            if injury:
+                self.log.append(f"{b.kind}   /   {injury}")
+            if damage is not None and b.enraged and not angry:
+                self.log.append(
+                    f"{b.kind}   /   {'Fen Fury' if b.design else 'Last Levy'}   /   +{b.bonus} base damage"
+                )
             self.ap -= a.skill.ap if special else 4
         elif action == "guard" and self.ap >= 2:
             a.guard = True
@@ -267,7 +421,16 @@ class Duel:
         if self.ap < 2 and not self.over:
             self.turn = 1 - i
             self.round += i
-            self.ap = 6 if b.staggered else 8
+            self.ap = 8 - 2 * b.staggered - 2 * b.dismembered
+            b.wall = False
+            if b.bleeding:
+                b.hp = max(0, b.hp - 1)
+                b.bleeding -= 1
+                self.log.append(f"{b.kind} bleeds for 1 HP. {b.bleeding} ticks left.")
             b.staggered = False
             b.guard = False
+        if action in ("move", "guard", "wait"):
+            self.log.append(
+                f"{'Enemy' if i else 'You'}   /   {action}" + (f" to {target}" if target else "")
+            )
         return i, action, [start] + route, damage

@@ -1,0 +1,22 @@
+{
+  "hp": 16,
+  "weapon": "Axe",
+  "armour": "Leather",
+  "shield": "Wood",
+  "rage_bonus": 1,
+  "cloak": "#20695F",
+  "shadow": "#10373F",
+  "trim": "#E3B56E",
+  "mask": "#CDE8DC",
+  "glow": "#71FFE0",
+  "antlers": true,
+  "crest": [
+    "...#...",
+    "#..#..#",
+    ".#.#.#.",
+    "..###..",
+    "...#...",
+    "...#...",
+    "..###.."
+  ]
+}
