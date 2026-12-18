@@ -1,5 +1,5 @@
 # Proposed architecture
-Code lives in src/carrion. The package directories reserve ownership. No gameplay interfaces are implemented yet.
+Code lives in src/carrion. The package directories reserve ownership. The duel remains the two-body resolver. combat/skirmish.py owns the roster, map, named random streams, commands and activation order. The skirmish uses Duel with external turns for one targeted interaction at a time. ui/skirmish.py owns playback, input and synthesized audio. The following sections describe the longer-term design.
 
 ## One decision cycle
 1. Engine requests a visible snapshot and legal actions from combat.

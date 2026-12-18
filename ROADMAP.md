@@ -2,8 +2,8 @@
 
 **[Future features and development notes](docs/FUTURE_FEATURES.md)** contains the feature queue, dependencies, acceptance checks and open design decisions. Use this roadmap for milestone order.
 
-## Current phase · v0.0.1 playable duel
-The two-unit demo uses a fixed 320-hex map. Procedural generation remains open.
+## Current phase - v0.0.2-dev First Skirmish
+The duel retains the fixed map. First Skirmish adds a separate seeded skirmish for 1–8 soldiers per side with morale, delegation and playback. 6v8 deployment is playable. Stamina and release checks remain open.
 
 ## First playable battle
 1. [x] **Headless duel** — Two adjacent soldiers can attack or wait. Reject invalid moves without changing state. Replay a fixed command log twice and compare events.

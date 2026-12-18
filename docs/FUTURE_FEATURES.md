@@ -1,8 +1,27 @@
 # The Carrion Company — Future features and development notes
 
-**Planning baseline · 18 December 2026**
-**Current build** — v0.0.1 Iron and Blood, a playable single-player duel.
-**Next proposed milestone** — Finish a small squad battle that can be replayed from a seed.
+### SIM-01 - Optional pursuit, 19 December 2026
+
+Skirmishes offer victory or pursuit once every remaining enemy is routed and the closest opposing pair is at least four hexes apart. Tested the three/four boundary, mixed morale, replay and modal dismissal.
+
+### SIM-01 - Routed exits, 19 December 2026
+
+Skirmish fighters at 0-9 morale flee to a map edge and become Lost there. Verified all four boundaries, recovery before escape, trapped waits, empty exit occupancy, no kill credit and final-unit defeat. Campaign loss and equipment persistence remain open.
+
+### Custom squads · 19 December 2026
+
+BAT-01, BAT-02, MAP-01, AI-01 and UX-01 now support 1–8 soldiers per team, with 2v2 as the default. K opens the editor. Both sides have per-unit equipment and class selection. Six regular allied starts are preserved and the two optional reserves use a separate deterministic sample. IDs alternate until one side runs out, then the remaining fighters activate. Turn order scrolls and the report includes all units. Verified 1v1, 1v8, 8v1, 3v5, 6v8 and 8v8 with scripted battles. Roster persistence across editor sessions and large-team balance remain open. This supersedes the fixed team limits below.
+
+**Earlier development snapshot  - 19 December 2026  - v0.0.2-dev**
+
+- BAT-01 and BAT-02 now run in the separate K skirmish. IDs 0 and 2 fight IDs 1 and 3 in repeating numeric order, skipping deaths. The first side eliminated loses. Round 101 ends the match in a draw. The armoury captain is customizable, other slots are fixed. Tests cover command replay, death before activation, independent AP, cancellation and targeted skills.
+- MAP-01 generates connected 20 by 16 terrain and 6/8 available starts, using two per side. Seeds 0-99 passed connectivity and repeatability checks. The fixed duel remains available.
+- AI-01 supports individual delegation and spectator play. In 100 seeded swordsman-led matches, 56 allied and 44 enemy wins, zero draws, round caps, invalid commands or stalls. AI uses target, formation and distance heuristics. Manual squad orders remain open.
+- SIM-01 adds logged morale, flags and automatic flight attempts. See [rules](COMBAT_RULES.md#morale-and-squad-turns). Stamina, surrender and campaign retreat remain open.
+- UX-01 has speed, pause, synthesized cues, corpses and a damage/kill report. Detailed wound playback, gear recovery, terrain audio and real-device QA remain open. No release certification.
+- Next checks are interactive playtesting at both sizes, a second editable ally and full 6v8 deployment. The earlier checklist and counts below describe the 18 December duel only.
+
+## Historical baseline  - 18 December 2026
 
 Use this document to decide what to build and to keep design questions beside the features they affect. The [roadmap](../ROADMAP.md) gives the sequence. The [project log](../log.md) records actual changes. Version targets and priorities below are proposals, with no committed dates.
 

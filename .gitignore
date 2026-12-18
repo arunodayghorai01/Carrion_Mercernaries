@@ -237,3 +237,6 @@ dist/
 /logs/*
 /reports/*
 !.gitkeep
+
+# Local Graphify index and reports
+/graphify-out/

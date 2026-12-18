@@ -2,11 +2,63 @@
 
 This is the running record of project changes. Add dated entries above the previous work. Preserve the history. The in-game L key opens the separate combat log.
 
+## 2026-12-19 - Optional end battle prompt
+
+- src/carrion/combat/{duel,skirmish}.py and src/carrion/ui/skirmish.py add the four-hex routed-enemy prompt, replayable victory and pursuit. docs/COMBAT_RULES.md and docs/FUTURE_FEATURES.md record the threshold and choices.
+- tests/test_skirmish.py covers all-pairs distance, morale, replay, AI pause, pursuit and reopening. 69 tests and Ruff passed. Inspected reports/offer.png and offer800.png at native and reduced scale. Four hexes chosen as the inclusive minimum. No manual playtest.
+
+## 2026-12-19 - Routed skirmish exits
+
+- src/carrion/combat/duel.py and src/carrion/combat/skirmish.py distinguish routed, lost and dead units. Routed units seek an edge and leave combat without a kill or corpse. src/carrion/ui/skirmish.py updates the board, queue, indicators and result. docs/COMBAT_RULES.md and docs/FUTURE_FEATURES.md record SIM-01.
+- tests/test_skirmish.py covers four edges, pre-exit recovery, trapped units, occupancy, kill credit and victory. 67 tests and Ruff passed. Inspected headless reports/routed1280.png and reports/lost800.png. Skirmish only, no campaign persistence or manual playtest.
+
+## 2026-12-19 - Pinned turn order
+
+- src/carrion/ui/skirmish.py pins NOW, labels upcoming turns, marks round wrap, removes casualties and supports wheel and arrow navigation. Portrait selection focuses the camera and clears targeting without changing activation. README.md documents controls.
+- tests/test_skirmish.py checks scrolling, round wrap, deaths, camera focus and AP preservation. 64 tests and Ruff passed. Inspected 2v2 and 8v8 headless captures in reports/turn*.png at native and reduced scale. No physical mouse playtest. Only the active fighter can act.
+
+## 2026-12-19 - Custom skirmish squads
+
+- src/carrion/ui/squads.py and src/carrion/ui/skirmish.py add a 1–8 per side roster editor, selected soldier removal and gear editing, scrollable portraits, full reports and Tab to revisit setup. src/carrion/combat/skirmish.py uses explicit teams, interleaved turns, two optional reserve spawns, group morale and AI checks. Default 2v2 and separate duels retained.
+- Updated README.md, ROADMAP.md, docs/COMBAT_RULES.md and docs/FUTURE_FEATURES.md. tests/test_skirmish.py covers editing, removal, bounds, restarts through fresh battle construction, delegation and asymmetric matches. 18 extra seeded AI runs finished across six sizes. Scripted editor, restart and return navigation worked. Inspected reports/large1280.png, large800.png, deployed800.png and total800.png. No physical mouse playtest. Presets last only until leaving setup. Large-team balance remains unverified.
+
+## 2026-12-19 - Raised terrain in duels and skirmishes
+
+- src/carrion/rendering/terrain.py, src/carrion/rendering/field.py, main.py and src/carrion/ui/skirmish.py share projected hex columns, shaded banks, cover, elevation-aware picking, movement and exposed tile outlines. Added pointer zoom, middle drag, C and Home in skirmishes. README.md documents the controls. Combat rules and map seeds are unchanged.
+- tests/test_elevation.py checks fixed and generated tile centres, cliff faces and camera transforms. Inspected reports/close1280.png, close800.png, wide800.png and elevation27.png in headless mode. Fixed-angle projection with sprite fighters, no free rotation or physical mouse test.
+
+## 2026-12-19 - First Skirmish development build
+
+- main.py, src/carrion/combat/{duel,skirmish}.py and src/carrion/ui/{action_bar,morale,skirmish}.py add a separate K mode with alternating 2v2 turns, seeded connected fields, squad targeting, delegation, spectator controls, death playback, generated tones and casualty totals. Duel flags track morale without altering duel odds. Skirmish morale affects aim, AP and flight.
+- Updated README.md, ROADMAP.md, docs/ARCHITECTURE.md, docs/COMBAT_RULES.md and docs/FUTURE_FEATURES.md. tests/test_skirmish.py covers seed replay, terrain, targeting, casualties, morale, archers, wall avoidance and playback. Fixed a log-order regression discovered during implementation.
+- 56 tests and Ruff passed. Seeds 0-99, swordsman and archer versus spear and axe, 56 allied wins and 44 enemy wins, zero draws, caps, stalls or illegal AI commands. Inspected reports/first1280.png, first800.png, summary.png and scripted armoury, seed entry and duel captures. Dummy mixer and no mixer completed. No real-device audio or human playtest. Fixed companion and enemy kits, automatic flight stays on board, no campaign or loot transfer. Development snapshot only.
+
+## 2026-12-19 - Compact skill tray
+
+- src/carrion/ui/action_bar.py lowers the boxed tray, shrinks icons to 46x44 and keeps names in the detail panel. tests/test_action_bar.py checks both layouts and the inactive gap.
+- 46 tests and Ruff passed. Inspected headless reports/compact1280.png and reports/compact800.png. No live playthrough.
+
+## 2026-12-19 - Illustrated duel action bar
+
+- src/carrion/ui/action_bar.py uses assets/icons/skills.png and assets/icons/README.md documents the approved art. Cached 15 tiles, centred clickable slots, hotkeys, AP badges and hover status. Combat unchanged.
+- tests/test_action_bar.py covers weapon mappings and spear hit targets. 45 tests and Ruff passed. Inspected dummy display captures in reports/cc_tmp at 1280x720 and 800x450. No interactive playthrough.
+
+## 2026-12-18 — Code graph refresh
+
+- Refreshed local graphify-out/graph.json, graph.html and GRAPH_REPORT.md. Checked 39 tracked Python files. All with top-level functions or classes appeared in the graph. Graphify skipped 44 unsupported files. No semantic media extraction.
+- All 44 tests and Ruff passed. No gameplay changes.
+
 ## 2026-12-18 — Spearwall counterattack animation
 
 - Replaced the gold line and dot in main.py with a planted spear thrust in src/carrion/animation/attacks.py. The arm draws back, drives the spear into the entry hex and returns to the brace. Misses angle away. Damage, armour changes and pushback appear at contact. Repelled fighters face the spear while sliding back.
 - Added a weapon visibility option in src/carrion/rendering/field.py to keep the shield visible without drawing two spears. Combat rules and odds are unchanged.
 - Added contact timing and six-direction hit and miss checks in tests/test_animations.py. All 44 tests and Ruff passed. Inspected simulated pushback and stationary frames at 1280×720 and 800×450 in reports/thrust*.png. Live playback speed was not assessed.
+
+## 2026-12-18 — Project Graphify setup
+
+- Installed graphifyy 0.9.131 in .venv and added .codex/skills/graphify/, .codex/hooks.json and AGENTS.md guidance. The hook uses the local executable. Run update manually after code edits.
+- Ignored graphify-out/ in .gitignore. Local code extraction produced 284 nodes and 605 edges. No semantic indexing of documents or images. Graphify skipped 44 unsupported files.
+- Verified hook-check, duel.py outline, HTML generation, pip check, 44 passing tests and Ruff. No game or visual changes.
 
 ## 2026-12-18 — Spearwall stance fix
 

@@ -1,5 +1,8 @@
 """One shared set of actions for keyboard, pointer and tooltips."""
 
+from functools import cache
+from pathlib import Path
+
 import pygame as pg
 
 from carrion.combat.duel import Duel, distance, forecast
@@ -7,13 +10,46 @@ from carrion.rendering.field import BLUE, GOLD, INK, RED
 
 ACTIONS = ("move_mode", "strike", "skill", "guard", "wait")
 KEYS = ("1", "2 / A", "3 / S", "4 / G", "5 / Space")
-SLOTS = [pg.Rect(258 + 204 * i, 622, 204, 98) for i in range(5)]
 PAPER = (244, 232, 206)
 DIM = (157, 158, 148)
+ICON_NAMES = (
+    "Slash",
+    "Thrust",
+    "Chop",
+    "Shoot",
+    "Smash",
+    "Feint",
+    "Long Thrust",
+    "Cleave",
+    "Long Shot",
+    "Crush",
+    "Shield Bash",
+    "Spearwall",
+    "Move",
+    "Guard",
+    "End turn",
+)
 
 
-def layout(spear):
-    return [pg.Rect(258 + 170 * i, 622, 170, 98) for i in range(6)] if spear else SLOTS
+@cache
+def icons() -> dict[str, pg.Surface]:
+    sheet = pg.image.load(Path(__file__).resolve().parents[3] / "assets/icons/skills.png")
+    columns = ((51, 330), (373, 643), (688, 951), (994, 1262), (1303, 1575))
+    result = {}
+    for i, name in enumerate(ICON_NAMES):
+        row, col = divmod(i, 5)
+        left, right = columns[col]
+        tile = sheet.subsurface(left, (16, 324, 631)[row], right - left, 251)
+        result[name] = pg.transform.smoothscale(tile, (46, 44))
+    return result
+
+
+def layout(spear: bool) -> list[pg.Rect]:
+    count = 6 if spear else 5
+    return [pg.Rect(640 - count * 38 + 76 * i, 650, 76, 64) for i in range(count)]
+
+
+SLOTS = layout(False)
 
 
 def at(pos, spear=False):
@@ -56,7 +92,8 @@ def entries(game: Duel, can_move: bool):
             basic,
             "4 AP",
             unavailable,
-            f"{a.weapon}   /   Reach {a.arm.reach}   /   {forecast(a, b).summary()}" + extra,
+            f"{a.weapon}   /   Reach {a.arm.reach}   /   {forecast(a, b, tiles=game.tiles).summary()}"
+            + extra,
         ),
         (
             ability.name,
@@ -81,75 +118,56 @@ def entries(game: Duel, can_move: bool):
     return result
 
 
-def symbol(s, j, x, y, c, bow):
-    d = pg.draw
-
-    def line(points, w=3):
-        d.lines(s, c, False, [(x + a, y + b) for a, b in points], w)
-
-    if j == 5:
-        for dx in (-9, 0, 9):
-            line([(dx, 14), (dx, -14)], 2)
-            line([(dx - 3, -6), (dx, -14), (dx + 3, -6)], 2)
-    elif j == 0:
-        for dx, dy in [(-7, 4), (6, -5)]:
-            d.ellipse(s, c, (x + dx - 4, y + dy - 9, 9, 14))
-            d.ellipse(s, c, (x + dx - 3, y + dy + 7, 7, 5))
-    elif j == 1 and not bow:
-        line([(-13, 13), (11, -11)], 4)
-        line([(-12, 0), (0, 12)])
-        line([(4, -11), (14, -14), (11, -4)])
-    elif j == 1:
-        line([(-10, -14), (0, -8), (4, 0), (0, 8), (-10, 14)])
-        line([(-13, 0), (14, 0), (9, -5)])
-        line([(-10, -14), (-10, 14)], 1)
-    elif j == 2:
-        line(
-            [(0, -17), (4, -4), (15, 0), (4, 4), (0, 17), (-4, 4), (-15, 0), (-4, -4), (0, -17)], 2
-        )
-        d.circle(s, c, (x, y), 3)
-    elif j == 3:
-        line([(0, -15), (13, -10), (11, 5), (0, 16), (-11, 5), (-13, -10), (0, -15)])
-        line([(0, -9), (0, 10)], 2)
-    else:
-        line([(-13, -12), (0, 0), (-13, 12)])
-        line([(0, -12), (13, 0), (0, 12)])
-
-
-def draw(s, label, game, mouse, active, can_move, moving, hint):
-    pg.draw.rect(s, INK, (0, 620, 1280, 100))
-    pg.draw.line(s, GOLD, (0, 620), (1280, 620), 2)
-    c = RED if game.turn else BLUE
-    title = "Duel over" if game.over else "Enemy turn" if game.turn else "Your turn"
-    label(f"ROUND {game.round:02}    /    {title.upper()}", 24, 633, 15, PAPER)
+def draw(
+    s,
+    label,
+    game,
+    mouse,
+    active,
+    can_move,
+    moving,
+    hint,
+    *,
+    side=None,
+    selected_action=None,
+    rows=None,
+):
+    pg.draw.rect(s, INK, (0, 646, 1280, 74))
+    pg.draw.line(s, (84, 73, 56), (0, 646), (1280, 646))
+    enemy = game.turn if side is None else side
+    c = RED if enemy else BLUE
+    title = "Duel over" if game.over else "Enemy turn" if enemy else "Your turn"
+    label(f"ROUND {game.round:02}    /    {title.upper()}", 24, 649, 15, PAPER)
     for i in range(8):
-        pg.draw.rect(s, c if i < game.ap else (59, 64, 65), (25 + i * 20, 666, 16, 10))
-    label(f"{game.ap} AP", 194, 659, 16, c)
+        pg.draw.rect(s, c if i < game.ap else (59, 64, 65), (25 + i * 20, 674, 16, 10))
+    label(f"{game.ap} AP", 194, 668, 16, c)
     label("R   Restart", 24, 687, 14, DIM)
     a = game.fighters[0]
-    for j, (name, price, reason, desc) in enumerate(entries(game, can_move)):
-        r = layout(a.weapon == "Spear")[j]
+    slots = layout(a.weapon == "Spear")
+    tray = slots[0].union(slots[-1]).inflate(8, 6)
+    pg.draw.rect(s, (15, 16, 17), tray, border_radius=6)
+    pg.draw.rect(s, (123, 101, 67), tray, 1, border_radius=6)
+    focus = selected_action or (5 if a.wall else 0)
+    actions = rows or entries(game, can_move)
+    for j, (name, price, reason, desc) in enumerate(actions):
+        r = slots[j]
         hover = r.collidepoint(mouse)
+        if hover:
+            focus = j
         lit = active and not reason
-        accent = (BLUE if j == 0 else GOLD) if lit else DIM
-        if hover or (moving and j == 0):
-            pg.draw.rect(s, (34, 55, 55) if j == 0 else (51, 46, 36), r)
-            pg.draw.line(s, accent, r.topleft, r.topright, 4)
-        pg.draw.line(s, (65, 67, 63), (r.x, 637), (r.x, 705))
-        symbol(s, j, r.x + 30, 670, accent, a.weapon == "Bow")
-        label((KEYS[j] if j < 5 else "6 / W") + "    /    " + price, r.x + 57, 632, 14, accent)
-        label(name, r.x + 57, 654, 16 if a.weapon == "Spear" else 19, PAPER if lit else DIM)
-        label(
-            (reason or ("Pick a hex" if j == 0 and moving else "Ready"))
-            if active
-            else "Waiting"
-            if not game.over
-            else "Finished",
-            r.x + 57,
-            683,
-            13,
-            accent,
-        )
+        selected = active and ((moving and j == 0) or (a.wall and j == 5) or j == selected_action)
+        accent = BLUE if selected else GOLD if hover or lit else DIM
+        frame = r.inflate(-4, 0)
+        pg.draw.rect(s, (34, 31, 27), frame, border_radius=4)
+        pg.draw.rect(s, accent if hover or selected else (68, 60, 49), frame, 1, border_radius=4)
+        icon = icons()[name]
+        box = icon.get_rect(midtop=(r.centerx + 5, r.top + 2))
+        s.blit(icon, box)
+        if not lit and not selected:
+            s.fill((145, 145, 145), box, pg.BLEND_RGB_MULT)
+        label(str(j + 1), r.left + 11, r.top + 12, 14, accent, True)
+        cost = "2-6 AP" if j == 0 else price
+        label(cost, r.centerx, r.bottom - 10, 14, PAPER if lit else DIM, True)
         if hover and active:
             if a.wall and j == 5:
                 hint = "Braced. Each approach rolls 90% to hit and 70% to push back 1 hex. Guard or end turn."
@@ -158,7 +176,20 @@ def draw(s, label, game, mouse, active, can_move, moving, hint):
             if j == 2:
                 hint += f"   /   Range {a.skill.minimum}-{a.skill.reach}   /   2 rounds"
                 if not reason:
-                    hint += "   /   " + forecast(a, game.fighters[1], skill=True).summary()
+                    hint += (
+                        "   /   "
+                        + forecast(a, game.fighters[1], skill=True, tiles=game.tiles).summary()
+                    )
+    name, price, reason, _ = actions[focus]
+    key = KEYS[focus] if focus < 5 else "6 / W"
+    state = reason or ("Pick a hex" if moving and focus == 0 else "Ready")
+    if not active:
+        state = "Finished" if game.over else "Waiting"
+    for x in (267, 1013):
+        pg.draw.line(s, (104, 85, 58), (x, 654), (x, 707))
+    label(name, 1040, 648, 17, GOLD, False, True)
+    label(f"[{key}]    {price}", 1040, 670, 15, PAPER)
+    label(state, 1040, 691, 15, RED if active and reason else DIM)
     if hint:
-        pg.draw.rect(s, (21, 26, 28), (0, 587, 1280, 33))
-        label(hint, 640, 603, 14 if len(hint) > 105 else 16, PAPER, True)
+        pg.draw.rect(s, (21, 26, 28), (0, 620, 1280, 26))
+        label(hint, 640, 633, 14 if len(hint) > 105 else 16, PAPER, True)

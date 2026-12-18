@@ -16,8 +16,8 @@ from carrion.animation.attacks import (
 )
 from carrion.combat import warden
 from carrion.combat.duel import (
-    BOARD,
     EFFECT,
+    LEVEL,
     TILES,
     Duel,
     Fighter,
@@ -39,24 +39,17 @@ from carrion.rendering.field import (
     point,
     pose,
 )
-from carrion.ui import action_bar, armoury
+from carrion.rendering.terrain import pick
+from carrion.ui import action_bar, armoury, morale, skirmish
 
 WHITE = (238, 228, 199)
 MUTED = (175, 175, 155)
 
 
-def pick(mouse):
-    x, y = mouse
-    for p in BOARD:
-        a, b = point(p)
-        if abs(x - a) <= 54 and abs(y - b) + abs(x - a) / 2.7 <= 40:
-            return p
-
-
 def run():
     pg.init()
     window = pg.display.set_mode((1152, 648), pg.RESIZABLE)
-    pg.display.set_caption("The Carrion Company  •  Iron and Blood  v0.0.1")
+    pg.display.set_caption("The Carrion Company  •  Iron and Blood  v0.0.2-dev")
     screen = pg.Surface((1280, 720))
     hud = screen
     field = landscape()
@@ -85,7 +78,8 @@ def run():
     menu = True
     journal = False
     scroll = 0
-    begin = pg.Rect(475, 603, 330, 54)
+    begin = pg.Rect(286, 603, 330, 54)
+    squad_button = pg.Rect(664, 603, 330, 54)
     change = pg.Rect(536, 69, 208, 26)
     anim = None
     note = "Close the distance. Click the raider to strike."
@@ -116,6 +110,15 @@ def run():
                 pg.quit()
                 return
             if menu:
+                if (e.type == pg.KEYDOWN and e.key == pg.K_k) or (
+                    e.type == pg.MOUSEBUTTONDOWN
+                    and e.button == 1
+                    and squad_button.collidepoint(local(e.pos))
+                ):
+                    if not skirmish.run(window, team[0], randbits(24)):
+                        pg.quit()
+                        return
+                    break
                 if e.type == pg.KEYDOWN and e.key == pg.K_F5:
                     design_note = warden.reload_design()
                     team[1] = Fighter(team[1].pos, warden.WARDEN)
@@ -210,6 +213,8 @@ def run():
             veil.set_alpha(223)
             screen.blit(veil, (0, 0))
             armoury.draw(screen, label, team, t, mouse, begin, design_note)
+            D.rect(screen, WHITE if squad_button.collidepoint(mouse) else BLUE, squad_button)
+            label("First skirmish    [K]", *squad_button.center, 21, INK, True)
             window.fill("black")
             pg.transform.smoothscale(screen, area.size, window.subsurface(area))
             pg.display.flip()
@@ -436,6 +441,8 @@ def run():
                 15,
                 WHITE,
             )
+            morale.gauge(screen, x + 332, 7, f.morale, 73)
+            label(str(f.morale), x + 306, 5, 14, WHITE)
             for n, (title, val, cap, col) in enumerate(
                 [
                     ("HP", f.hp, f.stats.hp, c),
@@ -470,11 +477,10 @@ def run():
             )
         elif active and hovered:
             kind = TILES[hovered]
-            hint = f"{kind}   /   {EFFECT[kind]}"
+            elevation = f"{kind}   /   Elevation {LEVEL[kind]:+}" if kind in LEVEL else kind
+            hint = f"{elevation}   /   {EFFECT[kind]}"
             if hovered in paths and hovered != player.pos:
-                hint = (
-                    f"{kind}   /   {cost(player.pos, paths[hovered])} AP route   /   {EFFECT[kind]}"
-                )
+                hint = f"{elevation}   /   {cost(player.pos, paths[hovered])} AP route   /   {EFFECT[kind]}"
             if hovered == foe.pos:
                 hint = forecast(player, foe).summary() if near else f"{kind}   /   Out of range"
         action_bar.draw(screen, label, g, mouse, active, can_move, moving_mode, hint)

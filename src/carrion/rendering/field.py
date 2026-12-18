@@ -3,28 +3,29 @@ import random
 
 import pygame as pg
 
-from carrion.combat.duel import BOARD, ROCKS, TILES
+from carrion.combat.duel import TILES
 from carrion.combat.gear import ARMOUR
+from carrion.rendering.terrain import hexagon, paint, point
 from carrion.rendering.tithebreaker import boss_sprite
+
+__all__ = [
+    "BLUE",
+    "GOLD",
+    "INK",
+    "RED",
+    "equipped",
+    "hexagon",
+    "knight",
+    "landscape",
+    "point",
+    "pose",
+]
 
 D = pg.draw
 GOLD = (226, 187, 112)
 BLUE = (86, 201, 198)
 RED = (241, 104, 77)
 INK = (18, 22, 25)
-
-
-def point(p):
-    x, y = p
-    return 173 + 108 * x + 54 * (y % 2), 270 + 60 * y
-
-
-def hexagon(p, k=1):
-    x, y = point(p)
-    return [
-        (x + i * k, y + j * k)
-        for i, j in [(0, -40), (54, -20), (54, 20), (0, 40), (-54, 20), (-54, -20)]
-    ]
 
 
 def landscape():
@@ -47,70 +48,7 @@ def landscape():
     for x, y in [(64, 370), (2370, 199), (37, 509), (2450, 424), (2410, 466), (106, 247)]:
         D.rect(s, INK, (x, y - 86, 9, 91))
         D.rect(s, INK, (x - 20, y - 66, 50, 8))
-    for p in sorted(BOARD, key=lambda p: p[1]):
-        x, y = point(p)
-        D.polygon(s, (19, 23, 22), [(a, b + 12) for a, b in hexagon(p)])
-        v = r.randrange(-7, 8)
-        kind = TILES[p]
-        base = {
-            "Water": (48, 91, 103),
-            "Woods": (47, 70, 46),
-            "Ridge": (135, 112, 68),
-            "Mud": (104, 68, 49),
-        }.get(kind, (80, 85, 58))
-        D.polygon(s, tuple(z + v for z in base), hexagon(p, 0.98))
-        D.lines(
-            s, (112 + v, 104 + v, 76 + v), False, hexagon(p, 0.95)[4:] + hexagon(p, 0.95)[:2], 2
-        )
-        for _ in range(42):
-            a, b = x + r.randrange(-42, 42), y + r.randrange(-20, 21)
-            D.line(
-                s, r.choice([(61, 65, 48), (103, 98, 71)]), (a, b), (a + r.randrange(2, 8), b), 2
-            )
-            if r.random() < 0.12:
-                D.line(s, (44, 53, 42), (a, b), (a - 3, b - 8), 2)
-        if kind == "Water":
-            for _ in range(16):
-                a, b = x + r.randint(-37, 23), y + r.randint(-18, 18)
-                D.line(s, (108, 160, 165), (a, b), (a + r.randint(6, 19), b), 2)
-        if kind == "Mud":
-            for dx, dy in [(-30, 6), (0, -13), (-5, 14)]:
-                D.ellipse(s, (69, 45, 34), (x + dx, y + dy, 30, 7))
-                D.line(s, (159, 113, 78), (x + dx + 5, y + dy + 6), (x + dx + 20, y + dy + 6))
-        if kind == "Ridge":
-            for h in [0, 10, 20]:
-                D.lines(
-                    s,
-                    (213, 176, 100),
-                    False,
-                    [(x - 26, y + h - 3), (x, y + h - 17), (x + 26, y + h - 3)],
-                    4,
-                )
-        if kind == "Woods":
-            for dx, dy in [(0, -9), (-22, 9), (20, 15)]:
-                a, b = x + dx, y + dy
-                D.rect(s, (46, 33, 24), (a - 3, b - 15, 6, 21))
-                for h, w in [(0, 18), (-10, 14), (-20, 10)]:
-                    D.polygon(s, (21, 42, 36), [(a - w, b + h), (a, b + h - 24), (a + w, b + h)])
-                    D.polygon(s, (80, 115, 73), [(a - w, b + h), (a, b + h - 24), (a, b + h - 6)])
-        if p in ROCKS:
-            for a, b, w in [(x, y, 30), (x - 20, y + 8, 16), (x + 18, y + 9, 12)]:
-                D.polygon(
-                    s,
-                    (45, 46, 43),
-                    [
-                        (a - w, b),
-                        (a - w // 2, b - w),
-                        (a + 9, b - w - 4),
-                        (a + w, b - 5),
-                        (a + 8, b + 6),
-                    ],
-                )
-                D.polygon(
-                    s,
-                    (126, 121, 101),
-                    [(a - w, b), (a - w // 2, b - w), (a + 9, b - w - 4), (a, b - 11)],
-                )
+    paint(s, TILES, 71)
     return s
 
 

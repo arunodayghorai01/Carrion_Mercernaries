@@ -35,11 +35,11 @@ ROCKS = {
 }
 
 
-def adjacent(p: Cell):
+def adjacent(p: Cell, tiles=None):
     x, y = p
     for a in (-1, 1):
         for q in [(x + a, y), (x, y + a), (x + 2 * (y % 2) - 1, y + a)]:
-            if q in BOARD and q not in ROCKS:
+            if q in BOARD and (q not in ROCKS if tiles is None else tiles[q] != "Rock"):
                 yield q
 
 
@@ -119,10 +119,10 @@ def entry(source: str, target: str) -> int:
     return COST[target] * (2 if LEVEL[target] > LEVEL[source] else 1)
 
 
-def cost(start: Cell, route: list[Cell]) -> int:
+def cost(start: Cell, route: list[Cell], tiles=TILES) -> int:
     total = 0
     for p in route:
-        total += entry(TILES[start], TILES[p])
+        total += entry(tiles[start], tiles[p])
         start = p
     return total
 
@@ -197,6 +197,62 @@ class Fighter:
     def enraged(self) -> bool:
         return self.boss and 0 < self.hp <= self.stats.hp // 2
 
+    morale: int = 75
+    tactical: bool = False
+    lost: bool = False
+    allowed_to_flee: bool = False
+
+    @property
+    def on_field(self) -> bool:
+        return self.hp > 0 and not self.lost
+
+    @property
+    def routed(self) -> bool:
+        return self.tactical and self.on_field and self.morale < 10
+
+    milestones: set[str] = field(default_factory=set)
+    callsign: str = ""
+
+    @property
+    def resolve(self) -> str:
+        if self.lost:
+            return "Lost"
+        if self.routed:
+            return "Routed"
+        return next(
+            name
+            for threshold, name in [
+                (90, "Confident"),
+                (70, "Steady"),
+                (50, "Concerned"),
+                (30, "Shaken"),
+                (10, "Wavering"),
+                (0, "Broken"),
+            ]
+            if self.morale >= threshold
+        )
+
+    def once(self, delta: int, reason: str, log: list[str]) -> None:
+        if reason not in self.milestones:
+            self.milestones.add(reason)
+            self.spirit(delta, reason, log)
+
+    def health_check(self, log: list[str]) -> None:
+        if self.hp and self.hp * 2 < self.stats.hp:
+            self.once(-10, "below half HP", log)
+            if self.hp * 4 < self.stats.hp:
+                self.once(-15, "below quarter HP", log)
+
+    def spirit(self, delta: int, reason: str, log: list[str]) -> None:
+        if self.lost:
+            return
+        old = self.morale
+        self.morale = min(100, max(0, old + delta))
+        if old != self.morale:
+            log.append(
+                f"{self.callsign or self.kind} morale {self.morale - old:+} / {reason} / {self.morale}"
+            )
+
     guard: bool = False
     ready_round: int = 1
     staggered: bool = False
@@ -227,25 +283,36 @@ class Fighter:
 
 
 def preview(
-    a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False
+    a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> tuple[int, int]:
     pos = origin or a.pos
     base = a.arm.damage + a.bonus * a.enraged - (a.weapon == "Bow" and distance(pos, b.pos) == 1)
     if a.weapon == "Bow":
-        _, power = attack(TILES[pos], TILES[b.pos], base + (a.skill.power if skill else 0), b.guard)
+        _, power = attack(tiles[pos], tiles[b.pos], base + (a.skill.power if skill else 0), b.guard)
         return (90 if skill else 40), power
     if not skill:
-        return attack(TILES[pos], TILES[b.pos], base, b.guard)
+        return attack(tiles[pos], tiles[b.pos], base, b.guard)
     chance, power = attack(
-        TILES[pos], TILES[b.pos], base + a.skill.power, b.guard and a.arm.style != "Swordsman"
+        tiles[pos], tiles[b.pos], base + a.skill.power, b.guard and a.arm.style != "Swordsman"
     )
     return min(100, chance + a.skill.aim), power
 
 
 def forecast(
-    a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False
+    a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> Forecast:
-    hit, raw = preview(a, b, origin, skill=skill)
+    hit, raw = preview(a, b, origin, skill=skill, tiles=tiles)
+    if a.tactical:
+        hit = max(
+            0,
+            min(
+                100,
+                hit
+                + {"Confident": 5, "Concerned": -3, "Shaken": -5, "Wavering": -10}.get(
+                    a.resolve, 0
+                ),
+            ),
+        )
     block = SHIELDS[b.offhand].block if b.shield and raw else 0
     normal = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, 0)
     blocked = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, b.shield)
@@ -262,6 +329,9 @@ class Duel:
     log: list[str] = field(default_factory=list)
     impact: Impact | None = None
     rng: Random = field(init=False, repr=False, compare=False)
+
+    tiles: dict[Cell, str] = field(default_factory=lambda: TILES, repr=False)
+    external_turns: bool = False
 
     def __post_init__(self):
         self.rng = Random(self.seed)
@@ -314,22 +384,7 @@ class Duel:
 
     def paths(self):
         a, b = self.fighters[self.turn], self.fighters[1 - self.turn]
-        paths = {a.pos: []}
-        if a.wall:
-            return paths
-        queue = [(0, a.pos)]
-        costs = {a.pos: 0}
-        while queue:
-            total, p = heappop(queue)
-            if total != costs[p]:
-                continue
-            for q in adjacent(p):
-                new = total + entry(TILES[p], TILES[q])
-                if q != b.pos and new < costs.get(q, 9999):
-                    paths[q] = paths[p] + [q]
-                    costs[q] = new
-                    heappush(queue, (new, q))
-        return paths
+        return routes(a, self.tiles, {b.pos})
 
     def play(self, action: str, target: Cell | None = None):
         if self.over:
@@ -337,23 +392,26 @@ class Duel:
         i = self.turn
         a, b = self.fighters[i], self.fighters[1 - i]
         start = a.pos
+        old_log = len(self.log)
+        was_lost = b.dismembered
+        blocked = False
         damage = 0
         route = []
         if action == "move":
-            route = self.paths().get(target)
-            if not route or cost(start, route) > self.ap:
+            route = routes(a, self.tiles, {b.pos}, self.ap).get(target)
+            if not route or cost(start, route, self.tiles) > self.ap:
                 return
             self.impact = None
             for idx, q in enumerate(route):
                 previous = a.pos
-                self.ap -= entry(TILES[previous], TILES[q])
+                self.ap -= entry(self.tiles[previous], self.tiles[q])
                 a.pos = q
                 if b.wall and distance(previous, b.pos) > 1 and distance(q, b.pos) == 1:
                     hit = self.rng.randint(1, 100) <= 90
                     push = self.rng.randint(1, 100) <= 70
                     damage = None
                     if hit:
-                        self.impact = forecast(b, a).normal
+                        self.impact = forecast(b, a, tiles=self.tiles).normal
                         damage = min(a.hp, self.impact.hp)
                         a.hp -= damage
                         a.armour -= self.impact.wear
@@ -383,7 +441,7 @@ class Duel:
                 a.ready_round = self.round + 2
             elif distance(a.pos, b.pos) > a.arm.reach or self.ap < 4:
                 return
-            shot = forecast(a, b, skill=special)
+            shot = forecast(a, b, skill=special, tiles=self.tiles)
             damage = None
             self.impact = None
             roll = self.rng.randint(1, 100)
@@ -427,7 +485,32 @@ class Duel:
             self.ap = 0
         else:
             return
-        if self.ap < 2 and not self.over:
+        if action in ("strike", "skill", "repelled", "intercepted") and self.impact:
+            attacker, victim = (a, b) if action in ("strike", "skill") else (b, a)
+            messages = self.log[old_log:]
+            del self.log[old_log:]
+            if blocked:
+                victim.spirit(3, "blocked", self.log)
+            if b.dismembered and not was_lost:
+                b.spirit(-20, "arm lost", self.log)
+            if self.impact.hp:
+                attacker.spirit(4, "wounded enemy", self.log)
+                victim.spirit(-8, "wounded", self.log)
+                victim.health_check(self.log)
+                if victim.hp and victim.hp * 4 < victim.stats.hp and self.impact.hp >= victim.hp:
+                    victim.once(5, "narrow escape", self.log)
+            if self.impact.wear and not victim.armour:
+                victim.spirit(-10, "armour broken", self.log)
+                attacker.spirit(5, "broke armour", self.log)
+            if self.impact.shield and not victim.shield:
+                victim.spirit(-8, "shield broken", self.log)
+                attacker.spirit(4, "broke shield", self.log)
+            if not victim.hp:
+                attacker.spirit(20 if victim.boss else 12, "kill", self.log)
+            if victim.enraged:
+                attacker.once(-8, "boss enraged", self.log)
+            self.log.extend(messages)
+        if self.ap < 2 and not self.over and not self.external_turns:
             self.turn = 1 - i
             self.round += i
             self.ap = 8 - 2 * b.staggered - 2 * b.dismembered
@@ -435,6 +518,8 @@ class Duel:
             if b.bleeding:
                 b.hp = max(0, b.hp - 1)
                 b.bleeding -= 1
+                b.spirit(-3, "bleeding", self.log)
+                b.health_check(self.log)
                 self.log.append(f"{b.kind} bleeds for 1 HP. {b.bleeding} ticks left.")
             b.staggered = False
             b.guard = False
@@ -443,3 +528,34 @@ class Duel:
                 f"{'Enemy' if i else 'You'}   /   {action}" + (f" to {target}" if target else "")
             )
         return i, action, [start] + route, damage
+
+
+def routes(
+    a: Fighter,
+    tiles: dict[Cell, str],
+    occupied: set[Cell],
+    budget: int = 9999,
+    danger: set[Cell] | None = None,
+) -> dict[Cell, list[Cell]]:
+    paths = {a.pos: []}
+    if a.wall:
+        return paths
+    queue = [(0, a.pos)]
+    costs = {a.pos: 0}
+    while queue:
+        total, p = heappop(queue)
+        if total != costs[p]:
+            continue
+        for q in adjacent(p, tiles):
+            new = total + entry(tiles[p], tiles[q])
+            if (
+                q in occupied
+                or (danger and q in danger)
+                or new > budget
+                or new >= costs.get(q, 9999)
+            ):
+                continue
+            paths[q] = paths[p] + [q]
+            costs[q] = new
+            heappush(queue, (new, q))
+    return paths

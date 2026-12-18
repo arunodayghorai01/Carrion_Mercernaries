@@ -1,9 +1,7 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
-**v0.0.1 · Iron and Blood** is an offline, single-player tactical duel for Windows. Equip two fighters, use terrain to gain the advantage and fight a computer-controlled opponent on a 20 × 16 hex field.
-
-This source release includes the playable duel, tests and sprite exporter. Squad battles, campaign saves and the living world are planned. See the [release notes](CHANGELOG.md) and [feature checklist](docs/FUTURE_FEATURES.md).
+**v0.0.2-dev  - First Skirmish** adds a seeded 2v2 battle alongside the original offline duel. Start Play.cmd and press K in the armoury for a skirmish or Enter for a duel. Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the opening armoury applies to duels only.
 
 ## Install and play
 
@@ -16,6 +14,27 @@ py -3.12 -m venv .venv
 ```
 
 If the Python launcher is unavailable, replace `py -3.12` with the path to your Python interpreter. Installation needs package access. Once installed, double-click **Play.cmd** to play offline.
+
+## First skirmish
+
+Both modes project the combat elevations onto a fixed-angle battlefield. Water sits at −1, grass, mud and woods at 0, and ridges at +1. In skirmishes, use the wheel to zoom around the pointer, drag with the middle button to pan, press C to centre the active unit and Home to fit the map. Hover a tile to see its elevation. The camera follows an off-screen actor at a turn change.
+
+Press K in the armoury to configure 1–8 soldiers per side. Use + to add a soldier and − to remove the selected one. Click any row on either side and use the four fields below it to change class, weapon, armour and shield. Changing class resets the kit. Bows occupy both hands and enemy bosses keep fixed gear. Press Enter to start. Tab from combat returns to the same setup. Tab again leaves the editor and discards the squads.
+
+The gold NOW portrait stays pinned on the left. Click it to cancel targeting and focus the acting fighter. NEXT acts immediately afterward, and +2 acts two turns from now. A gold divider marks the next round. Fallen fighters leave the queue. Use the wheel over the portraits or the side arrows to browse longer queues. Clicking another portrait focuses that fighter for inspection without changing turns or spending AP. Choose an action, then click the destination or enemy on the field. Hover an enemy to preview the selected attack.
+
+| Control | Effect |
+|---|---|
+| 1, 2/A, 3/S | Choose movement, attack or skill |
+| 4/G, 5/Space, 6/W | Guard, end turn or brace with spear |
+| Right click or Esc | Cancel targeting |
+| D / V | Toggle AI for the inspected ally / both allies |
+| P / F / M | Pause, cycle 1x/2x/4x, mute |
+| L / mouse wheel | Open log / scroll |
+| R / N / B | Restart same field, next seed, enter seed then Enter |
+| Tab | Return to squad setup |
+
+A white flag unfurls as morale falls. See [morale rules](docs/COMBAT_RULES.md#morale-and-squad-turns). Seeds recreate the battlefield. Combat replay also requires the same starting kit and commands.
 
 ## First duel
 

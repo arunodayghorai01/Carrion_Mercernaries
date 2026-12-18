@@ -1,0 +1,502 @@
+"""Seeded alternating activations. Roster IDs follow interleaved deployment order."""
+
+from dataclasses import dataclass
+from random import Random
+
+from carrion.combat.duel import (
+    BOARD,
+    Cell,
+    Duel,
+    Fighter,
+    adjacent,
+    cost,
+    distance,
+    forecast,
+    routes,
+)
+
+LIMIT = 8
+DISENGAGE_DISTANCE = 4
+EDGES = frozenset(p for p in BOARD if p[0] in (0, 19) or p[1] in (0, 15))
+NAMES = (
+    ("Aldric", "Edda", "Torren", "Hilda", "Bran", "Runa", "Edric", "Gwen"),
+    ("Varro", "Orin", "Kest", "Soren", "Mara", "Rolf", "Ivar", "Kara"),
+)
+Rosters = tuple[list[Fighter], list[Fighter]]
+
+
+def generate(seed: int) -> tuple[dict[Cell, str], list[Cell], list[Cell]]:
+    rng = Random(f"map:{seed}")
+    cells = sorted(BOARD)
+    for _ in range(12):
+        tiles = dict(
+            zip(
+                cells,
+                rng.choices(
+                    ["Grass", "Woods", "Mud", "Ridge", "Water", "Rock"],
+                    weights=[59, 12, 7, 9, 5, 8],
+                    k=len(cells),
+                ),
+                strict=True,
+            )
+        )
+        free = [p for p in cells if tiles[p] != "Rock"]
+        if not free:
+            continue
+        seen = {free[0]}
+        stack = [free[0]]
+        while stack:
+            for q in adjacent(stack.pop(), tiles):
+                if q not in seen:
+                    seen.add(q)
+                    stack.append(q)
+        if len(seen) == len(free) and all(
+            sum(p in seen for p in cells if p[0] in zone and 4 <= p[1] <= 11) >= 8
+            for zone in (range(3, 6), range(14, 17))
+        ):
+            break
+    else:
+        tiles = dict.fromkeys(cells, "Grass")
+
+    def starts(x: int, n: int) -> list[Cell]:
+        return rng.sample(
+            [p for p in cells if x <= p[0] < x + 3 and 4 <= p[1] <= 11 and tiles[p] != "Rock"], n
+        )
+
+    return tiles, starts(3, 6), starts(14, 8)
+
+
+@dataclass(frozen=True)
+class Command:
+    actor: int
+    action: str
+    target: int | None = None
+    cell: Cell | None = None
+
+
+class Battle:
+    def __init__(
+        self,
+        seed: int,
+        kind: str = "Spearman",
+        kit: tuple[str, str, str] = ("", "", ""),
+        *,
+        rosters: Rosters | None = None,
+    ):
+        self.seed = seed
+        self.tiles, left, right = generate(seed)
+        self.rng = Random(f"combat:{seed}")
+        if rosters is None:
+            rosters = (
+                [Fighter((0, 0), kind, *kit), Fighter((0, 0), "Archer")],
+                [Fighter((0, 0), "Spearman"), Fighter((0, 0), "Axeman")],
+            )
+        if len(rosters) != 2 or any(not 1 <= len(team) <= LIMIT for team in rosters):
+            raise ValueError("Each side needs 1 to 8 fighters")
+        if len(rosters[0]) > len(left):
+            extra = [
+                p
+                for p in sorted(BOARD)
+                if 3 <= p[0] <= 5 and 4 <= p[1] <= 11 and p not in left and self.tiles[p] != "Rock"
+            ]
+            left.extend(Random(f"reserves:{seed}").sample(extra, LIMIT - len(left)))
+        self.units: list[Fighter] = []
+        self.side: list[int] = []
+        for rank in range(max(map(len, rosters))):
+            for side, team in enumerate(rosters):
+                if rank >= len(team):
+                    continue
+                src = team[rank]
+                f = Fighter((left, right)[side][rank], src.kind, src.weapon, src.suit, src.offhand)
+                f.callsign = src.callsign or NAMES[side][rank]
+                f.tactical = True
+                self.units.append(f)
+                self.side.append(side)
+        self.actor = 0
+        self.round = 1
+        self.ap = [8] * len(self.units)
+        self.damage = [0] * len(self.units)
+        self.kills = [0] * len(self.units)
+        self.bleeder: dict[int, int] = {}
+        self.log: list[str] = []
+        self.commands: list[Command] = []
+        self.focus: dict[int, int] = {}
+
+    def living(self, side: int) -> list[int]:
+        return [
+            i for i in range(len(self.units)) if self.side[i] == side and self.units[i].on_field
+        ]
+
+    @property
+    def over(self) -> bool:
+        return not self.living(0) or not self.living(1) or self.round > 100
+
+    @property
+    def can_end_battle(self) -> bool:
+        if self.over:
+            return False
+        allies = self.living(0)
+        return all(
+            self.units[j].routed
+            and all(
+                distance(self.units[j].pos, self.units[i].pos) >= DISENGAGE_DISTANCE for i in allies
+            )
+            for j in self.living(1)
+        )
+
+    def lose_routed(self, i: int, reason: str) -> None:
+        f = self.units[i]
+        f.wall = f.guard = False
+        f.lost = True
+        self.ap[i] = 0
+        self.log.append(f"{f.callsign} lost / {reason}")
+
+    @property
+    def enemies(self) -> list[int]:
+        return self.living(1 - self.side[self.actor])
+
+    @property
+    def active(self) -> Fighter:
+        return self.units[self.actor]
+
+    def pair(self, j: int) -> Duel:
+        g = Duel(
+            [self.active, self.units[j]],
+            ap=self.ap[self.actor],
+            round=self.round,
+            tiles=self.tiles,
+            external_turns=True,
+        )
+        g.rng = self.rng
+        return g
+
+    def paths(self, safe: bool = False, full: bool = False) -> dict[Cell, list[Cell]]:
+        danger = (
+            {
+                q
+                for j in self.enemies
+                if self.units[j].wall
+                for q in adjacent(self.units[j].pos, self.tiles)
+            }
+            if safe
+            else set()
+        )
+        return routes(
+            self.active,
+            self.tiles,
+            {f.pos for f in self.units if f.on_field},
+            9999 if full else self.ap[self.actor],
+            danger,
+        )
+
+    def allowed(self, j: int, skill: bool) -> bool:
+        if self.over or j not in self.enemies or self.active.routed:
+            return False
+        if skill:
+            return not self.pair(j).skill_block()
+        return (
+            self.ap[self.actor] >= 4
+            and distance(self.active.pos, self.units[j].pos) <= self.active.arm.reach
+        )
+
+    def casualty(self, j: int, killer: int | None) -> None:
+        dead = self.units[j]
+        self.ap[j] = 0
+        dead.wall = False
+        self.log.append(f"{self.units[j].callsign} fell")
+        if killer is not None:
+            self.kills[killer] += 1
+        friends = self.living(self.side[j])
+        foes = self.living(1 - self.side[j])
+        for i in friends:
+            f = self.units[i]
+            f.spirit(-20 if distance(f.pos, dead.pos) <= 4 else -10, "ally fell", self.log)
+            if len(friends) == 1:
+                f.once(-15, "last survivor", self.log)
+            if len(foes) > len(friends):
+                f.once(-8, "outnumbered", self.log)
+        for i in foes:
+            if killer is not None and i != killer:
+                self.units[i].spirit(6, "ally kill", self.log)
+            if len(foes) > len(friends):
+                self.units[i].once(5, "numerical advantage", self.log)
+
+    def resolve_routes(self) -> None:
+        for i, f in enumerate(self.units):
+            if not f.on_field:
+                continue
+            if not f.routed:
+                f.milestones.discard("routed")
+                continue
+            if "routed" not in f.milestones:
+                f.milestones.add("routed")
+                self.log.append(f"{f.callsign} routed at {f.pos}")
+            f.wall = f.guard = False
+            if f.pos in EDGES:
+                self.lose_routed(i, f"fled the field at {f.pos}")
+
+    def check_lines(self) -> None:
+        self.resolve_routes()
+        for i, f in enumerate(self.units):
+            if not f.on_field:
+                continue
+            near = [
+                j for j in self.living(1 - self.side[i]) if distance(f.pos, self.units[j].pos) == 1
+            ]
+            if len(near) > 1:
+                f.once(-12, "surrounded", self.log)
+            for k in self.living(self.side[i]):
+                if k == i:
+                    continue
+                ally = self.units[k]
+                if distance(f.pos, ally.pos) <= 3 and any(
+                    distance(ally.pos, self.units[j].pos) == 1
+                    for j in self.living(1 - self.side[i])
+                ):
+                    f.once(3, "ally engaged", self.log)
+                if ally.routed:
+                    f.once(-10, "ally broke", self.log)
+
+        self.resolve_routes()
+
+    def advance(self) -> None:
+        while not self.over:
+            self.actor = (self.actor + 1) % len(self.units)
+            i = self.actor
+            if not i:
+                self.round += 1
+            if self.over:
+                return
+            f = self.active
+            if not f.on_field:
+                continue
+            f.guard = f.wall = False
+            if f.bleeding:
+                f.hp -= 1
+                f.bleeding -= 1
+                f.spirit(-3, "bleeding", self.log)
+                f.health_check(self.log)
+                killer = self.bleeder.get(i)
+                if killer is not None:
+                    self.damage[killer] += 1
+                self.log.append(f"{self.units[i].callsign} bled for 1 HP")
+                if not f.hp:
+                    if killer is not None and self.units[killer].on_field:
+                        self.units[killer].spirit(12, "kill", self.log)
+                    self.casualty(i, killer)
+                    continue
+            self.check_lines()
+            if not f.on_field or self.over:
+                continue
+            self.ap[i] = 8 - 2 * f.staggered - 2 * f.dismembered - (f.resolve == "Wavering")
+            f.staggered = False
+            self.log.append(f"Round {self.round} / {self.units[i].callsign} acts")
+            return
+
+    def play(self, c: Command) -> bool:
+        i = self.actor
+        if self.over or c.actor != i:
+            return False
+        a = self.active
+        action = c.action
+        if (c.cell is not None) != (action == "move") or (c.target is not None) != (
+            action in ("strike", "skill")
+        ):
+            return False
+        if action == "end_battle":
+            if not self.can_end_battle:
+                return False
+            self.commands.append(c)
+            for j in self.living(1):
+                self.units[j].allowed_to_flee = True
+                self.lose_routed(j, "allowed to flee")
+            self.log.append("Victory / pursuit called off")
+            return True
+        escaping = a.routed
+        escape = self.escape_path() if escaping else []
+        if escaping and c != self.escape_command(escape):
+            return False
+        if action in ("strike", "skill"):
+            if c.target is None or not self.allowed(c.target, action == "skill"):
+                return False
+            j = c.target
+        elif action in ("move", "guard", "wall", "wait"):
+            j = self.enemies[0]
+        else:
+            return False
+        previous = [f.hp for f in self.units]
+        if action == "move":
+            path = escape if escaping else self.paths().get(c.cell)
+            if not path:
+                return False
+            for step in path:
+                j = next(
+                    (
+                        k
+                        for k in self.enemies
+                        if self.units[k].wall
+                        and distance(step, self.units[k].pos) == 1
+                        and distance(a.pos, self.units[k].pos) > 1
+                    ),
+                    self.enemies[0],
+                )
+                g = self.pair(j)
+                result = g.play("move", step)
+                assert result
+                self.ap[i] = g.ap
+                if result[1] != "move":
+                    break
+        else:
+            g = self.pair(j)
+            before = self.units[j].bleeding
+            if not g.play(action):
+                return False
+            self.ap[i] = g.ap
+            if self.units[j].bleeding > before or (
+                self.units[j].bleeding == 3
+                and g.impact
+                and g.impact.hp
+                and any("Bleeding:" in line for line in g.log)
+            ):
+                self.bleeder[j] = i
+            if action in ("strike", "skill"):
+                self.focus[self.side[i]] = j
+        self.commands.append(c)
+        self.log.append(
+            f"{self.units[i].callsign} / {action}"
+            + (
+                f" / {self.units[j].callsign}"
+                if c.target is not None
+                else f" / {a.pos}"
+                if action == "move"
+                else ""
+            )
+        )
+        self.log.extend(
+            line.replace("You  /", self.units[i].callsign + "  /")
+            for line in g.log
+            if not line.startswith("You   /")
+        )
+        for victim, killer in ((i, j), (j, i)):
+            lost = previous[victim] - self.units[victim].hp
+            self.damage[killer] += lost
+            if lost and not self.units[victim].hp:
+                self.casualty(victim, killer)
+        self.check_lines()
+        if not self.over and (not a.on_field or self.ap[i] < 2 or escaping):
+            self.ap[i] = 0
+            self.advance()
+        return True
+
+    def escape_path(self) -> list[Cell]:
+        start = self.active.pos
+        if start in EDGES:
+            return []
+        for safe in (True, False):
+            paths = self.paths(safe, full=True)
+            exits = EDGES.intersection(paths)
+            if not exits:
+                continue
+
+            def rank(p: Cell, paths=paths) -> tuple[int, int, Cell]:
+                gap = min(distance(p, self.units[j].pos) for j in self.enemies)
+                return cost(start, paths[p], self.tiles), -gap, p
+
+            path = paths[min(exits, key=rank)]
+            while path and cost(start, path, self.tiles) > self.ap[self.actor]:
+                path.pop()
+            if path:
+                return path
+        return []
+
+    def flee(self) -> Command:
+        return self.escape_command(self.escape_path())
+
+    def escape_command(self, path: list[Cell]) -> Command:
+        if path:
+            return Command(self.actor, "move", cell=path[-1])
+        return Command(self.actor, "wait")
+
+    def decide(self) -> Command:
+        i = self.actor
+        a = self.active
+        if a.routed:
+            return self.flee()
+
+        def priority(j: int) -> int:
+            b = self.units[j]
+            return (
+                b.hp * 2
+                + b.armour // 5
+                + distance(a.pos, b.pos) * 2
+                + b.morale // 20
+                - 5 * (j == self.focus.get(self.side[i]))
+                - 4 * (b.weapon == "Bow")
+            )
+
+        targets = sorted(self.enemies, key=priority)
+        if (
+            a.weapon == "Bow"
+            and self.ap[i] >= 6
+            and min(distance(a.pos, self.units[j].pos) for j in targets) == 1
+        ):
+            safe = self.paths(True)
+            candidates = [
+                p
+                for p, path in safe.items()
+                if cost(a.pos, path, self.tiles) <= self.ap[i] - 4 and self.paths().get(p) == path
+            ]
+
+            def gap(p: Cell) -> int:
+                return min(distance(p, self.units[j].pos) for j in targets)
+
+            if candidates and gap(dest := max(candidates, key=gap)) > 1:
+                return Command(i, "move", cell=dest)
+        for j in targets:
+            options = [special for special in (False, True) if self.allowed(j, special)]
+            if options:
+
+                def score(special: bool, j: int = j) -> float:
+                    hit = forecast(a, self.units[j], skill=special, tiles=self.tiles)
+                    return hit.hit * (hit.normal.hp + hit.normal.wear / 4 + 1)
+
+                return Command(i, "skill" if max(options, key=score) else "strike", j)
+        target = self.units[targets[0]]
+        ally = min(
+            (
+                self.units[k]
+                for k in self.living(self.side[i])
+                if k != i and self.units[k].weapon == "Bow"
+            ),
+            key=lambda f: distance(f.pos, target.pos),
+            default=None,
+        )
+        if (
+            a.weapon == "Spear"
+            and self.ap[i] >= 6
+            and not a.wall
+            and 2 <= distance(a.pos, target.pos) <= 3
+            and ally is not None
+            and distance(a.pos, ally.pos) <= 3
+        ):
+            return Command(i, "wall")
+        if not a.wall:
+            paths = self.paths(True, True)
+
+            def rank(p: Cell) -> tuple[int, int]:
+                d = distance(p, target.pos)
+                penalty = 0
+                if a.weapon == "Bow":
+                    penalty = 4 * max(0, 3 - min(distance(p, self.units[j].pos) for j in targets))
+                elif ally is not None and distance(ally.pos, target.pos) <= 5:
+                    penalty = distance(ally.pos, p)
+                return (max(0, d - a.arm.reach) * 8 + penalty, cost(a.pos, paths[p], self.tiles))
+
+            goal = min(paths, key=rank)
+            for p in reversed(paths[goal]):
+                if (
+                    cost(a.pos, paths[p], self.tiles) <= self.ap[i]
+                    and self.paths().get(p) == paths[p]
+                ):
+                    return Command(i, "move", cell=p)
+        return Command(i, "guard" if self.ap[i] >= 2 else "wait")

@@ -1,0 +1,778 @@
+"""Pygame adapter for the first skirmish. Playback only schedules decisions."""
+
+from array import array
+from copy import deepcopy
+from math import pi, sin
+
+import pygame as pg
+
+from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, forecast
+from carrion.combat.skirmish import DISENGAGE_DISTANCE, Battle, Command
+from carrion.rendering import terrain
+from carrion.rendering.field import BLUE, GOLD, INK, RED, equipped
+from carrion.ui import action_bar
+from carrion.ui.morale import gauge
+from carrion.ui.squads import Setup
+
+PAPER = (241, 230, 207)
+DIM = (175, 177, 159)
+FIELD = pg.Rect(0, 90, 888, 528)
+FULL = pg.Rect(79, 92, 2310, 1340)
+FLAT = dict.fromkeys(BOARD, "Grass")
+KEYS = {
+    pg.K_1: "move_mode",
+    pg.K_2: "strike",
+    pg.K_a: "strike",
+    pg.K_3: "skill",
+    pg.K_s: "skill",
+    pg.K_4: "guard",
+    pg.K_g: "guard",
+    pg.K_5: "wait",
+    pg.K_SPACE: "wait",
+    pg.K_6: "wall",
+    pg.K_w: "wall",
+}
+
+
+def project(pos: tuple[int, int], camera: pg.Rect) -> tuple[int, int]:
+    return (
+        round((pos[0] - camera.x) * FIELD.w / camera.w),
+        FIELD.y + round((pos[1] - camera.y) * FIELD.h / camera.h),
+    )
+
+
+def point(p: Cell, tiles=FLAT, camera=FULL) -> tuple[int, int]:
+    return project(terrain.point(p, tiles), camera)
+
+
+def pick(pos: tuple[int, int], tiles=FLAT, camera=FULL) -> Cell | None:
+    if not FIELD.collidepoint(pos):
+        return None
+    return terrain.pick(
+        (
+            camera.x + pos[0] * camera.w / FIELD.w,
+            camera.y + (pos[1] - FIELD.y) * camera.h / FIELD.h,
+        ),
+        tiles,
+    )
+
+
+def tone(hz: int) -> pg.mixer.Sound | None:
+    spec = pg.mixer.get_init()
+    if not spec or spec[1] != -16:
+        return None
+    rate, _, channels = spec
+    frames = rate // 7
+    return pg.mixer.Sound(
+        buffer=array(
+            "h",
+            (
+                int(
+                    5600
+                    * (1 - i / frames) ** 2
+                    * sin(2 * pi * hz * i / rate * (1 - 0.35 * i / frames))
+                )
+                for i in range(frames)
+                for _ in range(channels)
+            ),
+        )
+    )
+
+
+END_BUTTON = pg.Rect(354, 401, 270, 53)
+PURSUE_BUTTON = pg.Rect(656, 401, 270, 53)
+CURRENT = pg.Rect(10, 5, 225, 80)
+QUEUE_SIZE = 6
+ARROWS = (pg.Rect(241, 12, 29, 66), pg.Rect(853, 12, 29, 66))
+
+
+class View:
+    def __init__(self, b: Battle):
+        self.b = b
+        self.world = pg.Surface((2560, 1440))
+        self.world.fill((34, 42, 32))
+        terrain.paint(self.world, b.tiles, b.seed)
+        self.screen = pg.Surface((1280, 720))
+        self.board = pg.Surface(FIELD.size)
+        self.camera = FULL.copy()
+        self.zoom = 1.0
+        self.refresh()
+        self.fonts = {}
+        self.auto: set[int] = set()
+        self.seed_input: str | None = None
+        self.speed = 1
+        self.paused = self.muted = self.journal = False
+        self.scroll = 0
+        self.mode = ""
+        self.portrait_offset = 0
+        self.pursuing = False
+        self.inspect = 0
+        self.delay = 0.0
+        self.duration = 0.0
+        self.before = deepcopy(b.units)
+        self.message = "Select Move, Strike or a skill. Right-click cancels."
+        self.sounds = [tone(hz) for hz in (165, 350, 82)]
+        self.paths = b.paths()
+
+    def label(self, msg, x, y, size=16, col=PAPER, center=False, title=False):
+        key = (size, title)
+        if key not in self.fonts:
+            self.fonts[key] = pg.font.SysFont("Georgia" if title else "Segoe UI", size, bold=True)
+        img = self.fonts[key].render(str(msg), True, col)
+        self.screen.blit(img, img.get_rect(center=(x, y)) if center else (x, y))
+
+    @property
+    def automatic(self) -> bool:
+        return bool(self.b.side[self.b.actor] or self.b.actor in self.auto or self.b.active.routed)
+
+    @property
+    def offer_end(self) -> bool:
+        return (
+            not (self.delay or self.pursuing or self.journal or self.seed_input is not None)
+            and self.b.can_end_battle
+        )
+
+    def issue(self, c: Command) -> None:
+        b = self.b
+        escape = b.escape_path() if b.active.routed else []
+        old = deepcopy(b.units)
+        if not b.play(c):
+            self.message = "Invalid action. Select a highlighted target."
+            return
+        if not b.can_end_battle:
+            self.pursuing = False
+        self.route = [old[c.actor].pos]
+        if c.action == "move":
+            path = escape or self.paths.get(c.cell, [])
+            if b.units[c.actor].pos in path:
+                self.route += path[: path.index(b.units[c.actor].pos) + 1]
+        self.before = old
+        self.mode = ""
+        self.portrait_offset = 0
+        self.inspect = b.actor
+        if (
+            self.zoom > 1
+            and c.actor != b.actor
+            and not FIELD.inflate(-80, -100).collidepoint(self.point(b.active.pos))
+        ):
+            self.focus(b.active.pos)
+        self.paths = b.paths() if not b.over else {}
+        fallen = any(f.hp and not g.hp for f, g in zip(old, b.units, strict=True))
+        self.delay = self.duration = 0.7 if fallen else 0.42
+        sound = self.sounds[2 if fallen else int(c.action in ("strike", "skill"))]
+        if sound and not self.muted:
+            sound.play()
+        losses = [f.callsign for i, f in enumerate(b.units) if f.lost and not old[i].lost]
+        self.message = ", ".join(losses) + " lost / fled the field" if losses else b.log[-1][:125]
+
+    def order(self) -> list[int]:
+        size = len(self.b.units)
+        ids = [(self.b.actor + n) % size for n in range(size)]
+        return [i for i in ids if self.b.units[i].on_field]
+
+    def portraits(self) -> list[tuple[int, pg.Rect]]:
+        order = self.order()
+        if not order or self.b.over:
+            return []
+        start = 1 + self.portrait_offset
+        width = min(188, 576 // max(1, min(QUEUE_SIZE, len(order) - 1)))
+        return [(order[0], CURRENT)] + [
+            (i, pg.Rect(274 + n * width, 7, width - 5, 76))
+            for n, i in enumerate(order[start : start + QUEUE_SIZE])
+        ]
+
+    def scroll_portraits(self, delta: int) -> None:
+        limit = max(0, len(self.order()) - 1 - QUEUE_SIZE)
+        self.portrait_offset = max(0, min(limit, self.portrait_offset + delta))
+
+    def draw_queue(self, mouse: tuple[int, int], phase: float) -> None:
+        b, s, text = self.b, self.screen, self.label
+        if b.over:
+            return
+        order = self.order()
+        limit = max(0, len(order) - 1 - QUEUE_SIZE)
+        if limit:
+            for n, box in enumerate(ARROWS):
+                enabled = self.portrait_offset > 0 if n == 0 else self.portrait_offset < limit
+                pg.draw.rect(
+                    s,
+                    (60, 51, 39) if enabled and box.collidepoint(mouse) else (37, 34, 30),
+                    box,
+                    border_radius=4,
+                )
+                text(
+                    "<" if n == 0 else ">", *box.center, 21, GOLD if enabled else (96, 89, 76), True
+                )
+            pg.draw.line(s, (71, 62, 48), (274, 86), (844, 86), 2)
+            width = 570 * QUEUE_SIZE // (len(order) - 1)
+            left = 274 + (570 - width) * self.portrait_offset // limit
+            pg.draw.rect(s, GOLD, (left, 85, width, 3))
+        next_name = b.units[order[1]].callsign if len(order) > 1 else "-"
+        text(f"Next   {next_name}     /     {len(order)} standing", 906, 74, 14, GOLD)
+        for n, (i, box) in enumerate(self.portraits()):
+            f = b.units[i]
+            col = (BLUE, RED)[b.side[i]]
+            current = i == b.actor
+            highlight = box.collidepoint(mouse) or i == self.inspect
+            edge = GOLD if current else PAPER if highlight else (97, 79, 56)
+            pg.draw.rect(
+                s,
+                (56, 46, 32) if current else (46, 48, 44) if highlight else (34, 33, 30),
+                box,
+                border_radius=5,
+            )
+            pg.draw.rect(s, edge, box, 2 if current or highlight else 1, border_radius=5)
+            pg.draw.rect(s, (22, 22, 20), box.inflate(-7, -7), 1, border_radius=3)
+            x = box.x
+            sprite = equipped(b.side[i], f, 0)
+            morale = round(self.before[i].morale * (1 - phase) + f.morale * phase)
+            if current:
+                s.blit(pg.transform.scale(sprite, (74, 74)), (x + 2, 7))
+                text(
+                    "NOW   /   "
+                    + ("ROUTED" if f.routed else "AI" if self.automatic else "YOUR TURN"),
+                    x + 76,
+                    8,
+                    13,
+                    GOLD,
+                )
+                text(f.callsign, x + 76, 23, 18, col, False, True)
+                text(f"{f.hp} HP    {b.ap[i]} AP", x + 76, 45, 14, PAPER)
+                gauge(s, x + 76, 63, morale, 95)
+                text(morale, x + 179, 60, 14, PAPER)
+                continue
+            rank = n + self.portrait_offset
+            tag = "NEXT" if rank == 1 else f"+{rank}"
+            s.blit(pg.transform.scale(sprite, (50, 50)), (x + box.w - 54, 8))
+            text(tag, x + 7, 12, 12, GOLD if rank == 1 else DIM)
+            gauge(s, x + 8, 33, morale, 32)
+            if box.w > 120:
+                text(f"{f.hp} HP", x + 45, 32, 14, col)
+            text(f.callsign, box.centerx, 62, 15, col, True)
+            bar = box.w - 16
+            pg.draw.rect(s, (72, 64, 55), (x + 8, 73, bar, 4))
+            pg.draw.rect(s, col, (x + 8, 73, bar * f.hp // f.stats.hp, 4))
+            if i < b.actor and order[rank - 1] >= b.actor:
+                pg.draw.line(s, GOLD, (x - 3, 11), (x - 3, 79), 2)
+
+    def refresh(self) -> None:
+        self.camera.clamp_ip(FULL)
+        pg.transform.smoothscale(self.world.subsurface(self.camera), FIELD.size, self.board)
+
+    def point(self, p: Cell) -> tuple[int, int]:
+        return point(p, self.b.tiles, self.camera)
+
+    def pick(self, pos: tuple[int, int]) -> Cell | None:
+        return pick(pos, self.b.tiles, self.camera)
+
+    def hexagon(self, p: Cell) -> list[tuple[int, int]]:
+        return [project(q, self.camera) for q in terrain.hexagon(p, 0.93, self.b.tiles)]
+
+    def focus(self, p: Cell) -> None:
+        self.camera.center = terrain.point(p, self.b.tiles)
+        self.refresh()
+
+    def target(self, pos) -> int | None:
+        for i, box in self.portraits():
+            if box.collidepoint(pos):
+                return i
+        if not FIELD.collidepoint(pos):
+            return None
+        p = self.pick(pos)
+        for i, f in enumerate(self.b.units):
+            if f.on_field and f.pos == p:
+                return i
+        if self.mode != "move_mode":
+            for i, f in enumerate(self.b.units):
+                x, y = self.point(f.pos)
+                if (
+                    f.on_field
+                    and abs(x - pos[0]) <= 15 * self.zoom**0.76
+                    and 0 <= y - pos[1] <= 32 * self.zoom**0.76
+                ):
+                    return i
+        return None
+
+    def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> str:
+        b = self.b
+        key = e.key if e.type == pg.KEYDOWN else None
+        click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+        if e.type == pg.QUIT:
+            return "quit"
+        if self.offer_end:
+            if key == pg.K_RETURN or click and END_BUTTON.collidepoint(pos):
+                b.play(Command(b.actor, "end_battle"))
+                self.mode = ""
+            elif key == pg.K_ESCAPE or click and PURSUE_BUTTON.collidepoint(pos):
+                self.pursuing = True
+                self.message = "Pursuit continues."
+            return ""
+        if self.seed_input is not None:
+            if key == pg.K_ESCAPE:
+                self.seed_input = None
+            elif key == pg.K_BACKSPACE:
+                self.seed_input = self.seed_input[:-1]
+            elif key == pg.K_RETURN and self.seed_input:
+                return "seed"
+            elif key and pg.K_0 <= key <= pg.K_9 and len(self.seed_input) < 9:
+                self.seed_input += str(key - pg.K_0)
+            return ""
+        if key == pg.K_b:
+            self.seed_input = ""
+            return ""
+        if key == pg.K_TAB:
+            return "back"
+        if key == pg.K_ESCAPE or (e.type == pg.MOUSEBUTTONDOWN and e.button == 3):
+            self.mode = ""
+            self.journal = False
+            self.message = "Selection cleared"
+            return ""
+        if key == pg.K_l:
+            self.journal = not self.journal
+            self.scroll = 0
+        if self.journal:
+            if e.type == pg.MOUSEWHEEL:
+                self.scroll = max(0, min(len(b.log) - 18, self.scroll + e.y * 3))
+            return ""
+        if pos[1] < 90 and pos[0] < 888 and not b.over:
+            if e.type == pg.MOUSEWHEEL:
+                self.scroll_portraits(-e.y)
+                return ""
+            if click:
+                for n, box in enumerate(ARROWS):
+                    if box.collidepoint(pos):
+                        self.scroll_portraits(1 if n else -1)
+                        return ""
+                unit = self.target(pos)
+                if unit is not None:
+                    self.inspect = unit
+                    self.mode = ""
+                    if unit == b.actor:
+                        self.portrait_offset = 0
+                    self.focus(b.units[unit].pos)
+                    self.message = (
+                        f"{b.active.callsign} acts now.   /   Inspecting {b.units[unit].callsign}"
+                    )
+                return ""
+        if e.type == pg.MOUSEWHEEL and FIELD.collidepoint(pos):
+            anchor = pg.Vector2((pos[0] - FIELD.x) / FIELD.w, (pos[1] - FIELD.y) / FIELD.h)
+            old = self.camera.copy()
+            self.zoom = min(2.6, max(1.0, self.zoom * 1.22**e.y))
+            self.camera.size = round(FULL.w / self.zoom), round(FULL.h / self.zoom)
+            self.camera.x += round((old.w - self.camera.w) * anchor.x)
+            self.camera.y += round((old.h - self.camera.h) * anchor.y)
+            self.refresh()
+        if e.type == pg.MOUSEMOTION and e.buttons[1]:
+            self.camera.move_ip(
+                round(-e.rel[0] * self.camera.w / FIELD.w),
+                round(-e.rel[1] * self.camera.h / FIELD.h),
+            )
+            self.refresh()
+        if key == pg.K_HOME:
+            self.zoom = 1.0
+            self.camera = FULL.copy()
+            self.refresh()
+        if key == pg.K_c:
+            self.focus(b.active.pos)
+        if key == pg.K_r or click and not b.over and action_bar.at(pos) == "reset":
+            return "restart"
+        if key == pg.K_n:
+            return "next"
+        if key == pg.K_p:
+            self.paused = not self.paused
+        if key == pg.K_f:
+            self.speed = {1: 2, 2: 4, 4: 1}[self.speed]
+        if key == pg.K_m:
+            self.muted = not self.muted
+        if b.over:
+            return ""
+        if key in (pg.K_v, pg.K_d):
+            if key == pg.K_v:
+                allies = {i for i, side in enumerate(b.side) if side == 0}
+                self.auto = set() if self.auto == allies else allies
+            elif self.b.side[self.inspect] == 0:
+                self.auto.symmetric_difference_update({self.inspect})
+            self.mode = ""
+        if self.delay:
+            return ""
+        target = self.target(pos) if click else None
+        if target is not None and (not self.mode or target not in b.enemies or pos[1] < 90):
+            self.inspect = target
+            self.mode = ""
+            return ""
+        if self.paused or self.automatic:
+            return ""
+        action = KEYS.get(key) or (
+            action_bar.at(pos, b.active.weapon == "Spear") if click else None
+        )
+        if action in ("guard", "wait", "wall"):
+            if action == "wall" and (reason := b.pair(b.enemies[0]).wall_block()):
+                self.message = reason
+            else:
+                self.issue(Command(b.actor, action))
+        elif action:
+            self.mode = "" if action == self.mode else action
+            self.message = "Select a highlighted hex or enemy. Right-click cancels."
+            if self.mode == "move_mode" and len(self.paths) < 2:
+                self.message = "No reachable tiles"
+            if self.mode in ("strike", "skill") and not any(
+                b.allowed(j, self.mode == "skill") for j in b.enemies
+            ):
+                self.message = (
+                    b.pair(b.enemies[0]).skill_block()
+                    if self.mode == "skill"
+                    else "Needs 4 AP or a target in reach"
+                )
+        elif click and self.mode == "move_mode" and self.pick(pos) in self.paths:
+            self.issue(Command(b.actor, "move", cell=self.pick(pos)))
+        elif click and target in b.enemies and self.mode in ("strike", "skill"):
+            self.issue(Command(b.actor, self.mode, target))
+        elif click and target is not None:
+            self.inspect = target
+            self.mode = ""
+        return ""
+
+    def update(self, dt: float) -> None:
+        if self.paused or self.journal or self.seed_input is not None:
+            return
+        if self.delay:
+            self.delay = max(0, self.delay - dt * self.speed)
+        elif not self.b.over and self.automatic and not self.offer_end:
+            self.issue(self.b.decide())
+
+    def draw(self, mouse: tuple[int, int]) -> None:
+        s, b, text = self.screen, self.b, self.label
+        s.fill(INK)
+        s.blit(self.board, FIELD)
+        s.set_clip(FIELD)
+        phase = 1 - self.delay / self.duration if self.duration else 1
+        hover = self.target(mouse)
+        cell = self.pick(mouse)
+        special = self.mode == "skill"
+        ready = not (self.paused or self.delay or self.automatic or b.over)
+        hint = (
+            f"{b.active.callsign} is routed and will try to leave the battlefield."
+            if b.active.routed
+            else self.message
+        )
+        if ready and self.mode == "move_mode":
+            for p in self.paths:
+                pg.draw.polygon(s, BLUE, self.hexagon(p), 2)
+            if cell in self.paths:
+                hint = f"{b.tiles[cell]}    /    {cost(b.active.pos, self.paths[cell], b.tiles)} AP"
+                for q in self.paths[cell]:
+                    pg.draw.circle(s, PAPER, self.point(q), 4)
+        if cell:
+            pg.draw.polygon(s, PAPER, self.hexagon(cell), 1)
+        s.set_clip(None)
+        self.draw_queue(mouse, phase)
+        s.set_clip(FIELD)
+        scale = self.zoom**0.76
+        for i in sorted(
+            range(len(b.units)), key=lambda k: (bool(b.units[k].hp), b.units[k].pos[1])
+        ):
+            f = b.units[i]
+            old = self.before[i]
+            if f.lost and (old.lost or not self.delay):
+                continue
+            x, y = self.point(f.pos)
+            ox, oy = self.point(old.pos)
+            x, y = round(ox + (x - ox) * phase), round(oy + (y - oy) * phase)
+            if self.delay and b.commands[-1].actor == i and len(self.route) > 1:
+                t = phase * (len(self.route) - 1)
+                k = min(int(t), len(self.route) - 2)
+                x, y = pg.Vector2(self.point(self.route[k])).lerp(
+                    self.point(self.route[k + 1]), t - k
+                )
+                x, y = round(x), round(y)
+            if self.delay and b.commands[-1].actor == i and b.commands[-1].target is not None:
+                dest = pg.Vector2(self.point(b.units[b.commands[-1].target].pos))
+                start = pg.Vector2(x, y)
+                delta = dest - start
+                if delta.length():
+                    if f.weapon == "Bow":
+                        shot = start.lerp(dest, min(1, phase * 2))
+                        if phase < 0.5:
+                            pg.draw.line(s, GOLD, shot, shot - delta.normalize() * 15, 3)
+                    else:
+                        x, y = start + delta.normalize() * 12 * sin(phase * pi)
+                        x, y = round(x), round(y)
+            dying = old.hp and not f.hp and phase < 1
+            if f.hp:
+                col = (BLUE, RED)[b.side[i]]
+                pg.draw.ellipse(s, INK, (x - 20, y - 7, 40, 16))
+                pg.draw.ellipse(s, col, (x - 20, y - 7, 40, 16), 3)
+                if i == b.actor:
+                    pg.draw.polygon(s, GOLD, self.hexagon(f.pos), 3)
+                elif i == self.inspect or i == hover:
+                    pg.draw.polygon(s, PAPER, self.hexagon(f.pos), 2)
+                if ready and self.mode in ("strike", "skill") and b.allowed(i, special):
+                    pg.draw.polygon(s, RED, self.hexagon(f.pos), 3)
+            sprite = pg.transform.scale(
+                equipped(b.side[i], old if dying else f, phase, old.pos != f.pos and phase < 1),
+                (round(49 * scale),) * 2,
+            )
+            if f.lost:
+                sprite.set_alpha(round(255 * (1 - phase)))
+            if dying:
+                sprite = pg.transform.rotate(sprite, phase * 90)
+            s.blit(
+                sprite,
+                sprite.get_rect(
+                    center=(
+                        x,
+                        y - round(14 * (1 - phase))
+                        if dying
+                        else y - round(14 * scale)
+                        if f.hp
+                        else y,
+                    )
+                ),
+            )
+            if f.routed:
+                text("ROUTED", x, y - 38, 13, PAPER, True)
+            if f.on_field:
+                pg.draw.rect(s, INK, (x - 17, y + 9, 34, 5))
+                pg.draw.rect(s, col, (x - 16, y + 10, 32 * f.hp // f.stats.hp, 3))
+        if self.delay:
+            for i, f in enumerate(b.units):
+                loss = self.before[i].hp - f.hp
+                if loss:
+                    x, y = self.point(f.pos)
+                    text(f"-{loss} HP", x, y - 35 - int(phase * 18), 17, PAPER, True)
+        s.set_clip(None)
+        self.sidebar(cell)
+        if not b.over:
+            j = (
+                hover
+                if hover in b.enemies
+                else next((k for k in b.enemies if b.allowed(k, special)), b.enemies[0])
+            )
+            g = b.pair(j)
+            if hover in b.enemies and self.mode in ("strike", "skill"):
+                shot = forecast(b.active, b.units[j], skill=special, tiles=b.tiles)
+                hint = (
+                    f"{b.units[j].callsign}    /    {b.active.skill.ap if special else 4} AP    /    "
+                    + (
+                        shot.summary()
+                        if b.allowed(j, special)
+                        else g.skill_block()
+                        if special
+                        else "Out of reach or insufficient AP"
+                    )
+                )
+            rows = action_bar.entries(g, len(self.paths) > 1)
+            for idx in (1, 2):
+                for k in b.enemies:
+                    if b.allowed(k, idx == 2):
+                        rows[idx] = action_bar.entries(b.pair(k), True)[idx]
+                        break
+            action_bar.draw(
+                s,
+                text,
+                g,
+                mouse,
+                ready,
+                len(self.paths) > 1,
+                self.mode == "move_mode",
+                hint,
+                side=b.side[b.actor],
+                selected_action={"strike": 1, "skill": 2}.get(self.mode),
+                rows=rows,
+            )
+        elif not self.delay:
+            self.report()
+        if self.journal:
+            pg.draw.rect(s, INK, (90, 75, 1100, 570))
+            text("BATTLE LOG    /    Wheel to scroll    /    L to close", 115, 89, 19, GOLD)
+            stop = len(b.log) - self.scroll
+            for n, line in enumerate(b.log[max(0, stop - 18) : stop]):
+                text(line, 115, 132 + n * 27, 15)
+
+        if self.seed_input is not None:
+            pg.draw.rect(s, INK, (335, 287, 610, 120))
+            pg.draw.rect(s, GOLD, (335, 287, 610, 120), 2)
+            text("Map seed    /    Enter to start    /    Esc to cancel", 640, 320, 19, GOLD, True)
+            text(self.seed_input + "_", 640, 366, 24, PAPER, True)
+
+        if self.offer_end:
+            veil = pg.Surface(s.get_size(), pg.SRCALPHA)
+            veil.fill((5, 8, 10, 158))
+            s.blit(veil, (0, 0))
+            panel = pg.Rect(302, 222, 676, 264)
+            pg.draw.rect(s, INK, panel, border_radius=9)
+            pg.draw.rect(s, GOLD, panel, 2, border_radius=9)
+            text("The enemy is routing", 640, 267, 30, GOLD, True, True)
+            text(
+                f"All remaining enemies are at least {DISENGAGE_DISTANCE} hexes from your company.",
+                640,
+                317,
+                18,
+                PAPER,
+                True,
+            )
+            text(
+                "Claim victory and let them escape, or continue the pursuit.",
+                640,
+                350,
+                17,
+                DIM,
+                True,
+            )
+            for box, label, primary in [
+                (END_BUTTON, "End battle   [Enter]", True),
+                (PURSUE_BUTTON, "Pursue   [Esc]", False),
+            ]:
+                accent = PAPER if box.collidepoint(mouse) else GOLD
+                pg.draw.rect(s, accent, box, 0 if primary else 1, border_radius=5)
+                text(label, *box.center, 18, INK if primary else accent, True)
+
+    def sidebar(self, cell: Cell | None) -> None:
+        b, text = self.b, self.label
+        f = b.units[self.inspect]
+        x = 906
+        text("First Skirmish", x, 11, 25, GOLD, False, True)
+        text(
+            f"Seed {b.seed}   /   Round {b.round}   /   {'Paused' if self.paused else str(self.speed) + 'x'}",
+            x,
+            50,
+        )
+        text(
+            f"{b.units[self.inspect].callsign}   /   {f.kind}",
+            x,
+            100,
+            21,
+            (BLUE, RED)[b.side[self.inspect]],
+        )
+        text(f"{f.hp}/{f.stats.hp} HP    {f.armour} armour    {f.shield} shield", x, 134)
+        text(f"{f.weapon}   /   {f.suit}", x, 161, 15, DIM)
+        gauge(self.screen, x, 198, f.morale, 130)
+        text(f"{f.resolve}  {f.morale}", x + 143, 194, 16)
+        text(
+            (f.status or "No wounds")
+            + ("  Guard" if f.guard else "")
+            + ("  Stagger" if f.staggered else ""),
+            x,
+            228,
+            14,
+            GOLD,
+        )
+        text(f"FIELD NOTES     {len(b.living(0))} vs {len(b.living(1))} alive", x, 270, 14, GOLD)
+        text(
+            f"{b.tiles[cell]}   /   Elevation {LEVEL[b.tiles[cell]]:+}"
+            if cell and b.tiles[cell] in LEVEL
+            else "Rock   /   Impassable"
+            if cell
+            else "Wheel zoom   /   Middle drag   /   Home fit",
+            x,
+            295,
+            15,
+        )
+        for n, line in enumerate(b.log[-3:]):
+            text(line[:41], x, 327 + n * 23, 14, DIM)
+        text("CONTROLS", x, 410, 14, GOLD)
+        for n, line in enumerate(
+            [
+                "1 Move     2 Attack     3 Skill",
+                "Right-click  Cancel     L  Log",
+                "D  Delegate selected ally     V  Watch AI",
+                "P  Pause     F  Speed     M  " + ("Unmute" if self.muted else "Mute"),
+                "R  Replay seed     N  Next seed",
+                "B  Enter seed     Tab  Squads",
+            ]
+        ):
+            text(line, x, 437 + n * 28, 15)
+
+    def report(self) -> None:
+        s, b, text = self.screen, self.b, self.label
+        panel = pg.Rect(135, 43, 1010, 634)
+        pg.draw.rect(s, INK, panel, border_radius=8)
+        pg.draw.rect(s, GOLD, panel, 2, border_radius=8)
+        text(
+            "Draw"
+            if b.round > 100 or not (b.living(0) or b.living(1))
+            else "Victory"
+            if b.living(0)
+            else "Defeat",
+            640,
+            90,
+            32,
+            GOLD,
+            True,
+            True,
+        )
+        for n, row in enumerate(
+            [("Fighter", "Outcome", "HP dealt", "Kills", "Condition")]
+            + [
+                (
+                    b.units[i].callsign,
+                    "Lost" if f.lost else "Survived" if f.hp else "Fallen",
+                    b.damage[i],
+                    b.kills[i],
+                    "Allowed to flee"
+                    if f.allowed_to_flee
+                    else "Routed off map"
+                    if f.lost
+                    else f.status or "-",
+                )
+                for i, f in enumerate(b.units)
+            ]
+        ):
+            for x, val in zip((217, 364, 535, 666, 750), row, strict=True):
+                text(val, x, 134 + n * 28, 16, DIM if not n else (BLUE, RED)[b.side[n - 1]])
+        text(
+            "R   Same seed      N   New field      L   Log      Tab   Squads",
+            640,
+            636,
+            17,
+            GOLD,
+            True,
+        )
+
+
+def run(window: pg.Surface, leader: Fighter, seed: int) -> bool:
+    clock = pg.time.Clock()
+
+    setup = Setup(leader)
+
+    def create() -> View:
+        return View(Battle(seed, rosters=setup.teams))
+
+    view = setup
+    while True:
+        dt = clock.tick(60) / 1000
+        area = view.screen.get_rect().fit(window.get_rect())
+
+        def local(pos, area=area):
+            return (
+                (pos[0] - area.x) * 1280 // max(1, area.w),
+                (pos[1] - area.y) * 720 // max(1, area.h),
+            )
+
+        for e in pg.event.get():
+            if e.type == pg.MOUSEMOTION and e.buttons[1]:
+                e.rel = (e.rel[0] * 1280 / max(1, area.w), e.rel[1] * 720 / max(1, area.h))
+            result = view.handle(e, local(getattr(e, "pos", pg.mouse.get_pos())))
+            if result == "start":
+                view = create()
+                break
+            if result == "back" and view is not setup:
+                view = setup
+                break
+            if result in ("back", "quit"):
+                return result == "back"
+            if result in ("restart", "next", "seed"):
+                if result == "seed":
+                    seed = int(view.seed_input or 0)
+                if result == "next":
+                    seed += 1
+                muted = view.muted
+                view = create()
+                view.muted = muted
+                break
+        if isinstance(view, View):
+            view.update(dt)
+        view.draw(local(pg.mouse.get_pos()))
+        window.fill("black")
+        pg.transform.smoothscale(view.screen, area.size, window.subsurface(area))
+        pg.display.flip()

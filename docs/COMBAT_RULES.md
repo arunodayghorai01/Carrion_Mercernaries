@@ -39,3 +39,38 @@ The enemy-only Tithebreaker has 18 HP. Last Levy adds 2 base damage before terra
 - Cleave costs 6 AP. On a surviving target taking HP damage, off-hand loss has a 25% chance against intact chainmail, brigandine or plate and 50% otherwise. It destroys the shield and subtracts 2 AP on each subsequent activation for the duel. It cannot stack.
 - Sword and short sword basic Slash attacks that damage a survivor have a 10% bleed chance unless protected by the same intact metal armour at impact. Bleeding deals 1 HP at the beginning of each of the next three activations. Reapplying refreshes the timer.
 - Both bow attacks override terrain accuracy. Shoot costs 4 AP at 40% (range 1-4). Long Shot costs 6 AP at 90% (range 2-6), with +1 base damage and the usual skill cooldown. Terrain damage and shield checks still apply.
+
+## Morale and squad turns
+
+The duel tracks morale for display only. In First Skirmish each fighter starts at 75, capped at 0–100. The white flag is rolled at 90 and fully extended at 10. Morale changes are logged. Multiple effects can stack on one event.
+
+| Trigger | Gain | Loss |
+|---|---|---|
+| Direct HP damage | Attacker +4 | Victim −8 |
+| Successful shield block | Defender +3 | |
+| Armour breaks | Attacker +5 | Defender −10 |
+| Shield breaks through wear | Attacker +4 | Defender −8 |
+| Kill | Killer +12, living teammate +6 | Fallen ally within 4 hexes −20, otherwise −10 |
+| Boss | Boss kill +20 instead of +12 | Face enraged boss −8 |
+| Bleeding or lost arm | | −3 per bleed tick, −20 for arm loss |
+| HP thresholds | Narrow escape +5 if surviving below 25% with damage at least equal to remaining HP | Below 50% −10, below 25% another −15 |
+| Formation | Ally within 3 hexes engages adjacent enemy +3, numerical advantage +5 | Two adjacent foes −12, outnumbered −8, last survivor −15, ally breaks −10 |
+
+Formation, boss rage, narrow escape and HP thresholds trigger once per fighter per battle. Enemy boss presets are available in both modes. The last-survivor penalty applies only when a casualty leaves exactly one teammate. A nearby ally can trigger the engagement bonus once per fighter.
+
+| Score | Effect in skirmish |
+|---|---|
+| 90–100 Confident | +5 percentage points to attack accuracy |
+| 70–89 Steady | Normal |
+| 50–69 Concerned | −3 points |
+| 30–49 Shaken | −5 points |
+| 10–29 Wavering | −10 points and −1 AP at activation |
+| 0–9 Broken | Automatically move away from the nearest threat, or wait if trapped |
+
+Accuracy modifiers apply to normal attacks and weapon skills. Spearwall retains its independent rolls. A routed skirmisher drops guard and Spearwall and automatically follows a low-AP path to any outer row or column, preferring safe routes. If the unit recovers to 10 or more before reaching the edge, it can act normally again. A routed fighter on an edge, including one who breaks there, is immediately Lost for this battle. The fighter leaves the board and turn order with HP intact. No kill, corpse or death penalty is credited. A side with no remaining fighters loses. A rematch restores the configured roster. Duels still display morale only.
+
+Battle(seed, kind, kit) retains the 2v2 default. Battle(seed, rosters=(allies, enemies)) accepts two lists of 1–8 Fighter templates. Each match rebuilds fresh fighters. IDs follow interleaved roster order starting with an ally, followed by remaining soldiers on the longer side. Battle.side maps each ID to 0 or 1. Restarting with the same roster and seed preserves deployment. Command(actor, action, target, cell) accepts an enemy ID for strike or skill, a destination for move and neither for guard, wait or wall. Invalid commands return False without advancing the RNG. Use the same starting equipment and accepted commands to replay a seed. The cap is 100 rounds.
+
+### End battle or pursue
+
+When all remaining enemies are Routed and every opposing pair is at least four hexes apart, the skirmish pauses after playback. Enter accepts victory and records Command(actor, "end_battle") for replay. Enemies still present become Lost with the condition Allowed to flee, without additional kills or damage. Esc continues pursuit. The offer stays dismissed until the conditions fail and become true again. Ordinary elimination takes precedence.
