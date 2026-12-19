@@ -1,5 +1,11 @@
 # The Carrion Company — project log
 
+## 2026-12-19 - v0.0.7 Mercenary Commands and Delegated AI source release
+
+- Feature commit 64639bd includes individual orders, controls, documentation and tests described below. Finalised 0.0.7 in pyproject.toml and v0.0.7 in main.py and src/carrion/ui/title.py.
+- Updated CHANGELOG.md, README.md, ROADMAP.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/AI-01.md with release notes, verified checks and outstanding playtests. Prepared main and the annotated v0.0.7 tag. Local tooling and Duel.gif remain outside the release.
+- Reinstalled the release and verified package metadata. All 144 tests, Ruff, dependency checks and 157 local documentation references passed. Refreshed the local code graph. Prior 6v8 renders and simulations apply to this release. Live hardware, input, audio and tactical balance remain under review.
+
 ## 2026-12-19 - AI-01 Mercenary Commands and Delegated AI v0.0.7-dev
 
 - Added src/carrion/ai/orders.py for per-fighter jobs, visible threat evaluation, fallback explanations and command-boundary history. Updated src/carrion/ui/skirmish.py with Hold, Protect, Advance, Clear, selection pause, marked posts and targets, queue indicators, manual handoffs and a separate UI journal. Existing autonomous combat remains the default.

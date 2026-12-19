@@ -1,7 +1,7 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
-**v0.0.7-dev - Mercenary Commands and Delegated AI** adds [individual orders](#mercenary-orders) in skirmishes. The latest published version is v0.0.6.
+**v0.0.7 - Mercenary Commands and Delegated AI** adds [individual orders](#mercenary-orders) in skirmishes. See the [release notes](CHANGELOG.md) for verification and limitations.
 
 **Tactical Awareness** includes movement previews. Press **1** or choose **Move**, then hover a reachable hex. The sidebar shows remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.
 

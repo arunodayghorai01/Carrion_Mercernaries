@@ -1,10 +1,10 @@
 # Blood and Mud
 
-**19 December 2026 | v0.0.7-dev | Mercenary Commands and Delegated AI.** Hold, Protect and Advance are ready for local playtesting. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
+**19 December 2026 | v0.0.7 | Mercenary Commands and Delegated AI.** The next milestone is v0.1.0, battle release, balancing and optimisation. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
 
 ## Priorities
 
-1. **Playtest MAP-02.** Review [cover frequency](plans/MAP-02.md) on each seeded map and check targeting markers in crowded battles. The [v0.0.6 release notes](CHANGELOG.md) list current limitations.
+1. **Playtest MAP-02.** Review [cover frequency](plans/MAP-02.md) on each seeded map and check targeting markers in crowded battles. The [v0.0.7 release notes](CHANGELOG.md) list current limitations.
 2. **Playtest SIM-01.** Review [Fatigue, Endurance & Resolve](plans/SIM-01.md) for fatigue pacing, fixed opening initiative and Rest balance. See [all plans](plans/README.md).
 3. **Prepare v0.1.** Complete the live battle, balance and hardware checks below. Release sign-off is open.
 
@@ -17,7 +17,7 @@
 | v0.1.0 | [Battle release, balancing and optimisation](plans/UX-01.md) | Complete the [release checklist](#v01-release-checklist) with live controls, audio and performance evidence. |
 | v0.2.0 | [Facing, flanking, formations and reactions](plans/TAC-01.md) | Verify directional shields, interrupted movement and formation breakage. |
 
-The current source release is v0.0.6. v0.0.7 is in development. Later versions remain proposals.
+The current source release is v0.0.7. Later versions remain proposals.
 
 ## Current build
 
@@ -36,7 +36,7 @@ The current source release is v0.0.6. v0.0.7 is in development. Later versions r
 
 - MAP-02 tests cover directional protection and replay. Only 8 of 174 arrows faced partial cover in ten AI matches. Review placement and AI use before changing penalties.
 
-- **Current local build** passed 127 tests, Ruff and dependency checks. Both modes launched and paused in a headless run. Hardware checks remain open.
+- **v0.0.7** passed 144 tests, Ruff and dependency checks. See the [delegated orders checks](plans/AI-01.md) for playback and handoff results. Hardware checks remain open.
 - The earlier Living Battlefield simulation finished 500 battles without round caps or illegal actions. See the [project log](log.md) for the test conditions.
 - [Skirmish tests](tests/test_skirmish.py) cover 100 map seeds, 100 default 2v2 AI battles, asymmetric teams, command replay, playback speed, routing and pursuit. [Elevation tests](tests/test_elevation.py) cover projection, edge picking and camera changes.
 - An earlier pre-stamina 6v8 simulation ran seeds 0-99 using automatic decisions on both sides. Six allies won 15 battles and eight opponents won 85. No draws, round caps, rejected commands or stalls occurred. Both rosters repeated swordsman, archer, spearman and axeman in that order. The run continued pursuit automatically.

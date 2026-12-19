@@ -4,7 +4,7 @@
 
 The [roadmap](../ROADMAP.md) tracks the v0.1 release checks. The [development queue](#development-queue) records ongoing work. The December 18 counts below describe the old duel only.
 
-The local [v0.0.7-dev orders build](../plans/AI-01.md) passed 144 tests. The [v0.0.6 Tactical Awareness](../plans/BAT-02.md) build passed 133 tests, Ruff and dependency checks. All 100 seeded battles matched v0.0.5. See the [release checklist](../ROADMAP.md#v01-release-checklist) for outstanding checks. See [combat rules](COMBAT_RULES.md) for the provisional vision table and [architecture](ARCHITECTURE.md) for replay inputs.
+The [v0.0.7 source release](../plans/AI-01.md) passed 144 tests. The [v0.0.6 Tactical Awareness](../plans/BAT-02.md) build passed 133 tests, Ruff and dependency checks. All 100 seeded battles matched v0.0.5. See the [release checklist](../ROADMAP.md#v01-release-checklist) for outstanding checks. See [combat rules](COMBAT_RULES.md) for the provisional vision table and [architecture](ARCHITECTURE.md) for replay inputs.
 
 The pre-menu audit passed 69 tests and Ruff. A separate headless 6v8 run across seeds 0-99 finished all matches with 15 allied wins, 85 enemy wins and no draws, caps, illegal actions or stalls. Live spectator and hardware checks remain open.
 
@@ -156,7 +156,7 @@ The first skirmish is playable. Partial rows have working features and open acce
 | BAT-01 | Multiple fighters and turn order | Verified in tests | First skirmish | Existing duel |
 | BAT-02 | Selection, targeting and action bar | Playable, input review pending | First skirmish | BAT-01 |
 | MAP-01 | Seeded battlefield and deployment | Verified across 100 seeds | First skirmish | Existing terrain |
-| AI-01 | Enemy squads, delegated allies and spectator mode | Individual orders playable, live handoff review pending | v0.0.7-dev | BAT-01, BAT-02 |
+| AI-01 | Enemy squads, delegated allies and spectator mode | Individual orders playable, live handoff review pending | v0.0.7 | BAT-01, BAT-02 |
 | UX-01 | Battle playback and casualty report | Playable, [release validation](../plans/UX-01.md) proposed | v0.1.0 | BAT-01, BAT-02, AI-01 |
 | TAC-01 | Facing, formations and reactions | [Tactics prototype](../plans/TAC-01.md) in review | v0.2.0 | BAT-01, AI-01, UX-01 |
 | MAP-02 | Independent elevation, sight and cover | [Partial cover](../plans/MAP-02.md) playable. Availability and balance under review | v0.0.5 | MAP-01, BAT-02 |
@@ -212,7 +212,7 @@ The first skirmish is playable. Partial rows have working features and open acce
 
 ### AI-01 · Enemy squads and delegated allies
 
-**Playable in v0.0.7-dev.** [Delegated orders](../plans/AI-01.md) support Hold, Protect and Advance. Orders persist across activations. Clear restores autonomous AI and manual takeover removes the order. Automated playback checks passed. Live handoff review remains open.
+**Playable in v0.0.7.** [Delegated orders](../plans/AI-01.md) support Hold, Protect and Advance. Orders persist across activations. Clear restores autonomous AI and manual takeover removes the order. Automated playback checks passed. Live handoff review remains open.
 
 **First pass** — Score legal targets using expected damage, danger, orders and movement cost. Allow direct control, delegation of one ally and full spectator mode. Start with hold position, protect an ally and advance. Keep threat calculations limited to visible information.
 

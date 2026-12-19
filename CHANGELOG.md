@@ -1,5 +1,21 @@
 # Changes
 
+## v0.0.7 - Mercenary Commands and Delegated AI (2026-12-19)
+
+This Windows source release adds [individual orders](README.md#mercenary-orders) to skirmishes. Follow the [installation guide](README.md#install-and-play) and launch Play.cmd. Existing players can reinstall in their Python 3.12 environment. No new dependencies are required.
+
+### Command your squad
+
+- Select an ally on the map or in the turn queue. **Hold** anchors their current hex. **Protect** pauses for a teammate selection and tries to keep archers' firing lanes clear. **Advance** closes on visible enemies while looking for an affordable attack.
+- **Clear** keeps the fighter under autonomous AI. **D** switches individual control. **V** delegates the whole company or takes everyone back. Taking control clears orders and leaves already committed actions intact.
+- Inspect a fighter for their current order and fallback reason. Routing overrides orders. Losing a protected teammate returns the protector to autonomous AI. Order history lasts one battle.
+
+### Verification and limits
+
+The [AI-01 checks](plans/AI-01.md) cover 3v3 protection, 6v8 handoffs, hidden enemies and matching playback at 1x, 2x and 4x. Ten simulated battles across five maps accepted all 1,711 commands. All 144 automated tests passed.
+
+Protect changes positioning and grants no automatic interception. Live input, audio, hardware performance and tactical balance still need playtesting. This is a source release with a Windows launcher.
+
 ## v0.0.6 - Tactical Awareness (2026-12-19)
 
 This Windows source release adds skirmish movement previews. Follow the [installation guide](README.md#install-and-play). Existing players can reinstall in their current Python 3.12 environment. No new dependencies or combat balance changes.
