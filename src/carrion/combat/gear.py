@@ -66,12 +66,24 @@ class Impact:
 
 
 @dataclass(frozen=True)
+class Cover:
+    source: str = ""
+    penalty: int = 0
+    downhill: bool = False
+
+
+@dataclass(frozen=True)
 class Forecast:
     hit: int
     block: int
     raw: int
     normal: Impact
     blocked: Impact
+    cover: Cover = Cover()
+    prevented: int = 0
+
+    def intercepted(self, roll: int) -> bool:
+        return self.hit < roll <= self.hit + self.prevented
 
     @property
     def expected(self) -> float:
@@ -80,8 +92,14 @@ class Forecast:
         )
 
     def summary(self) -> str:
-        return f"{self.hit}% hit   /   {self.normal.hp} HP" + (
-            f"   /   {self.block}% block to {self.blocked.hp} HP" if self.block else ""
+        protection = ""
+        if self.cover.penalty:
+            high = " (high ground)" if self.cover.downhill else ""
+            protection = f"{self.hit + self.prevented}% aim  /  {self.cover.source}{high} -{self.cover.penalty} pts  /  "
+        return (
+            protection
+            + f"{self.hit}% hit   /   {self.normal.hp} HP"
+            + (f"   /   {self.block}% block to {self.blocked.hp} HP" if self.block else "")
         )
 
 

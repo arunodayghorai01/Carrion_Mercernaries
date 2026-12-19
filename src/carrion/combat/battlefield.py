@@ -5,6 +5,7 @@ from functools import lru_cache
 from random import Random
 
 from carrion.combat.duel import BOARD, COST, Cell, Fighter, adjacent, distance
+from carrion.combat.gear import Cover
 
 PRESETS = (
     "Merchant's Road",
@@ -82,6 +83,19 @@ class Board(dict[Cell, str]):
         base += {"Shrub": 1, "Wreck": 2}.get(self.objects.get(b), 0)
         return base * (2 if self.heights[b] > self.heights[a] else 1)
 
+    def cover(self, origin: Cell, target: Cell) -> Cover:
+        """Partial protection on a legal bow shot. Obstruction is checked separately."""
+        if origin == target:
+            return Cover()
+        if self.objects.get(target) == "Wreck":
+            source, penalty = "Wreck", 20
+        elif edge(ray(origin, target)[-2], target) in self.fences:
+            source, penalty = "Fence", 10
+        else:
+            return Cover()
+        higher = self.heights[origin] > self.heights[target]
+        return Cover(source, penalty // 2 if higher else penalty, higher)
+
     def clear(
         self, a: Cell, b: Cell, *, units: set[Cell] | None = None, melee: bool = False
     ) -> bool:
@@ -109,9 +123,15 @@ class Board(dict[Cell, str]):
 
     def describe(self, p: Cell) -> str:
         kind = self.objects.get(p, "Road" if p in self.roads else self[p])
-        return {"House": "Ruined house", "Cart": "Covered cart", "Wreck": "Broken cart"}.get(
+        name = {"House": "Ruined house", "Cart": "Covered cart", "Wreck": "Broken cart"}.get(
             kind, kind
-        ) + f"   /   Height {self.heights[p]:+}"
+        )
+        detail = ""
+        if kind == "Wreck":
+            detail = " / Wreck cover"
+        elif any(p in border for border in self.fences):
+            detail = " / Fence edge"
+        return f"{name}   /   Height {self.heights[p]:+}{detail}"
 
 
 def connected(board: Board) -> bool:

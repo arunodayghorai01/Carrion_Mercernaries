@@ -8,6 +8,14 @@ from carrion.ui.morale import flag_width
 from carrion.ui.skirmish import View, pick, point
 
 
+def scripted_battle(seed: int, **kwargs) -> Battle:
+    """Pin actors for scenarios that exercise a specific sequence of commands."""
+    battle = Battle(seed, **kwargs)
+    battle.order = list(range(len(battle.units)))
+    battle.actor = 0
+    return battle
+
+
 def test_terrain_and_deployment():
     for seed in range(100):
         tiles, l, r = generate(seed)
@@ -20,7 +28,7 @@ def test_terrain_and_deployment():
 
 
 def test_skip_and_reject():
-    b = Battle(1)
+    b = scripted_battle(1)
     b.units[0].hp = 0
     b.actor = 3
     b.advance()
@@ -68,22 +76,24 @@ def test_morale_and_retreat():
     assert a.morale == 50
     a.spirit(-100, "test", b.log)
     assert a.resolve == "Routed" and flag_width(a.morale) > flag_width(75) > flag_width(100)
-    assert b.play(b.decide()) and b.actor == 1
+    assert b.play(b.decide()) and b.actor == b.order[1]
     a.spirit(120, "test", b.log)
     assert a.resolve == "Confident" and a.morale == 100
 
 
 def test_target_cancel_and_stats():
     pg.font.init()
-    b = Battle(7)
+    b = scripted_battle(7)
     b.tiles = dict.fromkeys(BOARD, "Grass")
     for i, p in enumerate([(5, 5), (7, 5), (1, 1), (8, 5)]):
         b.units[i].pos = p
     b.units[3].armour = 0
     v = View(b)
     v.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_3), (0, 0))
+    energy = b.active.stamina
     assert v.mode == "skill"
     v.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=3), (0, 0))
+    assert b.active.stamina == energy
     assert v.mode == "" and b.ap[0] == 8 and b.active.ready_round == 1
     shots = [forecast(b.active, b.units[j], skill=True, tiles=b.tiles) for j in (1, 3)]
     assert shots[0].normal != shots[1].normal
@@ -112,7 +122,7 @@ def test_speed_and_pause():
 
 
 def test_wall_deterrence_and_morale_effects():
-    b = Battle(10)
+    b = scripted_battle(10)
     b.tiles = dict.fromkeys(BOARD, "Grass")
     a, enemy, partner, other = b.units
     a.pos, enemy.pos, partner.pos, other.pos = (4, 4), (6, 4), (1, 1), (14, 9)
@@ -129,7 +139,7 @@ def test_wall_deterrence_and_morale_effects():
 
 
 def test_bleeding_casualty_is_skipped():
-    b = Battle(30)
+    b = scripted_battle(30)
     b.units[1].hp = b.units[1].bleeding = 1
     b.bleeder[1] = 0
     assert b.play(Command(0, "wait"))
@@ -191,8 +201,9 @@ def test_custom_sides():
         assert v.auto == set(b.living(0))
         if l + r > 4:
             v.handle(pg.event.Event(pg.MOUSEWHEEL, y=-30), (50, 40))
-            assert v.target(v.portraits()[-1][1].center) == l + r - 1
-        for i in range(l + r):
+            assert v.target(v.portraits()[-1][1].center) == b.order[-1]
+        assert sorted(b.order) == list(range(l + r))
+        for i in b.order:
             assert b.actor == i
             assert b.play(Command(i, "wait"))
         assert b.round == 2
@@ -224,7 +235,7 @@ def test_turn_queue_pinned_selection_and_round_wrap():
     from carrion.ui.skirmish import ARROWS, CURRENT
 
     teams = ([Fighter((0, 0)) for _ in range(5)], [Fighter((0, 0)) for _ in range(4)])
-    b = Battle(7, rosters=teams)
+    b = scripted_battle(7, rosters=teams)
     b.actor = 7
     b.units[1].hp = 0
     v = View(b)
@@ -246,7 +257,7 @@ def test_turn_queue_pinned_selection_and_round_wrap():
 def test_portrait_centres_zoom_without_spending_ap():
     from carrion.ui.skirmish import CURRENT
 
-    b = Battle(42)
+    b = scripted_battle(42)
     v = View(b)
     v.handle(pg.event.Event(pg.MOUSEWHEEL, y=5), v.point(b.units[1].pos))
     v.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), CURRENT.center)
@@ -256,7 +267,7 @@ def test_portrait_centres_zoom_without_spending_ap():
 
 def test_routed_exit_on_all_four_edges():
     for start, edge in [((1, 7), (0, 7)), ((18, 7), (19, 7)), ((9, 1), (9, 0)), ((9, 14), (9, 15))]:
-        b = Battle(1)
+        b = scripted_battle(1)
         b.tiles = dict.fromkeys(BOARD, "Grass")
         a = b.active
         a.pos = start
@@ -295,7 +306,7 @@ def test_edge_requires_route_and_can_end_battle():
 def test_trapped_routed_fighter_and_empty_exit():
     from carrion.combat.duel import adjacent
 
-    b = Battle(3)
+    b = scripted_battle(3)
     a = b.active
     a.pos = (6, 6)
     a.morale = 1
@@ -312,7 +323,7 @@ def test_trapped_routed_fighter_and_empty_exit():
 
 
 def retreat_scenario():
-    b = Battle(42)
+    b = scripted_battle(42)
     b.tiles = dict.fromkeys(BOARD, "Grass")
     for i, f in enumerate(b.units):
         f.pos = [(3, 4), (7, 4), (3, 12), (8, 12)][i]

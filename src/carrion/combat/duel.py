@@ -3,7 +3,17 @@ from heapq import heappop, heappush
 from random import Random
 
 from carrion.combat import warden
-from carrion.combat.gear import ARMOUR, BOSS, DEFAULTS, SHIELDS, WEAPONS, Forecast, Impact, mitigate
+from carrion.combat.gear import (
+    ARMOUR,
+    BOSS,
+    DEFAULTS,
+    SHIELDS,
+    WEAPONS,
+    Cover,
+    Forecast,
+    Impact,
+    mitigate,
+)
 
 Cell = tuple[int, int]
 BOARD = {(x, y) for y in range(16) for x in range(20)}
@@ -137,6 +147,69 @@ def cost(start: Cell, route: list[Cell], tiles=TILES) -> int:
     return total
 
 
+def exertion(start: Cell, route: list[Cell], tiles=TILES) -> int:
+    total = 0
+    roads = getattr(tiles, "roads", ())
+    objects = getattr(tiles, "objects", {})
+    for end in route:
+        price = 2 if start in roads and end in roads else TERRAIN_STA[tiles[end]]
+        price += {"Shrub": 2, "Wreck": 4}.get(objects.get(end), 0)
+        diff = height(tiles, end) - height(tiles, start)
+        total += price * 2 if diff > 0 else (price * 3 + 2) // 4 if diff < 0 else price
+        start = end
+    return total
+
+
+TERRAIN_STA = {"Grass": 4, "Ridge": 4, "Water": 10, "Mud": 8, "Woods": 6}
+RESERVES = {
+    "Peasant": (80, 30),
+    "Swordsman": (100, 60),
+    "Spearman": (100, 55),
+    "Axeman": (120, 50),
+    "Archer": (90, 65),
+    BOSS: (140, 75),
+    warden.WARDEN: (160, 85),
+}
+LOAD = {
+    "Unarmoured": (0, 0),
+    "Gambeson": (5, 2),
+    "Leather": (8, 4),
+    "Chainmail": (15, 8),
+    "Brigandine": (20, 12),
+    "Plate": (30, 18),
+    "None": (0, 0),
+    "Wood": (5, 2),
+    "Iron": (10, 5),
+}
+ATTACK_STA = {"Sword": 8, "Short sword": 8, "Spear": 10, "Axe": 14, "Mace": 15, "Bow": 6}
+SKILL_STA = {
+    "Shield Bash": 12,
+    "Feint": 10,
+    "Long Thrust": 14,
+    "Spearwall": 18,
+    "Cleave": 22,
+    "Long Shot": 12,
+    "Crush": 24,
+}
+
+
+@dataclass(frozen=True)
+class Fatigue:
+    name: str
+    aim: int
+    damage: int
+    ap: int
+
+
+STAGES = (
+    (8, Fatigue("Collapsing", 33, 28, 4)),
+    (23, Fatigue("Exhausted", 18, 18, 6)),
+    (48, Fatigue("Fatigued", 8, 8, 7)),
+    (73, Fatigue("Winded", 3, 0, 8)),
+    (100, Fatigue("Fresh", 0, 0, 8)),
+)
+
+
 def attack(
     source: str, target: str, base: int, guard: bool = False, diff: int | None = None
 ) -> tuple[int, int]:
@@ -169,6 +242,55 @@ class Fighter:
     hp: int = field(init=False)
     armour: int = field(init=False)
 
+    stamina: int = field(init=False)
+    max_stamina: int = field(init=False)
+    base_resolve: int = field(init=False)
+    initiative: int = field(init=False, default=0)
+    initiative_roll: int = field(init=False, default=0)
+
+    @property
+    def fatigue(self) -> Fatigue:
+        return next(
+            stage for limit, stage in STAGES if self.stamina * 100 <= limit * self.max_stamina
+        )
+
+    def effort(self, action: str) -> int:
+        if action == "strike":
+            return ATTACK_STA[self.weapon]
+        if action == "skill":
+            return SKILL_STA[self.skill.name]
+        return {"guard": 4, "wall": SKILL_STA["Spearwall"], "reaction": 5}.get(action, 0)
+
+    def stamina_block(self, action: str) -> str:
+        if action in ("skill", "wall") and self.stamina * 100 < 8 * self.max_stamina:
+            return "Exhausted - rest first"
+        price = self.effort(action)
+        return f"Needs {price} STA" if price > self.stamina else ""
+
+    def adjust_stamina(self, change: int, log: list[str]) -> None:
+        old = self.stamina
+        stage = self.fatigue
+        self.stamina = min(self.max_stamina, old + change)
+        assert self.stamina >= 0
+        if old != self.stamina and (change > 0 or stage != self.fatigue):
+            log.append(
+                f"{self.callsign or self.kind} / {self.stamina - old:+} STA / {self.fatigue.name}"
+            )
+
+    @property
+    def load_penalty(self) -> int:
+        return LOAD[self.suit][1] + LOAD[self.offhand][1]
+
+    def activate(self, log: list[str]) -> int:
+        self.adjust_stamina(10, log)
+        return max(
+            2,
+            self.fatigue.ap
+            - 2 * self.staggered
+            - 2 * self.dismembered
+            - int(self.tactical and self.resolve == "Wavering"),
+        )
+
     design: warden.Design | None = field(init=False, default=None)
 
     @property
@@ -195,6 +317,9 @@ class Fighter:
         self.offhand = "None" if self.weapon == "Bow" else self.offhand or h
         self.armour = ARMOUR[self.suit].durability
         self.shield = SHIELDS[self.offhand].durability
+        reserve, self.base_resolve = RESERVES[self.kind]
+        self.max_stamina = reserve - LOAD[self.suit][0] - LOAD[self.offhand][0]
+        self.stamina = self.max_stamina
 
     @property
     def arm(self):
@@ -295,6 +420,16 @@ class Fighter:
         return SKILLS[self.arm.style]
 
 
+def opening_order(fighters: list[Fighter], seed: int) -> list[int]:
+    rng = Random(f"initiative:{seed}")
+    ids = list(range(len(fighters)))
+    for f in fighters:
+        f.initiative_roll = rng.randint(0, 10)
+        f.initiative = f.base_resolve - f.load_penalty + (f.morale - 75) // 5 + f.initiative_roll
+    rng.shuffle(ids)
+    return sorted(ids, key=lambda i: (fighters[i].initiative, fighters[i].stamina), reverse=True)
+
+
 def preview(
     a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> tuple[int, int]:
@@ -329,10 +464,19 @@ def forecast(
                 ),
             ),
         )
+    stage = a.fatigue
+    hit = max(0, hit - stage.aim)
+    raw = (raw * (100 - stage.damage) + 50) // 100
     block = SHIELDS[b.offhand].block if b.shield and raw else 0
     normal = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, 0)
     blocked = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, b.shield)
-    return Forecast(hit, block, raw, normal, blocked)
+    cover = (
+        tiles.cover(origin or a.pos, b.pos)
+        if a.weapon == "Bow" and hasattr(tiles, "cover")
+        else Cover()
+    )
+    prevented = min(hit, cover.penalty)
+    return Forecast(hit - prevented, block, raw, normal, blocked, cover, prevented)
 
 
 @dataclass
@@ -348,6 +492,12 @@ class Duel:
 
     tiles: dict[Cell, str] = field(default_factory=lambda: TILES, repr=False)
     external_turns: bool = False
+
+    opener: int = field(init=False, default=0)
+    interception: Cover | None = field(init=False, default=None)
+
+    def deploy(self) -> None:
+        self.opener = self.turn = opening_order(self.fighters, self.seed)[0]
 
     def __post_init__(self):
         self.rng = Random(self.seed)
@@ -366,6 +516,8 @@ class Duel:
             return f"Ready in round {a.ready_round}"
         if self.ap < a.skill.ap:
             return f"Needs {a.skill.ap} AP"
+        if reason := a.stamina_block("skill"):
+            return reason
         if not a.skill.minimum <= distance(a.pos, b.pos) <= a.skill.reach:
             return f"Requires range {a.skill.minimum}-{a.skill.reach}"
         return ""
@@ -380,7 +532,9 @@ class Duel:
             return "Braced"
         if self.ap < 6:
             return "Needs 6 AP"
-        return ""
+        if a.stamina < a.effort("wall") + a.effort("reaction"):
+            return "Needs 23 STA incl. reserve"
+        return a.stamina_block("wall")
 
     def wound(self, a: Fighter, b: Fighter, special: bool, protected: bool) -> str:
         cleave = special and a.weapon == "Axe" and not b.dismembered
@@ -398,15 +552,17 @@ class Duel:
             return "Bleeding: 1 HP for 3 turns"
         return ""
 
-    def paths(self):
+    def paths(self, *, affordable: bool = False):
         a, b = self.fighters[self.turn], self.fighters[1 - self.turn]
-        return routes(a, self.tiles, {b.pos})
+        return routes(a, self.tiles, {b.pos}, self.ap if affordable else 9999)
 
     def play(self, action: str, target: Cell | None = None):
         if self.over:
             return
         i = self.turn
         a, b = self.fighters[i], self.fighters[1 - i]
+        if a.stamina_block(action):
+            return
         start = a.pos
         old_log = len(self.log)
         was_lost = b.dismembered
@@ -421,9 +577,11 @@ class Duel:
             for idx, q in enumerate(route):
                 previous = a.pos
                 self.ap -= step_cost(self.tiles, previous, q)
+                a.adjust_stamina(-exertion(previous, [q], self.tiles), self.log)
                 a.pos = q
                 if (
                     b.wall
+                    and not b.stamina_block("reaction")
                     and distance(previous, b.pos) > 1
                     and distance(q, b.pos) == 1
                     and (not hasattr(self.tiles, "fences") or b.pos in adjacent(q, self.tiles))
@@ -437,6 +595,9 @@ class Duel:
                         a.hp -= damage
                         a.armour -= self.impact.wear
                         a.guard = False
+                    b.adjust_stamina(-b.effort("reaction"), self.log)
+                    if b.stamina_block("reaction"):
+                        b.wall = False
                     route = route[: idx + 1]
                     action = "intercepted"
                     if push and a.hp:
@@ -463,11 +624,14 @@ class Duel:
             elif distance(a.pos, b.pos) > a.arm.reach or self.ap < 4:
                 return
             shot = forecast(a, b, skill=special, tiles=self.tiles)
+            self.interception = None
             damage = None
             self.impact = None
             roll = self.rng.randint(1, 100)
             move = a.skill.name if special else a.weapon
             event = f"R{self.round}  {'You' if not i else 'Enemy'}  /  {move}  /  {a.arm.family}  /  {roll} vs {shot.hit}%"
+            if shot.cover.penalty:
+                event += f" / {shot.cover.source} -{shot.cover.penalty} pts"
             injury = ""
             protected = b.steel
             if roll <= shot.hit:
@@ -489,6 +653,9 @@ class Duel:
                     event += "   Shield broken"
                 if hit.wear and not b.armour:
                     event += "   Armour broken"
+            elif shot.intercepted(roll):
+                self.interception = shot.cover
+                event += "   |   Arrow intercepted"
             else:
                 event += "   |   Miss"
             self.log.append(event)
@@ -502,10 +669,17 @@ class Duel:
         elif action == "guard" and self.ap >= 2:
             a.guard = True
             self.ap = 0
-        elif action == "wait":
+        elif action in ("wait", "rest"):
+            a.adjust_stamina(30 if action == "rest" else self.ap * 2, self.log)
             self.ap = 0
         else:
             return
+        if price := a.effort(action):
+            a.adjust_stamina(-price, self.log)
+            if action == "guard":
+                a.adjust_stamina(5, self.log)
+            if a.wall and a.stamina_block("reaction"):
+                a.wall = False
         if action in ("strike", "skill", "repelled", "intercepted") and self.impact:
             attacker, victim = (a, b) if action in ("strike", "skill") else (b, a)
             messages = self.log[old_log:]
@@ -533,8 +707,8 @@ class Duel:
             self.log.extend(messages)
         if self.ap < 2 and not self.over and not self.external_turns:
             self.turn = 1 - i
-            self.round += i
-            self.ap = 8 - 2 * b.staggered - 2 * b.dismembered
+            self.round += int(self.turn == self.opener)
+            self.ap = b.activate(self.log)
             b.wall = False
             if b.bleeding:
                 b.hp = max(0, b.hp - 1)
@@ -544,7 +718,7 @@ class Duel:
                 self.log.append(f"{b.kind} bleeds for 1 HP. {b.bleeding} ticks left.")
             b.staggered = False
             b.guard = False
-        if action in ("move", "guard", "wait"):
+        if action in ("move", "guard", "wait", "rest"):
             self.log.append(
                 f"{'Enemy' if i else 'You'}   /   {action}" + (f" to {target}" if target else "")
             )
@@ -575,6 +749,8 @@ def routes(
                 or new > budget
                 or new >= costs.get(q, 9999)
             ):
+                continue
+            if budget != 9999 and exertion(a.pos, paths[p] + [q], tiles) > a.stamina:
                 continue
             paths[q] = paths[p] + [q]
             costs[q] = new

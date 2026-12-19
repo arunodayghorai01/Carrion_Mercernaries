@@ -23,8 +23,8 @@ GUIDE = (
         ("2 / A", "Basic attack"),
         ("3 / S", "Weapon skill"),
         ("4 / G", "Guard and end turn"),
-        ("5 / Space", "End turn"),
-        ("6 / W", "Brace a spear"),
+        ("5 / Space", "End turn (+2 STA per AP)"),
+        ("6 / W", "Brace a spear     T   Rest (+30 STA)"),
         ("Right click", "Cancel skirmish targeting"),
     ),
     (
@@ -278,7 +278,7 @@ class Title:
             15,
             DIM,
         )
-        text("v0.0.3-dev", 1160, 682, 15, IVORY)
+        text("v0.0.5", 1160, 682, 15, IVORY)
 
 
 def pause_game(window: pg.Surface, settings: Settings) -> bool:

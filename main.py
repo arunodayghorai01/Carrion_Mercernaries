@@ -24,6 +24,7 @@ from carrion.combat.duel import (
     adjacent,
     cost,
     distance,
+    exertion,
     forecast,
 )
 from carrion.combat.gear import ARMOUR, SHIELDS
@@ -50,7 +51,7 @@ MUTED = (175, 175, 155)
 def run():
     pg.init()
     window = pg.display.set_mode((1152, 648), pg.RESIZABLE)
-    pg.display.set_caption("The Carrion Company  |  v0.0.3-dev")
+    pg.display.set_caption("The Carrion Company  |  v0.0.5")
     screen = pg.Surface((1280, 720))
     hud = screen
     field = landscape()
@@ -72,7 +73,9 @@ def run():
     team = [Fighter((7, 7)), Fighter((12, 7), warden.WARDEN)]
 
     def new_game():
-        return Duel(deepcopy(team), seed=randbits(32))
+        match = Duel(deepcopy(team), seed=randbits(32))
+        match.deploy()
+        return match
 
     g = new_game()
     moving_mode = False
@@ -221,6 +224,7 @@ def run():
                     pg.K_w: "wall",
                     pg.K_r: "reset",
                     pg.K_SPACE: "wait",
+                    pg.K_t: "rest",
                     pg.K_g: "guard",
                     pg.K_a: "strike",
                     pg.K_s: "skill",
@@ -246,7 +250,10 @@ def run():
             action == "move_mode"
             and ready
             and not moving_mode
-            and not any(route and cost(player.pos, route) <= g.ap for route in g.paths().values())
+            and not any(
+                route and cost(player.pos, route) <= g.ap
+                for route in g.paths(affordable=True).values()
+            )
         ):
             note = (
                 "Spearwall active. Guard or end turn."
@@ -329,13 +336,16 @@ def run():
                         "intercepted": " enters Spearwall."
                         + (" Miss." if dmg is None else f" -{dmg} HP."),
                         "wait": " ends the turn.",
+                        "rest": " rests and recovers stamina.",
                         "guard": " braces for the next hit.",
                         "strike": " misses." if dmg is None else f" strikes for {dmg} damage.",
                     }[act]
                 )
             else:
                 note = (
-                    g.wall_block()
+                    reason
+                    if (reason := player.stamina_block(action))
+                    else g.wall_block()
                     if action == "wall"
                     else g.skill_block()
                     if action == "skill"
@@ -360,7 +370,7 @@ def run():
         screen = world
         screen.blit(field, view, view)
         if ready and not anim:
-            paths = g.paths()
+            paths = g.paths(affordable=True)
             for p, route in paths.items():
                 if route and cost(player.pos, route) <= g.ap:
                     D.polygon(screen, (107, 146, 126), hexagon(p, 0.94), 2)
@@ -508,16 +518,25 @@ def run():
             label(str(f.morale), x + 306, 5, 14, WHITE)
             for n, (title, val, cap, col) in enumerate(
                 [
+                    ("STA", f.stamina, f.max_stamina, (122, 202, 139)),
                     ("HP", f.hp, f.stats.hp, c),
                     ("Armour", f.armour, ARMOUR[f.suit].durability, (138, 204, 255)),
                     ("Shield", f.shield, SHIELDS[f.offhand].durability, GOLD),
                 ]
             ):
-                left = x + 138 * n
-                label(f"{title} {val}/{cap}" if cap else f"{title} --", left, 53, 14, MUTED)
-                D.rect(screen, (59, 60, 56), (left, 79, 120, 6))
+                left = x + 103 * n
+                label(f"{title} {val}/{cap}" if cap else f"{title} --", left, 50, 13, MUTED)
+                D.rect(screen, (59, 60, 56), (left, 69, 94, 5))
                 if cap:
-                    D.rect(screen, col, (left, 79, int(120 * val / cap), 6))
+                    D.rect(screen, col, (left, 69, int(94 * val / cap), 5))
+            action_bar.stamina_bar(screen, f, x, 69, 94)
+            label(
+                f"{f.fatigue.name}    /    Resolve {f.base_resolve}    /    Initiative {f.initiative}",
+                x,
+                77,
+                14,
+                GOLD,
+            )
         label("THE CARRION COMPANY", 640, 24, 15, GOLD, True)
         label("Iron and Blood", 640, 47, 30, WHITE, True, True)
         label("Tab   Equipment     |     L   Log", 640, 81, 15, GOLD, True)
@@ -543,9 +562,13 @@ def run():
             elevation = f"{kind}   /   Elevation {LEVEL[kind]:+}" if kind in LEVEL else kind
             hint = f"{elevation}   /   {EFFECT[kind]}"
             if hovered in paths and hovered != player.pos:
-                hint = f"{elevation}   /   {cost(player.pos, paths[hovered])} AP route   /   {EFFECT[kind]}"
+                hint = f"{elevation}   /   {cost(player.pos, paths[hovered])} AP  /  {exertion(player.pos, paths[hovered])} STA   /   {EFFECT[kind]}"
             if hovered == foe.pos:
-                hint = forecast(player, foe).summary() if near else f"{kind}   /   Out of range"
+                hint = (
+                    f"4 AP / {player.effort('strike')} STA / " + forecast(player, foe).summary()
+                    if near
+                    else f"{kind}   /   Out of range"
+                )
         action_bar.draw(screen, label, g, mouse, active, can_move, moving_mode, hint)
         if g.over and not anim:
             D.rect(screen, INK, (400, 265, 480, 138))

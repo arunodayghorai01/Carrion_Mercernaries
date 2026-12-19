@@ -9,6 +9,8 @@ from carrion.combat.skirmish import EDGES, Battle, Command
 
 def field():
     b = Battle(1, "Archer", preset=PRESETS[0])
+    b.actor = 0
+    b.order = list(range(len(b.units)))
     b.tiles = Board(PRESETS[0])
     for f, p in zip(b.units, [(2, 6), (7, 6), (7, 5), (19, 15)], strict=True):
         f.pos = p
@@ -143,7 +145,7 @@ def test_playback_and_hidden_queue(monkeypatch):
         for speed in (1, 2, 4):
             b = Battle(42, preset=PRESETS[0])
             v = View(b)
-            assert v.order() == b.living(0)
+            assert v.order() == [i for i in b.order if i in b.living(0)]
             assert v.target(v.point(b.units[1].pos)) is None
             v.draw((0, 0))
             v.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_v), (0, 0))
@@ -154,7 +156,7 @@ def test_playback_and_hidden_queue(monkeypatch):
                     break
                 v.update(0.1)
             assert b.over
-            traces.append(b.commands)
+            traces.append((b.commands, b.units, b.log, b.ap))
         assert traces[0] == traces[1] == traces[2]
     finally:
         pg.quit()

@@ -9,6 +9,7 @@ from carrion.combat.duel import Duel, distance, forecast
 from carrion.rendering.field import BLUE, GOLD, INK, RED
 
 ACTIONS = ("move_mode", "strike", "skill", "guard", "wait")
+COST_ACTIONS = {1: "strike", 2: "skill", 3: "guard", 5: "wall"}
 KEYS = ("1", "2 / A", "3 / S", "4 / G", "5 / Space")
 PAPER = (244, 232, 206)
 DIM = (157, 158, 148)
@@ -50,11 +51,26 @@ def layout(spear: bool) -> list[pg.Rect]:
 
 
 SLOTS = layout(False)
+REST = pg.Rect(284, 650, 86, 64)
+
+
+def stamina_bar(surface, unit, x: int, y: int, width: int) -> None:
+    colour = {
+        "Fresh": (122, 202, 139),
+        "Winded": (178, 193, 101),
+        "Fatigued": GOLD,
+        "Exhausted": (226, 136, 65),
+        "Collapsing": RED,
+    }[unit.fatigue.name]
+    pg.draw.rect(surface, (59, 60, 56), (x, y, width, 5))
+    pg.draw.rect(surface, colour, (x, y, width * unit.stamina // unit.max_stamina, 5))
 
 
 def at(pos, spear=False):
     if pg.Rect(18, 683, 112, 32).collidepoint(pos):
         return "reset"
+    if REST.collidepoint(pos):
+        return "rest"
     actions = (*ACTIONS, "wall") if spear else ACTIONS
     return next(
         (
@@ -74,11 +90,12 @@ def entries(game: Duel, can_move: bool):
         a.weapon, "Slash"
     )
     unavailable = "Needs 4 AP" if game.ap < 4 else "Out of range" if reach > a.arm.reach else ""
+    unavailable = a.stamina_block("strike") or unavailable
     extra = ""
     if a.weapon in ("Sword", "Short sword"):
         extra = "   /   Bleed blocked by steel" if b.steel else "   /   10% bleed"
     if a.weapon == "Bow":
-        extra = "   /   Fixed 40% aim"
+        extra = "   /   Base 40% aim"
     result = [
         (
             "Move",
@@ -103,8 +120,13 @@ def entries(game: Duel, can_move: bool):
             if a.weapon != "Axe"
             else f"+3 damage, -10 aim. {25 if b.steel else 50}% dismemberment.",
         ),
-        ("Guard", "2 AP", "", "End turn and absorb up to 3 damage from the next hit."),
-        ("End turn", "Pass", "", "Forfeit remaining AP and let the enemy act."),
+        (
+            "Guard",
+            "2 AP",
+            a.stamina_block("guard"),
+            "Spend 4 STA, recover 5 STA and absorb up to 3 damage from the next hit. Ends turn.",
+        ),
+        ("End turn", "Pass", "", "Recover 2 STA per unused AP and end turn."),
     ]
     if a.weapon == "Spear":
         result.append(
@@ -112,7 +134,7 @@ def entries(game: Duel, can_move: bool):
                 "Spearwall",
                 "6 AP",
                 game.wall_block() if not game.turn else "",
-                "Lock position until next turn. Each approach rolls 90% damage chance and 70% pushback by 1 hex.",
+                "Lock position. Each reaction costs 5 STA. 90% hit and 70% pushback by one hex.",
             )
         )
     return result
@@ -143,6 +165,17 @@ def draw(
     label(f"{game.ap} AP", 194, 668, 16, c)
     label("R   Restart", 24, 687, 14, DIM)
     a = game.fighters[0]
+    hover_rest = REST.collidepoint(mouse)
+    pg.draw.rect(s, (32, 43, 40), REST, border_radius=5)
+    pg.draw.rect(s, GOLD if hover_rest else (92, 103, 92), REST, 1, border_radius=5)
+    # Crescent moon and a star for the Rest action.
+    pg.draw.circle(s, GOLD if active else DIM, (326, 666), 10)
+    pg.draw.circle(s, (32, 43, 40), (330, 662), 9)
+    pg.draw.circle(s, PAPER, (339, 662), 2)
+    label("Rest  [T]", 327, 686, 14, PAPER if active else DIM, True)
+    label(f"+{min(30, a.max_stamina - a.stamina)} STA", 327, 703, 13, BLUE if active else DIM, True)
+    if active and hover_rest:
+        hint = "Rest ends your turn. Recover up to 30 STA without Guard or unused AP recovery."
     slots = layout(a.weapon == "Spear")
     tray = slots[0].union(slots[-1]).inflate(8, 6)
     pg.draw.rect(s, (15, 16, 17), tray, border_radius=6)
@@ -166,13 +199,20 @@ def draw(
         if not lit and not selected:
             s.fill((145, 145, 145), box, pg.BLEND_RGB_MULT)
         label(str(j + 1), r.left + 11, r.top + 12, 14, accent, True)
-        cost = "2-6 AP" if j == 0 and price=="2-6 AP / hex" else price
-        label(cost, r.centerx, r.bottom - 10, 14, PAPER if lit else DIM, True)
+        cost = "2-6 AP" if j == 0 and price == "2-6 AP / hex" else price
+        if j in COST_ACTIONS:
+            action = COST_ACTIONS[j]
+            cost = f"{price.split()[0]} AP {a.effort(action)} S"
+        label(
+            cost,
+            r.centerx,
+            r.bottom - 10,
+            12 if j in COST_ACTIONS else 14,
+            PAPER if lit else DIM,
+            True,
+        )
         if hover and active:
-            if a.wall and j == 5:
-                hint = "Braced. Each approach rolls 90% to hit and 70% to push back 1 hex. Guard or end turn."
-            else:
-                hint = desc
+            hint = desc
             if j == 2:
                 hint += f"   /   Range {a.skill.minimum}-{a.skill.reach}   /   2 rounds"
                 if not reason:
@@ -187,6 +227,18 @@ def draw(
         state = "Finished" if game.over else "Waiting"
     for x in (267, 1013):
         pg.draw.line(s, (104, 85, 58), (x, 654), (x, 707))
+    if focus in COST_ACTIONS:
+        action = COST_ACTIONS[focus]
+        price += f" / {a.effort(action)} STA"
+    elif focus == 4:
+        price = f"+{min(game.ap * 2, a.max_stamina - a.stamina)} STA"
+    if hover_rest:
+        name, key, price, state = (
+            "Rest",
+            "T",
+            f"+{min(30, a.max_stamina - a.stamina)} STA",
+            "End turn" if active else "Waiting",
+        )
     label(name, 1040, 648, 17, GOLD, False, True)
     label(f"[{key}]    {price}", 1040, 670, 15, PAPER)
     label(state, 1040, 691, 15, RED if active and reason else DIM)

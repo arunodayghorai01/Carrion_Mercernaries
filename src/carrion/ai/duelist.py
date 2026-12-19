@@ -1,13 +1,16 @@
-from carrion.combat.duel import Duel, cost, distance, forecast
+from carrion.combat.duel import Duel, cost, distance, exertion, forecast, routes
 
 
 def decide(game: Duel):
     a, b = game.fighters[game.turn], game.fighters[1 - game.turn]
     reach = a.arm.reach
+    if a.stamina < 16:
+        return "rest", None
     if a.wall:
         return "guard", None
     if (
         not game.wall_block()
+        and a.stamina >= 23
         and b.arm.reach == 1
         and 4 <= distance(a.pos, b.pos) <= 5
         and game.round % 2
@@ -26,7 +29,7 @@ def decide(game: Duel):
             return "skill", None
     if distance(a.pos, b.pos) <= reach:
         return ("strike" if game.ap >= 4 else "guard"), None
-    paths = game.paths()
+    paths = routes(a, game.tiles, {b.pos})
     targets = [q for q in paths if distance(q, b.pos) <= reach]
     if not targets:
         return "wait", None
@@ -40,7 +43,9 @@ def decide(game: Duel):
         key=score,
     )
     route = paths[dest]
-    while route and cost(a.pos, route) > game.ap:
+    while route and (
+        cost(a.pos, route, game.tiles) > game.ap or exertion(a.pos, route, game.tiles) > a.stamina
+    ):
         route = route[:-1]
     if route:
         return "move", route[-1]

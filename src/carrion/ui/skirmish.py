@@ -6,8 +6,8 @@ from math import pi, sin
 
 import pygame as pg
 
-from carrion.combat.battlefield import Board, vision
-from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, forecast
+from carrion.combat.battlefield import Board, edge, ray, vision
+from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion, forecast
 from carrion.combat.skirmish import DISENGAGE_DISTANCE, Battle, Command
 from carrion.rendering import terrain
 from carrion.rendering.field import BLUE, GOLD, INK, RED, equipped
@@ -32,6 +32,7 @@ KEYS = {
     pg.K_g: "guard",
     pg.K_5: "wait",
     pg.K_SPACE: "wait",
+    pg.K_t: "rest",
     pg.K_6: "wall",
     pg.K_w: "wall",
 }
@@ -118,11 +119,12 @@ class View:
         self.mode = ""
         self.portrait_offset = 0
         self.pursuing = False
-        self.inspect = 0
+        self.inspect = b.actor
         self.spectator = False
         self.notes = [] if isinstance(b.tiles, Board) else b.log
         self.illuminate()
         self.delay = 0.0
+        self.breath_time = 0.0
         self.duration = 0.0
         self.before = deepcopy(b.units)
         self.message = "Select Move, Strike or a skill. Right-click cancels."
@@ -193,19 +195,30 @@ class View:
                     self.message += " / Enemy spotted"
                 if c.target is not None and self.shown(c.target):
                     unit = b.units[c.target]
-                    self.message += f" / {unit.callsign} -{old[c.target].hp - unit.hp} HP"
+                    if b.interception:
+                        self.message = (
+                            f"{b.interception.source} intercepted the arrow / {unit.callsign}"
+                        )
+                    else:
+                        self.message += f" / {unit.callsign} -{old[c.target].hp - unit.hp} HP"
             elif not self.shown(c.actor):
                 self.delay = 0
             if not self.spectator and seen and self.shown(c.actor):
                 self.notes.append(self.message)
+                for k, unit in enumerate(b.units):
+                    if self.shown(k) and unit.stamina != old[k].stamina:
+                        self.notes.append(
+                            f"{unit.callsign} / {unit.stamina - old[k].stamina:+} STA / {unit.fatigue.name}"
+                        )
             if not self.spectator:
                 for k, unit in enumerate(b.units):
                     if old[k].on_field and not unit.on_field and self.shown(k):
                         self.notes.append(unit.callsign + (" fled" if unit.lost else " fell"))
 
     def order(self) -> list[int]:
-        size = len(self.b.units)
-        ids = [(self.b.actor + n) % size for n in range(size)]
+        queue = self.b.order
+        index = queue.index(self.b.actor)
+        ids = queue[index:] + queue[:index]
         return [i for i in ids if self.b.units[i].on_field and self.shown(i)]
 
     def portraits(self) -> list[tuple[int, pg.Rect]]:
@@ -278,14 +291,15 @@ class View:
                     GOLD,
                 )
                 text(f.callsign, x + 76, 23, 18, col, False, True)
-                text(f"{f.hp} HP    {b.ap[i]} AP", x + 76, 45, 14, PAPER)
+                text(f"{f.hp} HP   {b.ap[i]} AP   I {f.initiative}", x + 76, 45, 13, PAPER)
                 gauge(s, x + 76, 63, morale, 95)
                 text(morale, x + 179, 60, 14, PAPER)
                 continue
             rank = n + self.portrait_offset
             tag = "NEXT" if rank == 1 else f"+{rank}"
             s.blit(pg.transform.scale(sprite, (50, 50)), (x + box.w - 54, 8))
-            text(tag, x + 7, 12, 12, GOLD if rank == 1 else DIM)
+            text(tag, x + 7, 7, 12, GOLD if rank == 1 else DIM)
+            text(f"I {f.initiative}", x + 7, 20, 11, PAPER)
             gauge(s, x + 8, 33, morale, 32)
             if box.w > 120:
                 text(f"{f.hp} HP", x + 45, 32, 14, col)
@@ -293,7 +307,7 @@ class View:
             bar = box.w - 16
             pg.draw.rect(s, (72, 64, 55), (x + 8, 73, bar, 4))
             pg.draw.rect(s, col, (x + 8, 73, bar * f.hp // f.stats.hp, 4))
-            if i < b.actor and order[rank - 1] >= b.actor:
+            if b.order.index(i) < b.order.index(order[rank - 1]):
                 pg.draw.line(s, GOLD, (x - 3, 11), (x - 3, 79), 2)
 
     def refresh(self) -> None:
@@ -454,12 +468,19 @@ class View:
         action = KEYS.get(key) or (
             action_bar.at(pos, b.active.weapon == "Spear") if click else None
         )
-        if action in ("guard", "wait", "wall"):
+        if action in ("guard", "wait", "wall", "rest"):
+            if reason := b.active.stamina_block(action):
+                self.message = reason
+                return ""
             if action == "wall" and (reason := b.pair(b.enemies[0]).wall_block()):
                 self.message = reason
             else:
                 self.issue(Command(b.actor, action))
         elif action:
+            if reason := b.active.stamina_block(action):
+                self.message = reason
+                self.mode = ""
+                return ""
             self.mode = "" if action == self.mode else action
             self.message = "Select a highlighted hex or enemy. Right-click cancels."
             if self.mode == "move_mode" and len(self.paths) < 2:
@@ -484,6 +505,7 @@ class View:
     def update(self, dt: float) -> None:
         if self.paused or self.journal or self.seed_input is not None:
             return
+        self.breath_time += dt * self.speed
         if self.delay:
             self.delay = max(0, self.delay - dt * self.speed)
         elif not self.b.over and self.automatic and not self.offer_end:
@@ -491,6 +513,80 @@ class View:
                 self.issue(self.b.decide())
                 if self.delay or self.shown(self.b.actor):
                     break
+
+    def fence_marker(self, origin: Cell, target: Cell) -> pg.Vector2:
+        a, b = edge(ray(origin, target)[-2], target)
+        centre = pg.Vector2(self.point(a)).lerp(self.point(b), 0.5)
+        scale = FIELD.w / self.camera.w
+        centre.y -= 12 * scale
+        span = pg.Vector2(0, 20) if a[1] == b[1] else pg.Vector2(27, -10 if b[1] > a[1] else 10)
+        for colour, width in ((INK, 6), (GOLD, 3)):
+            pg.draw.line(self.screen, colour, centre - span * scale, centre + span * scale, width)
+        return centre
+
+    def cover_markers(self, special: bool) -> None:
+        b, s = self.b, self.screen
+        for j in b.known(b.side[b.actor]):
+            target = b.units[j].pos
+            x, y = self.point(target)
+            y -= round(42 * self.zoom**0.76)
+            if not b.clear_attack(j):
+                pg.draw.circle(s, INK, (x, y), 11)
+                pg.draw.line(s, PAPER, (x - 6, y + 6), (x + 5, y - 5), 2)
+                pg.draw.polygon(s, PAPER, [(x + 6, y - 6), (x + 5, y), (x, y - 5)])
+                pg.draw.line(s, RED, (x - 6, y - 6), (x + 6, y + 6), 3)
+                continue
+            if not b.allowed(j, special):
+                continue
+            cover = b.tiles.cover(b.active.pos, target)
+            if not cover.penalty:
+                continue
+            fence = cover.source == "Fence"
+            if fence:
+                self.fence_marker(b.active.pos, target)
+            pg.draw.rect(s, INK, (x - 26, y - 11, 52, 22), border_radius=5)
+            shield = [
+                (x - 21, y - 6),
+                (x - 9, y - 6),
+                (x - 9, y + 2),
+                (x - 15, y + 7),
+                (x - 21, y + 2),
+            ]
+            pg.draw.polygon(s, GOLD, shield)
+            if fence:
+                pg.draw.polygon(
+                    s, INK, [(x - 15, y - 5), (x - 10, y - 5), (x - 10, y + 1), (x - 15, y + 5)]
+                )
+            self.label(f"-{cover.penalty}", x + 8, y, 14, GOLD, True)
+
+    def arrow_impact(self, phase: float, command: Command) -> None:
+        b, s = self.b, self.screen
+        cover = b.interception
+        if (
+            not cover
+            or command.target is None
+            or not self.shown(command.actor)
+            or not self.shown(command.target)
+        ):
+            return
+        origin = self.before[command.actor].pos
+        target = self.before[command.target].pos
+        start = pg.Vector2(self.point(origin)) - pg.Vector2(0, 19 * self.zoom)
+        dest = (
+            self.fence_marker(origin, target)
+            if cover.source == "Fence"
+            else pg.Vector2(self.point(target)) - pg.Vector2(0, 6)
+        )
+        tip = start.lerp(dest, min(1, phase * 2))
+        direction = (dest - start).normalize()
+        pg.draw.line(s, INK, tip - direction * 19, tip, 5)
+        pg.draw.line(s, PAPER, tip - direction * 19, tip, 2)
+        if phase >= 0.5:
+            t = (phase - 0.5) * 2
+            for angle in range(0, 360, 60):
+                v = direction.rotate(angle)
+                pg.draw.line(s, GOLD, dest + v * (3 + 13 * t), dest + v * (10 + 6 * t), 2)
+            self.label("COVER", dest.x, dest.y - 27 - 14 * t, 15, GOLD, True)
 
     def draw(self, mouse: tuple[int, int]) -> None:
         s, b, text = self.screen, self.b, self.label
@@ -534,6 +630,13 @@ class View:
                     if cell in b.tiles.sight(b.active.pos, vision(b.active))
                     else "   /   Outside personal sight"
                 )
+        if (
+            ready
+            and cell in self.paths
+            and self.paths[cell]
+            and (self.mode == "move_mode" or isinstance(b.tiles, Board))
+        ):
+            hint += f"  /  {exertion(b.active.pos, self.paths[cell], b.tiles)} STA"
         if cell:
             pg.draw.polygon(s, PAPER, self.hexagon(cell), 1)
         s.set_clip(None)
@@ -566,7 +669,7 @@ class View:
                 if delta.length():
                     if f.weapon == "Bow":
                         shot = start.lerp(dest, min(1, phase * 2))
-                        if phase < 0.5:
+                        if phase < 0.5 and not b.interception and self.shown(b.commands[-1].target):
                             pg.draw.line(s, GOLD, shot, shot - delta.normalize() * 15, 3)
                     else:
                         x, y = start + delta.normalize() * 12 * sin(phase * pi)
@@ -583,7 +686,12 @@ class View:
                 if ready and self.mode in ("strike", "skill") and b.allowed(i, special):
                     pg.draw.polygon(s, RED, self.hexagon(f.pos), 3)
             sprite = pg.transform.scale(
-                equipped(b.side[i], old if dying else f, phase, old.pos != f.pos and phase < 1),
+                equipped(
+                    b.side[i],
+                    old if dying else f,
+                    self.breath_time if f.fatigue.ap <= 6 else phase,
+                    old.pos != f.pos and phase < 1,
+                ),
                 (round(49 * scale),) * 2,
             )
             if f.lost:
@@ -608,7 +716,17 @@ class View:
             if f.on_field:
                 pg.draw.rect(s, INK, (x - 17, y + 9, 34, 5))
                 pg.draw.rect(s, col, (x - 16, y + 10, 32 * f.hp // f.stats.hp, 3))
+                if i == b.actor or i == self.inspect or i == hover:
+                    action_bar.stamina_bar(s, f, x - 16, y + 15, 32)
+        if (
+            ready
+            and self.mode in ("strike", "skill")
+            and b.active.weapon == "Bow"
+            and isinstance(b.tiles, Board)
+        ):
+            self.cover_markers(special)
         if self.delay:
+            self.arrow_impact(phase, b.commands[-1])
             for i, f in enumerate(b.units):
                 loss = self.before[i].hp - f.hp
                 if loss and self.shown(i):
@@ -626,10 +744,10 @@ class View:
                 )
             )
             g = b.pair(j)
-            if hover in b.enemies and self.mode in ("strike", "skill"):
+            if hover in targets and self.mode in ("strike", "skill"):
                 shot = forecast(b.active, b.units[j], skill=special, tiles=b.tiles)
                 hint = (
-                    f"{b.units[j].callsign}    /    {b.active.skill.ap if special else 4} AP    /    "
+                    f"{b.units[j].callsign}  /  {b.active.skill.ap if special else 4} AP  /  {b.active.effort(self.mode)} STA  /  "
                     + (
                         shot.summary()
                         if b.allowed(j, special)
@@ -642,15 +760,12 @@ class View:
                 )
             rows = action_bar.entries(g, len(self.paths) > 1)
             for idx in (1, 2):
-                for k in b.enemies:
-                    if b.allowed(k, idx == 2):
-                        rows[idx] = action_bar.entries(b.pair(k), True)[idx]
-                        break
-                if (
-                    not targets
-                    or not b.clear_attack(j)
-                    and not any(b.allowed(k, idx == 2) for k in targets)
-                ):
+                candidate = next((k for k in targets if b.allowed(k, idx == 2)), None)
+                if candidate is not None:
+                    rows[idx] = action_bar.entries(b.pair(candidate), True)[idx]
+                    if idx == 2:
+                        g = b.pair(candidate)
+                if not targets or not any(b.clear_attack(k) for k in targets):
                     rows[idx] = (
                         *rows[idx][:2],
                         "No clear target",
@@ -771,7 +886,21 @@ class View:
         )
         for n, line in enumerate(self.notes[-3:]):
             text(line[:41], x, 327 + n * 23, 14, DIM)
-        text("CONTROLS", x, 410, 14, GOLD)
+        action_bar.stamina_bar(self.screen, f, x, 404, 344)
+        text(
+            f"STA {f.stamina}/{f.max_stamina}   /   {f.fatigue.name}   /   T  Rest",
+            x,
+            414,
+            15,
+            PAPER,
+        )
+        text(
+            f"Resolve {f.base_resolve}  -  gear {f.load_penalty}  +  roll {f.initiative_roll}  =  Init {f.initiative}",
+            x,
+            438,
+            15,
+            GOLD,
+        )
         for n, line in enumerate(
             [
                 "1 Move     2 Attack     3 Skill",
@@ -782,7 +911,7 @@ class View:
                 "B  Enter seed     Tab  Squads",
             ]
         ):
-            text(line, x, 437 + n * 28, 15)
+            text(line, x, 467 + n * 24, 15)
 
     def report(self) -> None:
         s, b, text = self.screen, self.b, self.label

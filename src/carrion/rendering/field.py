@@ -80,6 +80,8 @@ def equipped(
 ):
     if not f.hp:
         t = 0
+    elif not walking and not body_only and f.fatigue.ap<=6:
+        t *= 2
     left = bool(i) if heading is None else heading.x < 0 or (heading.x == 0 and bool(i))
     slope = 0 if heading is None else (1 if heading.y > 0 else -1 if heading.y < 0 else 0)
     if f.boss:
