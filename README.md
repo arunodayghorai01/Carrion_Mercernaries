@@ -1,7 +1,9 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
-**v0.0.3-dev - The Living Battlefield** adds five seeded battlefield presets and shared squad vision. Start Play.cmd and choose Skirmish (K) or Duel (D). Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the duel armoury applies to duels only.
+**v0.0.5 - Cover & Protection** adds directional fence protection and broken cart cover to skirmishes. Start Play.cmd and choose Skirmish (K) or Duel (D). Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the duel armoury applies to duels only.
+
+This is a Windows source release for Python 3.12. See [what changed since v0.0.1.1](CHANGELOG.md), [combat rules](docs/COMBAT_RULES.md) and [development plans](plans/README.md). Campaign saves and a standalone executable are still planned.
 
 ## Install and play
 
@@ -20,6 +22,20 @@ If the Python launcher is unavailable, replace `py -3.12` with the path to your 
 Use the mouse or arrow keys and Enter. Esc or right-click goes back and opens quit confirmation at the title. The Field Manual covers combat, squad commands and morale. Settings control the title embers and the skirmish sound and battle playback speed. These preferences last until you close the game.
 
 Skirmish opens the squad editor. Duel opens the armoury. During a duel or skirmish, Esc opens Game Paused. Choose Continue Game or press Esc again to resume. Settings changes session preferences. Exit Game asks for confirmation before closing to desktop and discarding the battle. Tab returns from a duel to the armoury, where Esc returns to the title. Tab leaves a skirmish for its setup screen. Tab again returns to wherever you opened the editor.
+
+## Stamina and turn order
+
+A higher initiative acts earlier. Resolve, equipment and a seeded roll set the order at deployment. An enemy can open a duel. Inspect the initiative number (I) on portraits and the breakdown in the skirmish sidebar.
+
+The stamina bar changes colour as fatigue builds. Read S as stamina on action icons. Hover a route or attack to compare AP and STA costs. Accuracy begins to drop at 73% stamina. Press **T** or click the crescent to rest for up to 30 STA and end the turn. Space instead restores 2 STA per unused AP. Everyone recovers 10 STA at activation. See [combat rules](docs/COMBAT_RULES.md#stamina-and-resolve).
+
+## Using cover
+
+Select an archer in a skirmish on any of the five new maps. Press **2** for Shoot or **3** for Long Shot and hover a visible enemy. A half shield marks a fence on the last edge into the target hex. A full shield marks broken cart debris under the target. The number is the accuracy penalty in percentage points. A crossed arrow means the shot is blocked or beyond personal sight.
+
+Move sideways to shoot around a fence or uphill to halve the penalty. A gold impact and a combat log message show when cover stops an arrow that would otherwise have hit. See [combat rules](docs/COMBAT_RULES.md#partial-cover).
+
+**Try a repeatable cover interception.** In Skirmish, set up four default Archers on each side. Select Crow's End Village and seed 3. Press V to watch the AI before issuing orders. In round 4 a wreck stops a Long Shot. See the [playtest scenario](plans/MAP-02.md#reproducible-spectator-demo).
 
 ## First skirmish
 
@@ -56,7 +72,7 @@ Press **Enter** to begin. Your fighter has a teal ring. Move by clicking a highl
 | 3 or S | Weapon skill |
 | 4 or G | Guard and end turn |
 | 5 or Space | End turn |
-| 6 or W | Spearwall locks your current hex for 6 AP. Guard or end turn. Each approach has a 90% hit chance and an independent 70% chance to push back one hex. |
+| 6 or W | Spearwall costs 6 AP and 18 STA. Keep 5 STA in reserve per reaction. Guard or end turn. Each approach has a 90% hit chance and an independent 70% chance to push back one hex. |
 | L | Toggle the scrollable battle log |
 | Wheel, arrow keys or right drag | Zoom or pan |
 | F / C | Fit the map / centre on your fighter |

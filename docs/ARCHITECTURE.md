@@ -14,6 +14,16 @@ Combat owns battlefield state. Characters owns persistent records. Navigation re
 ## Reproduction and persistence
 Split terrain, combat and personality randomness into named streams derived from a seed using a stable digest. Record rules version, seed and commands for replays. Use JSON definitions with stable IDs. Plan SQLite transactions and schema versions for campaign saves. Keep local saves, logs and generated reports out of Git.
 
+## MAP-02 cover interface
+
+Board.clear checks obstruction. Board.cover(origin, target) returns the strongest partial cover on the canonical ray. The bow forecast carries Cover.source, penalty and downhill plus the actual number of hit rolls prevented after clamping. Forecast.intercepted(roll) classifies the existing combat roll. Battle.interception carries the obstacle for the last accepted action so playback can draw an impact without rolling again. A projected attack uses known occupants and the actual shot rechecks occupancy. No saved data format changed.
+
+## SIM-01 combat interface
+
+Battle.order is a list of stable roster IDs sorted at deployment using a separate initiative seed. Battle.actor is an ID, never a queue offset. Use Duel.deploy() once for interactive standalone duels. Low-level Duel instances preserve their explicit starting turn for scripted fights and Battle.pair() resolution. Rest uses the targetless action rest. Fighter.base_resolve is numeric. Fighter.resolve remains the morale label.
+
+Fighter.effort(), Fighter.activate(), exertion() and forecast() share cost, recovery and attack calculations. Duel.paths(affordable=True) restricts movement previews to the current AP and stamina budgets. Replay within the same rules version. Earlier commands may be invalid under the new turn order. No persistent save format changed.
+
 ## Seeded battlefield interface
 
 Battle(seed, rosters=..., preset=...) defaults to Classic. The skirmish selector initially highlights Merchant's Road. Random resolves before generation. Replay identity in memory consists of preset, generator_version (1 for new fields, 0 for Classic), seed, starting_kits in team order and commands. No persistent save format changed.

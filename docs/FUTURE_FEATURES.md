@@ -4,7 +4,7 @@
 
 The [roadmap](../ROADMAP.md) tracks the v0.1 release checks. The [development queue](#development-queue) records ongoing work. The December 18 counts below describe the old duel only.
 
-The [Living Battlefield](#the-living-battlefield) build passed 91 tests and Ruff. See [combat rules](COMBAT_RULES.md) for the provisional vision table and [architecture](ARCHITECTURE.md) for replay inputs.
+The current [MAP-02](../plans/MAP-02.md) build passed 127 tests, Ruff and dependency checks. Both modes launched headlessly. See the [release checklist](../ROADMAP.md#v01-release-checklist) for outstanding checks. See [combat rules](COMBAT_RULES.md) for the provisional vision table and [architecture](ARCHITECTURE.md) for replay inputs.
 
 The pre-menu audit passed 69 tests and Ruff. A separate headless 6v8 run across seeds 0-99 finished all matches with 15 allied wins, 85 enemy wins and no draws, caps, illegal actions or stalls. Live spectator and hardware checks remain open.
 
@@ -159,8 +159,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 | AI-01 | Enemy squads, delegated allies and spectator mode | Playable, live handoff review pending | First skirmish | BAT-01, BAT-02 |
 | UX-01 | Battle playback and casualty report | Partial, hardware checks pending | First skirmish | BAT-01 |
 | TAC-01 | Facing, formations and reactions | Later | v0.2 | BAT-01, AI-01 |
-| MAP-02 | Independent elevation, sight and cover | Independent heights and sight playable, partial cover deferred | v0.0.3-dev | MAP-01, BAT-02 |
-| SIM-01 | Stamina, morale and retreat | Morale and routing built, stamina next | v0.1 review / v0.2 | BAT-01, AI-01 |
+| MAP-02 | Independent elevation, sight and cover | [Partial cover](../plans/MAP-02.md) playable. Availability and balance under review | v0.0.5 | MAP-01, BAT-02 |
+| SIM-01 | Stamina, morale and retreat | Stamina, Resolve, morale, routing and pursuit playable. Balance review pending | v0.0.4-dev / v0.1 review | BAT-01, AI-01 |
 | FX-01 | Status effects and treatment | Later | v0.3 | Existing duel, BAT-02 for squad UI |
 | GEAR-01 | Body locations, injuries and equipment | Later | v0.3 | FX-01, UX-01 |
 | SAVE-01 | Persistent company and saves | Later | v0.3 | BAT-01, UX-01 |
@@ -234,6 +234,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 
 ### MAP-02 · Independent elevation, sight and cover
 
+**Playable, 19 December 2026.** The [cover plan](../plans/MAP-02.md) is in playtesting. [Current rules](COMBAT_RULES.md#partial-cover) supersede the fence and debris defaults below. See [regression tests](../tests/test_cover.py).
+
 #### The Living Battlefield
 
 **Playable v0.0.3-dev, 19 December 2026.** MAP-01, MAP-02, BAT-02, AI-01 and UX-01 are in playtesting. The following plan remains the acceptance reference. Requested scope includes multiple maps, roads, fences, blocking trees, movement-only shrubs, carts, broken carts, houses and field of vision. Names, values and art direction below are reviewable defaults. Use the existing 20 x 16 skirmish board and 1-8 fighters per side. Preserve the fixed duel and existing seed behaviour through a Classic preset.
@@ -286,7 +288,7 @@ Lay out elevation and roads before buildings, fences, vegetation and props. Keep
 
 Replay and speed checks use representative seed 42. Visual review covered 1280 x 720 and 800 x 450. The headless 1080p draw and scale sample measured 6.13 ms mean and 7.24 ms p95 across 70 frames. Live performance, more varied orientations, final art, balancing and broader hidden-information review remain open. Fighters currently draw above static scenery. The fallback thins vegetation and removes fences to prioritize connectivity.
 
-**Deferred proposals.** Friendly fire, larger maps, partial cover, unexplored terrain, weather and night. Later map candidates are Broken Pass, Redwater Crossing, Rotting Marsh, Ashen Ruins, King's Encampment, Frostbound Hills and Killing Fields.
+**Deferred proposals.** Friendly fire, larger maps, destructible cover, unexplored terrain, weather and night. Later map candidates are Broken Pass, Redwater Crossing, Rotting Marsh, Ashen Ruins, King's Encampment, Frostbound Hills and Killing Fields.
 
 #### Earlier battlefield proposal - 19 December 2026
 
@@ -310,9 +312,19 @@ Open decisions include vision range, fence crossing and shooting, intervening so
 
 ### SIM-01 · Stamina, morale and retreat
 
-**Design** — AP controls one turn. Stamina carries exertion across turns. Track movement, heavy attacks, armour load and recovery. Start morale checks with a nearby ally's death, being surrounded and loss of leadership. Introduce shaken, panic, surrender and orderly retreat in stages.
+**Playable today.** Morale modifiers, white flags, routing, edge exits and optional pursuit are in the skirmish. Surrender and persistent retreat consequences remain open.
 
-**Acceptance** — Explain every morale change in the log. Show fatigue costs before an action. A broken unit must be able to flee, surrender or end its turn when exits are blocked. Define whether retreat preserves equipment.
+**Morale follow-up.** Review nearby deaths, encirclement and loss of leadership as triggers. Explain morale changes in the log. Explore shaken, panic, surrender and orderly retreat in stages. Define how a trapped fighter ends its turn and whether retreat preserves equipment.
+
+**Playable v0.0.4-dev - [Fatigue, Endurance & Resolve](../plans/SIM-01.md).** Stamina carries exertion across activations. Resolve sets opening turn order under BAT-01 together with equipment and a seeded roll. Both modes support Rest (T). See [rules](COMBAT_RULES.md#stamina-and-resolve) and [verification](../tests/test_endurance.py).
+
+**Acceptance checks for the prototype**
+
+- [x] Preview stamina and AP together. Cancelling an action changes neither resource.
+- [x] Compare light and heavy kits over the same route and attack sequence. Charge only steps taken when Spearwall interrupts movement.
+- [x] Show exhaustion effects and recovery in the HUD and log. An exhausted fighter always has a legal way to recover.
+- [x] Apply the same costs to player and AI actions. Replay identical commands at each playback speed and compare stamina, events and outcomes.
+- [ ] Retest morale, blocked escape routes and pursuit with exhausted fighters.
 
 ## Wounds, equipment and persistence
 

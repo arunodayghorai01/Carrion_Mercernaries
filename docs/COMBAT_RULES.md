@@ -1,6 +1,6 @@
 # Duel combat rules
 
-The fixed board uses odd-row offsets. The player acts first. Each activation starts with 8 AP and ends on wait, guard or fewer than 2 AP. Guard costs 2 AP and ends the turn. It reduces the next successful hit by up to 3 before expiring on the next activation. The duel ends on death or after 100 rounds.
+The fixed board uses odd-row offsets. Deployment initiative determines who acts first. Each activation starts with up to 8 AP and ends on wait, rest, guard or fewer than 2 AP. Guard costs 2 AP and ends the turn. It reduces the next successful hit by up to 3 before expiring on the next activation. The duel ends on death or after 100 rounds.
 
 ## Terrain
 Water is low, grass, woods and mud are level, and ridge is high. Rocks and occupied tiles block movement. For each step pay the destination cost (water 4, grass 2, others 3), doubled once for any climb. The route preview uses the cheapest total AP. The AI prefers higher expected damage among equally cheap attack positions.
@@ -40,6 +40,15 @@ The enemy-only Tithebreaker has 18 HP. Last Levy adds 2 base damage before terra
 - Sword and short sword basic Slash attacks that damage a survivor have a 10% bleed chance unless protected by the same intact metal armour at impact. Bleeding deals 1 HP at the beginning of each of the next three activations. Reapplying refreshes the timer.
 - Both bow attacks override terrain accuracy. Shoot costs 4 AP at 40% (range 1-4). Long Shot costs 6 AP at 90% (range 2-6), with +1 base damage and the usual skill cooldown. Terrain damage and shield checks still apply.
 
+## Stamina and Resolve
+
+Both modes use the [SIM-01 unit, equipment, action and fatigue tables](../plans/SIM-01.md#balance-values-in-playtesting). These values are live in the development build and subject to tuning.
+
+- Initiative equals base Resolve minus armour and shield penalties plus floor((morale − 75) / 5) and a seeded integer from 0 through 10. Everyone currently deploys at neutral morale. Higher initiative acts first. Ties favour higher stamina, then a seeded shuffle. Order persists through rounds. Casualties and lost units are skipped. Resolve does not alter morale losses.
+- Armour and shields reduce maximum stamina for the battle, even after breakage. Movement charges for steps actually taken, including a repelled entry. Ridge and grass cost 4 STA. Linked roads cost 2. Shrubs add 2 and wrecks add 4 before uphill doubling or downhill multiplication by 0.75. Round each step to the nearest integer, halves up.
+- A strike or skill uses pre-action fatigue and costs stamina even on a miss. Subtract the stage accuracy penalty after morale, including bow shots. Reduce damage after terrain and guard, before armour and shield mitigation. Round halves up. Low single-digit damage can stay unchanged after rounding. Spearwall keeps its separate 90% hit and 70% push rolls. It requires 23 STA to start, spends 18 and consumes 5 per reaction, including misses. The stance ends when another reaction is unaffordable.
+- At activation recover 10 STA, then calculate AP from fatigue, injuries and morale with a floor of 2. Mid-turn fatigue affects the next attack immediately and AP on the next activation. Guard costs 4 STA and restores 5. Wait restores twice the unused AP. Rest (T) consumes the remaining turn for 30 STA. Recovery cannot exceed maximum stamina. Guard and Rest receive no unused-AP bonus.
+
 ## Morale and squad turns
 
 The duel tracks morale for display only. In First Skirmish each fighter starts at 75, capped at 0–100. The white flag is rolled at 90 and fully extended at 10. Morale changes are logged. Multiple effects can stack on one event.
@@ -69,15 +78,29 @@ Formation, boss rage, narrow escape and HP thresholds trigger once per fighter p
 
 Accuracy modifiers apply to normal attacks and weapon skills. Spearwall retains its independent rolls. A routed skirmisher drops guard and Spearwall and automatically follows a low-AP path to any outer row or column, preferring safe routes. If the unit recovers to 10 or more before reaching the edge, it can act normally again. A routed fighter on an edge, including one who breaks there, is immediately Lost for this battle. The fighter leaves the board and turn order with HP intact. No kill, corpse or death penalty is credited. A side with no remaining fighters loses. A rematch restores the configured roster. Duels still display morale only.
 
-Battle(seed, kind, kit) retains the 2v2 default. Battle(seed, rosters=(allies, enemies)) accepts two lists of 1–8 Fighter templates. Each match rebuilds fresh fighters. IDs follow interleaved roster order starting with an ally, followed by remaining soldiers on the longer side. Battle.side maps each ID to 0 or 1. Restarting with the same roster and seed preserves deployment. Command(actor, action, target, cell) accepts an enemy ID for strike or skill, a destination for move and neither for guard, wait or wall. Invalid commands return False without advancing the RNG. Use the same starting equipment and accepted commands to replay a seed. The cap is 100 rounds.
+Battle(seed, kind, kit) retains the 2v2 default. Battle(seed, rosters=(allies, enemies)) accepts two lists of 1–8 Fighter templates. Each match rebuilds fresh fighters. IDs follow interleaved roster order starting with an ally, followed by remaining soldiers on the longer side. Battle.side maps each ID to 0 or 1. Restarting with the same roster and seed preserves deployment. Command(actor, action, target, cell) accepts an enemy ID for strike or skill, a destination for move and neither for guard, wait, rest or wall. Invalid commands return False without advancing the RNG. Use the same starting equipment and accepted commands to replay a seed. The cap is 100 rounds.
 
 ### End battle or pursue
 
 When all remaining enemies are Routed and every opposing pair is at least four hexes apart, the skirmish pauses after playback. Enter accepts victory and records Command(actor, "end_battle") for replay. Enemies still present become Lost with the condition Allowed to flee, without additional kills or damage. Esc continues pursuit. The offer stays dismissed until the conditions fail and become true again. Ordinary elimination takes precedence.
 
+## Partial cover
+
+Shoot and Long Shot use partial cover on the five layered skirmish maps and Random. Classic, duels, melee, Spearwall, visibility and movement are unchanged. The existing attack line test runs first. An obstructed attack is illegal and costs nothing.
+
+| Source | Level or uphill | Shooting downhill |
+|---|---:|---:|
+| Clear shot or shrub | 0 | 0 |
+| Fence on the final ray edge into the target | −10 points | −5 points |
+| Target occupies broken cart debris | −20 points | −10 points |
+
+Use the strongest source once. Shooting from any higher elevation halves the penalty once. A fence near the shooter or debris along the path gives no protection unless it meets the table condition. Subtract the penalty after fatigue and morale, to a minimum of zero. Damage, armour and shield calculations remain unchanged.
+
+Use a single 1–100 roll. For example, a fresh, steady archer shooting through a final fence edge on level ground hits on 1–30, strikes the fence on 31–40 and misses on 41–100. All three outcomes spend the usual AP, stamina and applicable cooldown. Only a hit can roll for a shield block.
+
 ## Living Battlefield - v0.0.3-dev
 
-Outside Classic and Duel, connected road steps cost 1 AP. Shrubs add 1 and wrecks add 2 before the uphill multiplier. Neither provides cover. Trees, rocks, covered carts and ruined houses are impassable. Fences block crossing and melee, including long thrusts and Spearwall. Shots can pass over fences. Props are permanent.
+Outside Classic and Duel, connected road steps cost 1 AP. Shrubs add 1 and wrecks add 2 before the uphill multiplier. Shrubs provide no protection. Broken carts provide partial cover. Trees, rocks, covered carts and ruined houses are impassable. Fences block crossing and melee, including long thrusts and Spearwall. Shots can pass over fences with a possible accuracy penalty. Props are permanent.
 
 Personal sight in hexes starts at 6 for Peasant and Axeman, 7 for Spearman, Swordsman and Tithebreaker, 8 for the Warden and 9 for Archer. Unarmoured adds 1, Chainmail and Brigandine subtract 1, Plate subtracts 2. Other equipment is neutral. These provisional values follow the equipped suit even at zero durability.
 

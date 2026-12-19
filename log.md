@@ -1,5 +1,52 @@
 # The Carrion Company — project log
 
+## 2026-12-19 - v0.0.5 source release
+
+- Finalised 0.0.5 in pyproject.toml and v0.0.5 in main.py and src/carrion/ui/title.py. Updated README.md, CHANGELOG.md, ROADMAP.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/MAP-02.md with the release scope, installation, demo and remaining playtests.
+- Reconnected the local checkout to origin/main. Release changes include the planner profile, plans, SIM-01, MAP-02, documentation and tests described below. Local Graphify tooling, generated reports, virtual environments and Duel.gif remain outside the source release.
+- Release checks cover package metadata, tracked documentation links, headless duel and skirmish navigation, 127 tests, Ruff and dependency consistency. Physical input, audio and balance sign-off remain open.
+
+## 2026-12-19 - MAP-02 playable partial cover
+
+- src/carrion/combat/battlefield.py, gear.py and duel.py apply final-edge fence and occupied wreck protection to bow forecasts, with the strongest penalty halved downhill. One roll distinguishes hits, intercepted arrows and ordinary misses. No change to melee, shields, damage, Classic or duel rules.
+- src/carrion/combat/skirmish.py and src/carrion/ui/skirmish.py add AI cover choices, projected shots with known occupants, half and full shield markers, crossed arrows, fence highlights, odds, impact animation and visible interception reports. Updated main.py, src/carrion/ui/title.py and pyproject.toml for v0.0.5-dev. Reinstalled 0.0.5.dev0 locally.
+- Updated plans/README.md, plans/MAP-02.md, docs/ARCHITECTURE.md, docs/COMBAT_RULES.md, docs/FUTURE_FEATURES.md, README.md and ROADMAP.md. Added tests/test_cover.py. All 127 tests, Ruff and dependency checks passed. Refreshed the local Graphify code graph. Inspected headless previews at 1280×720 and 800×450 in reports/cover*.png.
+- Ten 6v8 and 8v6 AI matches used seeds 0–4 in preset order and repeating swordsman, archer, spearman and axeman kits. All finished in 6–14 rounds with no rejected commands. Larger side won 9. Of 174 shots, 106 hit, 5 faced fences and 3 faced wrecks. No interception in that sample. Four default archers per side on Crow's End Village seed 3 produced a wreck interception in round 4 at all three spectator speeds. Live input, crowded markers and cover frequency need playtesting. No publication.
+
+## 2026-12-19 - MAP-02 cover proposal
+
+- Added plans/MAP-02.md and linked it from plans/README.md, docs/FUTURE_FEATURES.md and ROADMAP.md. Proposed fence and wreck protection, high-ground interaction, AI choices and acceptance checks. Compared the design with current sight, attack and terrain rules. No combat changes. Cover values and milestone remain under review.
+
+## 2026-12-19 - SIM-01 playable development build
+
+- src/carrion/combat/duel.py and skirmish.py share stamina pools, load, terrain and action costs, interrupted movement, Spearwall reactions, Rest, recovery and fatigue at 73%, 48%, 23% and 8%. Opening Resolve order uses a seeded roll and stays fixed. src/carrion/ai/duelist.py and the skirmish AI consider reserves and resting.
+- main.py, src/carrion/ui/action_bar.py, skirmish.py, title.py and src/carrion/rendering/field.py show initiative, stamina, fatigue, costs, a crescent Rest control and faster tired breathing. Updated pyproject.toml and reinstalled 0.0.4.dev0 locally.
+- Updated README.md, ROADMAP.md, docs/ARCHITECTURE.md, docs/COMBAT_RULES.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/SIM-01.md. Playtest assumptions include opening-only initiative, no morale resistance change, a 2 AP minimum, 23 STA required to brace and Rest with any remaining AP.
+- Added tests/test_endurance.py. Updated tests/test_skirmish.py and tests/test_battlefield.py for scripted actor order, cancellation, initiative and playback state. All 109 tests, Ruff and pip check passed. Refreshed the local Graphify code graph. Inspected headless captures in reports/sta*.png at 1280×720 and 800×450 plus the default duel window.
+- AI sample across five presets in menu order, cycling swordsman, archer, spearman and axeman per team. Seeds 0–19 with equal six-unit rosters yielded 7 first-side and 13 second-side wins. Seeds 0–4 with six versus eight and reversed sides yielded 9 larger-team wins. No rejected commands or capped battles in these 30 runs. Live controls, fatigue pacing, balance and exhausted pursuit remain under review. No publication.
+
+## 2026-12-19 - SIM-01 fatigue tuning
+
+- Revised plans/SIM-01.md for review. Fatigue now starts at 73% in the draft. Each threshold, the skill cutoff and nonzero accuracy and damage penalties dropped by two percentage points. AP amounts, costs, recovery and Resolve are unchanged.
+- Reviewed the draft boundaries and skill cutoff. No gameplay changes or playtest. Balance remains provisional.
+
+## 2026-12-19 - Development plans and Quartermaster
+
+- Added plans/README.md, plans/TEMPLATE.md and plans/SIM-01.md. Captured stamina and opening Resolve for review, with proposed values, open decisions and acceptance checks. Linked the plan from ROADMAP.md and docs/FUTURE_FEATURES.md.
+- Added .codex/agents/planner.toml and registered Quartermaster in docs/TEAM.md. Updated tests/test_setup.py to require the planner and 14 profiles after the previous count check failed.
+- Verified profile parsing, local file links, Ruff and all 93 tests. Refreshed the local Graphify code graph. The agent has not been invoked in a new session. No automatic background updates or gameplay changes.
+
+## 2026-12-19 - Roadmap and stamina priorities
+
+- Updated ROADMAP.md to separate playable v0.0.3-dev features from live verification, release preparation and unresolved v0.1 scope. Flagged untracked game files and the package version mismatch.
+- Updated docs/FUTURE_FEATURES.md with current test evidence, SIM-01 design decisions still needed and proposed v0.0.4 acceptance checks. Stamina, its balance values and the milestone name remain proposals.
+- Documentation only. All 93 tests and Ruff passed. Live hardware checks and clean-checkout verification remain open.
+
+## 2026-12-19 - Development status and graph review
+
+- Ran the local Graphify code update for graphify-out/ and reviewed the battlefield, skirmish, title and terrain outlines. Graphify found no incremental code differences and skipped 44 unsupported files.
+- Reviewed ROADMAP.md, docs/ARCHITECTURE.md and docs/FUTURE_FEATURES.md. All 93 tests and Ruff passed. No gameplay changes. Live input, audio, balance and hardware performance checks remain open. The local Git branch currently reports no commits.
+
 This is the running record of project changes. Add dated entries above the previous work. Preserve the history. The in-game L key opens the separate combat log.
 
 ## 2026-12-19 - UX-01 battle pause screen

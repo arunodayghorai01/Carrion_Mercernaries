@@ -1,10 +1,28 @@
 # Changes
 
+## v0.0.5 — Cover & Protection · 2026-12-19
+
+This source release includes the stamina and cover updates developed since the v0.0.1.1 tag. Follow the [Windows installation guide](README.md#install-and-play). Existing players can reinstall with the editable install command in the same virtual environment.
+
+### Combat and controls
+
+- Resolve, gear and a seeded roll set turn order at deployment. The order persists across rounds. An enemy can open a duel.
+- Movement, weapons and reactions consume stamina. Fatigue affects aim at 73% remaining and reduces damage and AP at later stages. Press T to rest or Space to recover 2 stamina per unused AP. See [stamina and Resolve](docs/COMBAT_RULES.md#stamina-and-resolve).
+- On layered skirmish maps, a fence on the last edge reduces bow accuracy by 10 percentage points. Occupying broken cart debris reduces it by 20. Use only the stronger penalty and halve it when shooting downhill. Duels and Classic retain their original terrain rules.
+- Target previews show cover and final odds. A visible arrow impact indicates that cover prevented a hit. AI archers consider a clearer firing angle and wounded units seek protection from visible archers.
+
+### Verification and limits
+
+- The suite includes deterministic combat, playback, menu navigation and cover tests. Try the [round 4 spectator example](plans/MAP-02.md#reproducible-spectator-demo).
+- Use the same game version, seed and starting kits for replay. Older command sequences can diverge because initiative and action costs changed.
+- Live input, hardware audio, crowded markers and balance remain under review. Only 8 of 174 shots faced partial cover in the first ten side-swapped AI matches. No campaign persistence or standalone executable is included.
+
+
 ## v0.0.1 — Iron and Blood · 2026-12-18
 
 First versioned source build. Start with the [Windows setup guide](README.md). The playable scope is a one-on-one battle on a fixed field. The v0.1 squad milestone remains open.
 
-### Current release
+### Original features
 
 - Customise classes, weapons, armour and shields on both sides. Fight the Tithebreaker or the editable Fen Warden.
 - Use Spearwall, Long Thrust, Cleave, Long Shot, Feint, Shield Bash and Crush. Track bleeding, off-hand loss and defensive effects in the HUD and combat log.
