@@ -1,7 +1,7 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
-**v0.0.2-dev  - First Skirmish** adds a seeded 2v2 battle alongside the original offline duel. Start Play.cmd and press K in the armoury for a skirmish or Enter for a duel. Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the opening armoury applies to duels only.
+**v0.0.3-dev - The Living Battlefield** adds five seeded battlefield presets and shared squad vision. Start Play.cmd and choose Skirmish (K) or Duel (D). Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the duel armoury applies to duels only.
 
 ## Install and play
 
@@ -15,11 +15,17 @@ py -3.12 -m venv .venv
 
 If the Python launcher is unavailable, replace `py -3.12` with the path to your Python interpreter. Installation needs package access. Once installed, double-click **Play.cmd** to play offline.
 
+## Main menu
+
+Use the mouse or arrow keys and Enter. Esc or right-click goes back and opens quit confirmation at the title. The Field Manual covers combat, squad commands and morale. Settings control the title embers and the skirmish sound and battle playback speed. These preferences last until you close the game.
+
+Skirmish opens the squad editor. Duel opens the armoury. During a duel or skirmish, Esc opens Game Paused. Choose Continue Game or press Esc again to resume. Settings changes session preferences. Exit Game asks for confirmation before closing to desktop and discarding the battle. Tab returns from a duel to the armoury, where Esc returns to the title. Tab leaves a skirmish for its setup screen. Tab again returns to wherever you opened the editor.
+
 ## First skirmish
 
 Both modes project the combat elevations onto a fixed-angle battlefield. Water sits at −1, grass, mud and woods at 0, and ridges at +1. In skirmishes, use the wheel to zoom around the pointer, drag with the middle button to pan, press C to centre the active unit and Home to fit the map. Hover a tile to see its elevation. The camera follows an off-screen actor at a turn change.
 
-Press K in the armoury to configure 1–8 soldiers per side. Use + to add a soldier and − to remove the selected one. Click any row on either side and use the four fields below it to change class, weapon, armour and shield. Changing class resets the kit. Bows occupy both hands and enemy bosses keep fixed gear. Press Enter to start. Tab from combat returns to the same setup. Tab again leaves the editor and discards the squads.
+Press K in the armoury to configure 1–8 soldiers per side. Use + to add a soldier and − to remove the selected one. Click any row on either side and use the four fields below it to change class, weapon, armour and shield. Changing class resets the kit. Bows occupy both hands and enemy bosses keep fixed gear. Press Enter to choose a battlefield. Use the arrow keys or click a preset, N for a new seed, Enter to deploy and Tab to return. Random resolves to one of the five maps. Classic keeps the old terrain and full visibility. Tab from combat returns to the same setup. Tab again leaves the editor and discards the squads.
 
 The gold NOW portrait stays pinned on the left. Click it to cancel targeting and focus the acting fighter. NEXT acts immediately afterward, and +2 acts two turns from now. A gold divider marks the next round. Fallen fighters leave the queue. Use the wheel over the portraits or the side arrows to browse longer queues. Clicking another portrait focuses that fighter for inspection without changing turns or spending AP. Choose an action, then click the destination or enemy on the field. Hover an enemy to preview the selected attack.
 
@@ -27,7 +33,8 @@ The gold NOW portrait stays pinned on the left. Click it to cancel targeting and
 |---|---|
 | 1, 2/A, 3/S | Choose movement, attack or skill |
 | 4/G, 5/Space, 6/W | Guard, end turn or brace with spear |
-| Right click or Esc | Cancel targeting |
+| Right click | Cancel targeting |
+| Esc | Pause menu. In seed entry or a pursuit prompt, dismiss that prompt first. |
 | D / V | Toggle AI for the inspected ally / both allies |
 | P / F / M | Pause, cycle 1x/2x/4x, mute |
 | L / mouse wheel | Open log / scroll |
@@ -53,7 +60,7 @@ Press **Enter** to begin. Your fighter has a teal ring. Move by clicking a highl
 | L | Toggle the scrollable battle log |
 | Wheel, arrow keys or right drag | Zoom or pan |
 | F / C | Fit the map / centre on your fighter |
-| Tab / R / Esc | Equipment / rematch / exit |
+| Tab / R / Esc | Equipment / rematch / armoury |
 
 A climb doubles the destination AP cost. Downhill hits deal 1.5× damage. A bow has 40% accuracy for Shoot and 90% for Long Shot. See [combat rules](docs/COMBAT_RULES.md) for shield blocks, armour, wounds and skill timing.
 

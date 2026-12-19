@@ -6,13 +6,16 @@ from math import pi, sin
 
 import pygame as pg
 
+from carrion.combat.battlefield import Board, vision
 from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, forecast
 from carrion.combat.skirmish import DISENGAGE_DISTANCE, Battle, Command
 from carrion.rendering import terrain
 from carrion.rendering.field import BLUE, GOLD, INK, RED, equipped
 from carrion.ui import action_bar
+from carrion.ui.battlefields import Selection
 from carrion.ui.morale import gauge
 from carrion.ui.squads import Setup
+from carrion.ui.title import Settings, pause_game
 
 PAPER = (241, 230, 207)
 DIM = (175, 177, 159)
@@ -87,6 +90,15 @@ ARROWS = (pg.Rect(241, 12, 29, 66), pg.Rect(853, 12, 29, 66))
 
 
 class View:
+    def shown(self, i: int) -> bool:
+        return self.b.side[i] == 0 or self.b.units[i].pos in self.light or self.b.over
+
+    def illuminate(self) -> None:
+        b = self.b
+        self.light = set(b.tiles) if self.spectator else b.visible(0)
+        if not self.shown(self.inspect):
+            self.inspect = next(iter(b.living(0)), 0)
+
     def __init__(self, b: Battle):
         self.b = b
         self.world = pg.Surface((2560, 1440))
@@ -107,6 +119,9 @@ class View:
         self.portrait_offset = 0
         self.pursuing = False
         self.inspect = 0
+        self.spectator = False
+        self.notes = [] if isinstance(b.tiles, Board) else b.log
+        self.illuminate()
         self.delay = 0.0
         self.duration = 0.0
         self.before = deepcopy(b.units)
@@ -135,6 +150,7 @@ class View:
     def issue(self, c: Command) -> None:
         b = self.b
         escape = b.escape_path() if b.active.routed else []
+        seen = self.shown(c.actor)
         old = deepcopy(b.units)
         if not b.play(c):
             self.message = "Invalid action. Select a highlighted target."
@@ -150,29 +166,51 @@ class View:
         self.mode = ""
         self.portrait_offset = 0
         self.inspect = b.actor
+        self.illuminate()
+        if not seen or (b.side[c.actor] and any(p not in self.light for p in self.route)):
+            self.route = []
+            old[c.actor].pos = b.units[c.actor].pos
         if (
             self.zoom > 1
             and c.actor != b.actor
             and not FIELD.inflate(-80, -100).collidepoint(self.point(b.active.pos))
-        ):
+        ) and self.shown(b.actor):
             self.focus(b.active.pos)
         self.paths = b.paths() if not b.over else {}
         fallen = any(f.hp and not g.hp for f, g in zip(old, b.units, strict=True))
         self.delay = self.duration = 0.7 if fallen else 0.42
         sound = self.sounds[2 if fallen else int(c.action in ("strike", "skill"))]
-        if sound and not self.muted:
+        if seen and self.shown(c.actor) and sound and not self.muted:
             sound.play()
         losses = [f.callsign for i, f in enumerate(b.units) if f.lost and not old[i].lost]
         self.message = ", ".join(losses) + " lost / fled the field" if losses else b.log[-1][:125]
 
+        if isinstance(b.tiles, Board):
+            self.message = "Enemy activity beyond sight"
+            if seen and self.shown(c.actor):
+                self.message = f"{old[c.actor].callsign} / {c.action.replace('_', ' ')}"
+                if b.contact and b.side[c.actor] == 0:
+                    self.message += " / Enemy spotted"
+                if c.target is not None and self.shown(c.target):
+                    unit = b.units[c.target]
+                    self.message += f" / {unit.callsign} -{old[c.target].hp - unit.hp} HP"
+            elif not self.shown(c.actor):
+                self.delay = 0
+            if not self.spectator and seen and self.shown(c.actor):
+                self.notes.append(self.message)
+            if not self.spectator:
+                for k, unit in enumerate(b.units):
+                    if old[k].on_field and not unit.on_field and self.shown(k):
+                        self.notes.append(unit.callsign + (" fled" if unit.lost else " fell"))
+
     def order(self) -> list[int]:
         size = len(self.b.units)
         ids = [(self.b.actor + n) % size for n in range(size)]
-        return [i for i in ids if self.b.units[i].on_field]
+        return [i for i in ids if self.b.units[i].on_field and self.shown(i)]
 
     def portraits(self) -> list[tuple[int, pg.Rect]]:
         order = self.order()
-        if not order or self.b.over:
+        if not order or self.b.over or not self.shown(self.b.actor):
             return []
         start = 1 + self.portrait_offset
         width = min(188, 576 // max(1, min(QUEUE_SIZE, len(order) - 1)))
@@ -188,6 +226,9 @@ class View:
     def draw_queue(self, mouse: tuple[int, int], phase: float) -> None:
         b, s, text = self.b, self.screen, self.label
         if b.over:
+            return
+        if not self.shown(b.actor):
+            text("Enemy turn   /   Outside vision", 35, 30, 20, GOLD)
             return
         order = self.order()
         limit = max(0, len(order) - 1 - QUEUE_SIZE)
@@ -280,13 +321,14 @@ class View:
             return None
         p = self.pick(pos)
         for i, f in enumerate(self.b.units):
-            if f.on_field and f.pos == p:
+            if self.shown(i) and f.on_field and f.pos == p:
                 return i
         if self.mode != "move_mode":
             for i, f in enumerate(self.b.units):
                 x, y = self.point(f.pos)
                 if (
-                    f.on_field
+                    self.shown(i)
+                    and f.on_field
                     and abs(x - pos[0]) <= 15 * self.zoom**0.76
                     and 0 <= y - pos[1] <= 32 * self.zoom**0.76
                 ):
@@ -322,7 +364,9 @@ class View:
             return ""
         if key == pg.K_TAB:
             return "back"
-        if key == pg.K_ESCAPE or (e.type == pg.MOUSEBUTTONDOWN and e.button == 3):
+        if key == pg.K_ESCAPE:
+            return "pause"
+        if e.type == pg.MOUSEBUTTONDOWN and e.button == 3:
             self.mode = ""
             self.journal = False
             self.message = "Selection cleared"
@@ -332,7 +376,7 @@ class View:
             self.scroll = 0
         if self.journal:
             if e.type == pg.MOUSEWHEEL:
-                self.scroll = max(0, min(len(b.log) - 18, self.scroll + e.y * 3))
+                self.scroll = max(0, min(len(self.notes) - 18, self.scroll + e.y * 3))
             return ""
         if pos[1] < 90 and pos[0] < 888 and not b.over:
             if e.type == pg.MOUSEWHEEL:
@@ -372,7 +416,7 @@ class View:
             self.zoom = 1.0
             self.camera = FULL.copy()
             self.refresh()
-        if key == pg.K_c:
+        if key == pg.K_c and self.shown(b.actor):
             self.focus(b.active.pos)
         if key == pg.K_r or click and not b.over and action_bar.at(pos) == "reset":
             return "restart"
@@ -392,6 +436,11 @@ class View:
                 self.auto = set() if self.auto == allies else allies
             elif self.b.side[self.inspect] == 0:
                 self.auto.symmetric_difference_update({self.inspect})
+            self.spectator = all(i in self.auto for i, side in enumerate(b.side) if side == 0)
+            self.illuminate()
+            self.delay = 0
+            self.message = "Spectating" if self.spectator else "Company view"
+            self.portrait_offset = 0
             self.mode = ""
         if self.delay:
             return ""
@@ -419,7 +468,7 @@ class View:
                 b.allowed(j, self.mode == "skill") for j in b.enemies
             ):
                 self.message = (
-                    b.pair(b.enemies[0]).skill_block()
+                    "No clear target in skill range"
                     if self.mode == "skill"
                     else "Needs 4 AP or a target in reach"
                 )
@@ -438,13 +487,25 @@ class View:
         if self.delay:
             self.delay = max(0, self.delay - dt * self.speed)
         elif not self.b.over and self.automatic and not self.offer_end:
-            self.issue(self.b.decide())
+            while not self.b.over and self.automatic and not self.offer_end:
+                self.issue(self.b.decide())
+                if self.delay or self.shown(self.b.actor):
+                    break
 
     def draw(self, mouse: tuple[int, int]) -> None:
         s, b, text = self.screen, self.b, self.label
         s.fill(INK)
         s.blit(self.board, FIELD)
         s.set_clip(FIELD)
+        if len(self.light) < len(b.tiles) and not b.over:
+            shade = pg.Surface(s.get_size(), pg.SRCALPHA)
+            for p in b.tiles.keys() - self.light:
+                pg.draw.polygon(
+                    shade,
+                    (8, 14, 24, 133),
+                    [project(q, self.camera) for q in terrain.hexagon(p, 1.04, b.tiles)],
+                )
+            s.blit(shade, (0, 0))
         phase = 1 - self.delay / self.duration if self.duration else 1
         hover = self.target(mouse)
         cell = self.pick(mouse)
@@ -459,9 +520,20 @@ class View:
             for p in self.paths:
                 pg.draw.polygon(s, BLUE, self.hexagon(p), 2)
             if cell in self.paths:
-                hint = f"{b.tiles[cell]}    /    {cost(b.active.pos, self.paths[cell], b.tiles)} AP"
+                hint = f"{b.tiles.describe(cell) if isinstance(b.tiles, Board) else b.tiles[cell]}    /    {cost(b.active.pos, self.paths[cell], b.tiles)} AP"
                 for q in self.paths[cell]:
                     pg.draw.circle(s, PAPER, self.point(q), 4)
+        if cell and isinstance(b.tiles, Board) and ready:
+            if b.tiles[cell] == "Rock":
+                hint = b.tiles.describe(cell) + "   /   Impassable"
+            elif cell != b.active.pos and cell in self.paths:
+                hint = f"{b.tiles.describe(cell)}   /   {cost(b.active.pos, self.paths[cell], b.tiles)} AP"
+            if hover is None and not self.mode:
+                hint += (
+                    "   /   In sight"
+                    if cell in b.tiles.sight(b.active.pos, vision(b.active))
+                    else "   /   Outside personal sight"
+                )
         if cell:
             pg.draw.polygon(s, PAPER, self.hexagon(cell), 1)
         s.set_clip(None)
@@ -472,6 +544,8 @@ class View:
             range(len(b.units)), key=lambda k: (bool(b.units[k].hp), b.units[k].pos[1])
         ):
             f = b.units[i]
+            if not self.shown(i):
+                continue
             old = self.before[i]
             if f.lost and (old.lost or not self.delay):
                 continue
@@ -537,16 +611,19 @@ class View:
         if self.delay:
             for i, f in enumerate(b.units):
                 loss = self.before[i].hp - f.hp
-                if loss:
+                if loss and self.shown(i):
                     x, y = self.point(f.pos)
                     text(f"-{loss} HP", x, y - 35 - int(phase * 18), 17, PAPER, True)
         s.set_clip(None)
         self.sidebar(cell)
-        if not b.over:
+        if not b.over and self.shown(b.actor):
+            targets = b.known(b.side[b.actor])
             j = (
                 hover
                 if hover in b.enemies
-                else next((k for k in b.enemies if b.allowed(k, special)), b.enemies[0])
+                else next(
+                    (k for k in b.enemies if b.allowed(k, special)), (targets or b.enemies)[0]
+                )
             )
             g = b.pair(j)
             if hover in b.enemies and self.mode in ("strike", "skill"):
@@ -556,6 +633,8 @@ class View:
                     + (
                         shot.summary()
                         if b.allowed(j, special)
+                        else "Line blocked or beyond vision"
+                        if not b.clear_attack(j)
                         else g.skill_block()
                         if special
                         else "Out of reach or insufficient AP"
@@ -567,6 +646,18 @@ class View:
                     if b.allowed(k, idx == 2):
                         rows[idx] = action_bar.entries(b.pair(k), True)[idx]
                         break
+                if (
+                    not targets
+                    or not b.clear_attack(j)
+                    and not any(b.allowed(k, idx == 2) for k in targets)
+                ):
+                    rows[idx] = (
+                        *rows[idx][:2],
+                        "No clear target",
+                        "Move to gain a clear line of sight.",
+                    )
+            if isinstance(b.tiles, Board):
+                rows[0] = (rows[0][0], "1-8 AP", *rows[0][2:])
             action_bar.draw(
                 s,
                 text,
@@ -580,13 +671,13 @@ class View:
                 selected_action={"strike": 1, "skill": 2}.get(self.mode),
                 rows=rows,
             )
-        elif not self.delay:
+        elif b.over and not self.delay:
             self.report()
         if self.journal:
             pg.draw.rect(s, INK, (90, 75, 1100, 570))
             text("BATTLE LOG    /    Wheel to scroll    /    L to close", 115, 89, 19, GOLD)
-            stop = len(b.log) - self.scroll
-            for n, line in enumerate(b.log[max(0, stop - 18) : stop]):
+            stop = len(self.notes) - self.scroll
+            for n, line in enumerate(self.notes[max(0, stop - 18) : stop]):
                 text(line, 115, 132 + n * 27, 15)
 
         if self.seed_input is not None:
@@ -657,9 +748,19 @@ class View:
             14,
             GOLD,
         )
-        text(f"FIELD NOTES     {len(b.living(0))} vs {len(b.living(1))} alive", x, 270, 14, GOLD)
         text(
-            f"{b.tiles[cell]}   /   Elevation {LEVEL[b.tiles[cell]]:+}"
+            f"{b.preset}   /   Sight {vision(f)}   /   {sum(self.shown(i) for i in b.living(1))} seen"
+            if isinstance(b.tiles, Board)
+            else f"FIELD NOTES     {len(b.living(0))} vs {len(b.living(1))} alive",
+            x,
+            270,
+            14,
+            GOLD,
+        )
+        text(
+            b.tiles.describe(cell)
+            if cell and isinstance(b.tiles, Board)
+            else f"{b.tiles[cell]}   /   Elevation {LEVEL[b.tiles[cell]]:+}"
             if cell and b.tiles[cell] in LEVEL
             else "Rock   /   Impassable"
             if cell
@@ -668,7 +769,7 @@ class View:
             295,
             15,
         )
-        for n, line in enumerate(b.log[-3:]):
+        for n, line in enumerate(self.notes[-3:]):
             text(line[:41], x, 327 + n * 23, 14, DIM)
         text("CONTROLS", x, 410, 14, GOLD)
         for n, line in enumerate(
@@ -730,13 +831,28 @@ class View:
         )
 
 
-def run(window: pg.Surface, leader: Fighter, seed: int) -> bool:
+def run(
+    window: pg.Surface,
+    leader: Fighter,
+    seed: int,
+    *,
+    settings: Settings | None = None,
+    from_title: bool = False,
+) -> bool:
     clock = pg.time.Clock()
 
-    setup = Setup(leader)
+    settings = settings or Settings()
+    setup = Setup(leader, from_title=from_title)
+
+    index = 0
+    preset = "Classic"
 
     def create() -> View:
-        return View(Battle(seed, rosters=setup.teams))
+        match = View(Battle(seed, rosters=setup.teams, preset=preset))
+        if settings:
+            match.muted = settings.muted
+            match.speed = settings.speed
+        return match
 
     view = setup
     while True:
@@ -753,7 +869,21 @@ def run(window: pg.Surface, leader: Fighter, seed: int) -> bool:
             if e.type == pg.MOUSEMOTION and e.buttons[1]:
                 e.rel = (e.rel[0] * 1280 / max(1, area.w), e.rel[1] * 720 / max(1, area.h))
             result = view.handle(e, local(getattr(e, "pos", pg.mouse.get_pos())))
+            if result == "pause":
+                settings.speed, settings.muted = view.speed, view.muted
+                if not pause_game(window, settings):
+                    return False
+                view.speed, view.muted = settings.speed, settings.muted
+                view.paused = False
+                clock.tick()
+                dt = 0
+                area = view.screen.get_rect().fit(window.get_rect())
+                break
             if result == "start":
+                view = Selection(seed, index)
+                break
+            if result == "deploy":
+                seed, index, preset = view.seed, view.index, view.preset
                 view = create()
                 break
             if result == "back" and view is not setup:

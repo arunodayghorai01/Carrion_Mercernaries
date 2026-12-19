@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from random import Random
 
+from carrion.combat import battlefield
+from carrion.combat.battlefield import Board, generate_field, vision
 from carrion.combat.duel import (
     BOARD,
     Cell,
@@ -82,9 +84,16 @@ class Battle:
         kit: tuple[str, str, str] = ("", "", ""),
         *,
         rosters: Rosters | None = None,
+        preset: str = "Classic",
     ):
         self.seed = seed
-        self.tiles, left, right = generate(seed)
+        self.tiles, left, right = (
+            generate(seed) if preset == "Classic" else generate_field(seed, preset)
+        )
+        self.generator_version = battlefield.VERSION if isinstance(self.tiles, Board) else 0
+        self.preset = getattr(self.tiles, "preset", "Classic")
+        self.last_seen: list[dict[int, Cell]] = [{}, {}]
+        self.contact = False
         self.rng = Random(f"combat:{seed}")
         if rosters is None:
             rosters = (
@@ -100,6 +109,10 @@ class Battle:
                 if 3 <= p[0] <= 5 and 4 <= p[1] <= 11 and p not in left and self.tiles[p] != "Rock"
             ]
             left.extend(Random(f"reserves:{seed}").sample(extra, LIMIT - len(left)))
+        self.starting_kits = tuple(
+            tuple((f.callsign, f.kind, f.weapon, f.suit, f.offhand) for f in team)
+            for team in rosters
+        )
         self.units: list[Fighter] = []
         self.side: list[int] = []
         for rank in range(max(map(len, rosters))):
@@ -122,6 +135,40 @@ class Battle:
         self.commands: list[Command] = []
         self.focus: dict[int, int] = {}
 
+    def visible(self, side: int) -> set[Cell]:
+        if not isinstance(self.tiles, Board):
+            return BOARD
+        return set().union(
+            *(
+                self.tiles.sight(f.pos, vision(f))
+                for i, f in enumerate(self.units)
+                if f.on_field and self.side[i] == side
+            )
+        )
+
+    def known(self, side: int) -> list[int]:
+        if not isinstance(self.tiles, Board):
+            return self.living(1 - side)
+        eyes = [self.units[i] for i in self.living(side)]
+        return [
+            j
+            for j in self.living(1 - side)
+            if any(self.units[j].pos in self.tiles.sight(f.pos, vision(f)) for f in eyes)
+        ]
+
+    def clear_attack(self, j: int, origin: Cell | None = None) -> bool:
+        if not isinstance(self.tiles, Board):
+            return True
+        a = self.active
+        pos = origin or a.pos
+        target = self.units[j].pos
+        return distance(pos, target) <= vision(a) and self.tiles.clear(
+            pos,
+            target,
+            units={f.pos for f in self.units if f.on_field and f is not a},
+            melee=a.weapon != "Bow",
+        )
+
     def living(self, side: int) -> list[int]:
         return [
             i for i in range(len(self.units)) if self.side[i] == side and self.units[i].on_field
@@ -136,6 +183,8 @@ class Battle:
         if self.over:
             return False
         allies = self.living(0)
+        if self.known(0) != self.living(1):
+            return False
         return all(
             self.units[j].routed
             and all(
@@ -171,10 +220,11 @@ class Battle:
         return g
 
     def paths(self, safe: bool = False, full: bool = False) -> dict[Cell, list[Cell]]:
+        known = self.known(self.side[self.actor])
         danger = (
             {
                 q
-                for j in self.enemies
+                for j in known
                 if self.units[j].wall
                 for q in adjacent(self.units[j].pos, self.tiles)
             }
@@ -184,13 +234,18 @@ class Battle:
         return routes(
             self.active,
             self.tiles,
-            {f.pos for f in self.units if f.on_field},
+            {self.units[k].pos for k in self.living(self.side[self.actor]) + known},
             9999 if full else self.ap[self.actor],
             danger,
         )
 
     def allowed(self, j: int, skill: bool) -> bool:
-        if self.over or j not in self.enemies or self.active.routed:
+        if (
+            self.over
+            or j not in self.known(self.side[self.actor])
+            or self.active.routed
+            or not self.clear_attack(j)
+        ):
             return False
         if skill:
             return not self.pair(j).skill_block()
@@ -325,16 +380,22 @@ class Battle:
         else:
             return False
         previous = [f.hp for f in self.units]
+        known_before = set(self.known(self.side[i]))
         if action == "move":
             path = escape if escaping else self.paths().get(c.cell)
             if not path:
                 return False
             for step in path:
+                if any(f.on_field and f.pos == step for f in self.units):
+                    if step == path[0]:
+                        return False
+                    break
                 j = next(
                     (
                         k
                         for k in self.enemies
                         if self.units[k].wall
+                        and self.units[k].pos in adjacent(step, self.tiles)
                         and distance(step, self.units[k].pos) == 1
                         and distance(a.pos, self.units[k].pos) > 1
                     ),
@@ -344,7 +405,9 @@ class Battle:
                 result = g.play("move", step)
                 assert result
                 self.ap[i] = g.ap
-                if result[1] != "move":
+                if result[1] != "move" or (
+                    isinstance(self.tiles, Board) and set(self.known(self.side[i])) - known_before
+                ):
                     break
         else:
             g = self.pair(j)
@@ -361,6 +424,10 @@ class Battle:
                 self.bleeder[j] = i
             if action in ("strike", "skill"):
                 self.focus[self.side[i]] = j
+        self.contact = action == "move" and bool(set(self.known(self.side[i])) - known_before)
+        if isinstance(self.tiles, Board):
+            for side in (0, 1):
+                self.last_seen[side].update({k: self.units[k].pos for k in self.known(side)})
         self.commands.append(c)
         self.log.append(
             f"{self.units[i].callsign} / {action}"
@@ -383,7 +450,8 @@ class Battle:
             if lost and not self.units[victim].hp:
                 self.casualty(victim, killer)
         self.check_lines()
-        if not self.over and (not a.on_field or self.ap[i] < 2 or escaping):
+        road_step = self.ap[i] == 1 and isinstance(self.tiles, Board) and len(self.paths()) > 1
+        if not self.over and (not a.on_field or (self.ap[i] < 2 and not road_step) or escaping):
             self.ap[i] = 0
             self.advance()
         return True
@@ -399,7 +467,10 @@ class Battle:
                 continue
 
             def rank(p: Cell, paths=paths) -> tuple[int, int, Cell]:
-                gap = min(distance(p, self.units[j].pos) for j in self.enemies)
+                gap = min(
+                    (distance(p, self.units[j].pos) for j in self.known(self.side[self.actor])),
+                    default=0,
+                )
                 return cost(start, paths[p], self.tiles), -gap, p
 
             path = paths[min(exits, key=rank)]
@@ -434,7 +505,33 @@ class Battle:
                 - 4 * (b.weapon == "Bow")
             )
 
-        targets = sorted(self.enemies, key=priority)
+        targets = sorted(self.known(self.side[i]), key=priority)
+        if isinstance(self.tiles, Board) and not targets:
+            if a.wall:
+                return Command(i, "wait")
+            paths = self.paths(True, True)
+            memory = self.last_seen[self.side[i]]
+            seen = self.visible(self.side[i])
+            goals = [p for p in memory.values() if p not in seen]
+            if not goals:
+                goals = [
+                    (16 if not self.side[i] else 3, 7),
+                    (10, 3),
+                    (10, 12),
+                    (3 if not self.side[i] else 16, 8),
+                ]
+                goals = [goals[((self.round - 1) // 5 + i // 2) % 4]]
+            goal = min(
+                paths,
+                key=lambda p: (
+                    min(distance(p, q) for q in goals),
+                    cost(a.pos, paths[p], self.tiles),
+                ),
+            )
+            for p in reversed(paths[goal]):
+                if cost(a.pos, paths[p], self.tiles) <= self.ap[i]:
+                    return Command(i, "move", cell=p)
+            return Command(i, "guard" if self.ap[i] >= 2 else "wait")
         if (
             a.weapon == "Bow"
             and self.ap[i] >= 6
@@ -486,10 +583,16 @@ class Battle:
             def rank(p: Cell) -> tuple[int, int]:
                 d = distance(p, target.pos)
                 penalty = 0
+                if (
+                    isinstance(self.tiles, Board)
+                    and d <= a.arm.reach
+                    and not self.clear_attack(targets[0], p)
+                ):
+                    penalty = 30
                 if a.weapon == "Bow":
-                    penalty = 4 * max(0, 3 - min(distance(p, self.units[j].pos) for j in targets))
+                    penalty += 4 * max(0, 3 - min(distance(p, self.units[j].pos) for j in targets))
                 elif ally is not None and distance(ally.pos, target.pos) <= 5:
-                    penalty = distance(ally.pos, p)
+                    penalty += distance(ally.pos, p)
                 return (max(0, d - a.arm.reach) * 8 + penalty, cost(a.pos, paths[p], self.tiles))
 
             goal = min(paths, key=rank)

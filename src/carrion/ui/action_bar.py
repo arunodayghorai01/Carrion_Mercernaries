@@ -166,7 +166,7 @@ def draw(
         if not lit and not selected:
             s.fill((145, 145, 145), box, pg.BLEND_RGB_MULT)
         label(str(j + 1), r.left + 11, r.top + 12, 14, accent, True)
-        cost = "2-6 AP" if j == 0 else price
+        cost = "2-6 AP" if j == 0 and price=="2-6 AP / hex" else price
         label(cost, r.centerx, r.bottom - 10, 14, PAPER if lit else DIM, True)
         if hover and active:
             if a.wall and j == 5:

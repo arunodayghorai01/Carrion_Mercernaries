@@ -41,6 +41,7 @@ from carrion.rendering.field import (
 )
 from carrion.rendering.terrain import pick
 from carrion.ui import action_bar, armoury, morale, skirmish
+from carrion.ui.title import Title, pause_game
 
 WHITE = (238, 228, 199)
 MUTED = (175, 175, 155)
@@ -49,7 +50,7 @@ MUTED = (175, 175, 155)
 def run():
     pg.init()
     window = pg.display.set_mode((1152, 648), pg.RESIZABLE)
-    pg.display.set_caption("The Carrion Company  •  Iron and Blood  v0.0.2-dev")
+    pg.display.set_caption("The Carrion Company  |  v0.0.3-dev")
     screen = pg.Surface((1280, 720))
     hud = screen
     field = landscape()
@@ -75,6 +76,9 @@ def run():
 
     g = new_game()
     moving_mode = False
+    main_menu = Title()
+    home = True
+    back = pg.Rect(24, 18, 200, 42)
     menu = True
     journal = False
     scroll = 0
@@ -83,13 +87,43 @@ def run():
     change = pg.Rect(536, 69, 208, 26)
     anim = None
     note = "Close the distance. Click the raider to strike."
+    t = 0.0
     while True:
-        clock.tick(60)
-        t = pg.time.get_ticks() / 1000
-        area = screen.get_rect().fit(window.get_rect())
+        elapsed = clock.tick(60) / 1000
+        t += elapsed * (1 if home or menu else main_menu.settings.speed)
+        area = hud.get_rect().fit(window.get_rect())
 
         def local(pos, area=area):
-            return ((pos[0] - area.x) * 1280 // area.w, (pos[1] - area.y) * 720 // area.h)
+            return (
+                (pos[0] - area.x) * 1280 // max(1, area.w),
+                (pos[1] - area.y) * 720 // max(1, area.h),
+            )
+
+        if home:
+            for e in pg.event.get():
+                result = main_menu.handle(e, local(getattr(e, "pos", (0, 0))))
+                if result == "quit":
+                    pg.quit()
+                    return
+                if result == "duel":
+                    home = False
+                    menu = True
+                    break
+                if result == "skirmish":
+                    if not skirmish.run(
+                        window, team[0], randbits(24), settings=main_menu.settings, from_title=True
+                    ):
+                        pg.quit()
+                        return
+                    break
+            if not home:
+                continue
+            area = hud.get_rect().fit(window.get_rect())
+            main_menu.draw(hud, t)
+            window.fill("black")
+            pg.transform.smoothscale(hud, area.size, window.subsurface(area))
+            pg.display.flip()
+            continue
 
         view = pg.Rect(0, 0, round(1280 / zoom), round(520 / zoom))
         view.center = center
@@ -106,16 +140,35 @@ def run():
         action = None
         target = None
         for e in pg.event.get():
-            if e.type == pg.QUIT or e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE:
+            if e.type == pg.QUIT:
                 pg.quit()
                 return
+            if not menu and e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE:
+                if not pause_game(window, main_menu.settings):
+                    pg.quit()
+                    return
+                clock.tick()
+                area = hud.get_rect().fit(window.get_rect())
+                break
+            if (e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE) or (
+                menu
+                and e.type == pg.MOUSEBUTTONDOWN
+                and e.button == 1
+                and back.collidepoint(local(e.pos))
+            ):
+                if menu:
+                    home = True
+                menu = True
+                journal = False
+                anim = None
+                break
             if menu:
                 if (e.type == pg.KEYDOWN and e.key == pg.K_k) or (
                     e.type == pg.MOUSEBUTTONDOWN
                     and e.button == 1
                     and squad_button.collidepoint(local(e.pos))
                 ):
-                    if not skirmish.run(window, team[0], randbits(24)):
+                    if not skirmish.run(window, team[0], randbits(24), settings=main_menu.settings):
                         pg.quit()
                         return
                     break
@@ -205,7 +258,10 @@ def run():
             moving_mode = not moving_mode
             note = "Select a highlighted hex to move." if moving_mode else "Direct control"
             action = None
+        if home:
+            continue
         if menu:
+            area = hud.get_rect().fit(window.get_rect())
             screen = hud
             screen.blit(field, (-640, -360))
             veil = pg.Surface((1280, 720))
@@ -213,6 +269,13 @@ def run():
             veil.set_alpha(223)
             screen.blit(veil, (0, 0))
             armoury.draw(screen, label, team, t, mouse, begin, design_note)
+            label(
+                "<  Main menu    [Esc]",
+                *back.center,
+                16,
+                WHITE if back.collidepoint(mouse) else GOLD,
+                True,
+            )
             D.rect(screen, WHITE if squad_button.collidepoint(mouse) else BLUE, squad_button)
             label("First skirmish    [K]", *squad_button.center, 21, INK, True)
             window.fill("black")

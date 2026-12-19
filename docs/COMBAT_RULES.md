@@ -74,3 +74,11 @@ Battle(seed, kind, kit) retains the 2v2 default. Battle(seed, rosters=(allies, e
 ### End battle or pursue
 
 When all remaining enemies are Routed and every opposing pair is at least four hexes apart, the skirmish pauses after playback. Enter accepts victory and records Command(actor, "end_battle") for replay. Enemies still present become Lost with the condition Allowed to flee, without additional kills or damage. Esc continues pursuit. The offer stays dismissed until the conditions fail and become true again. Ordinary elimination takes precedence.
+
+## Living Battlefield - v0.0.3-dev
+
+Outside Classic and Duel, connected road steps cost 1 AP. Shrubs add 1 and wrecks add 2 before the uphill multiplier. Neither provides cover. Trees, rocks, covered carts and ruined houses are impassable. Fences block crossing and melee, including long thrusts and Spearwall. Shots can pass over fences. Props are permanent.
+
+Personal sight in hexes starts at 6 for Peasant and Axeman, 7 for Spearman, Swordsman and Tithebreaker, 8 for the Warden and 9 for Archer. Unarmoured adds 1, Chainmail and Brigandine subtract 1, Plate subtracts 2. Other equipment is neutral. These provisional values follow the equipped suit even at zero durability.
+
+Vision combines all active observers on a side. Eye height is terrain plus one. Terrain and solid objects at or above an intervening ray block sight. Bodies of standing units interrupt attacks but allow sight. A spotted target still requires personal range and a clear attack line. A move stops after the step that reveals a new enemy. Pursuit requires seeing all surviving enemies. V shows the entire battlefield in spectator mode. Friendly fire remains disabled.

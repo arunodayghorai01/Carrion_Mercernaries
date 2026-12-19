@@ -1,5 +1,21 @@
 # The Carrion Company — Future features and development notes
 
+## Current status - 19 December 2026
+
+The [roadmap](../ROADMAP.md) tracks the v0.1 release checks. The [development queue](#development-queue) records ongoing work. The December 18 counts below describe the old duel only.
+
+The [Living Battlefield](#the-living-battlefield) build passed 91 tests and Ruff. See [combat rules](COMBAT_RULES.md) for the provisional vision table and [architecture](ARCHITECTURE.md) for replay inputs.
+
+The pre-menu audit passed 69 tests and Ruff. A separate headless 6v8 run across seeds 0-99 finished all matches with 15 allied wins, 85 enemy wins and no draws, caps, illegal actions or stalls. Live spectator and hardware checks remain open.
+
+### UX-01 - In-battle pause menu, 19 December 2026
+
+Implemented the full-screen Esc menu in both battle modes. Continue preserves the current battle, Settings edits session preferences, and Exit Game confirms desktop exit. Tested keyboard and mouse navigation, retained AP and selection, cancellation and confirmation. Persistent saves remain future work.
+
+### UX-01 - Main menu, 19 December 2026
+
+The raven title screen offers Skirmish, Duel, Field Manual, Settings and a quit confirmation. Mouse and keyboard controls share the same actions. Test both routes back to the title, confirm session defaults and review the menus at 1280 x 720 and 800 x 450. Persistent preferences and campaign loading remain open.
+
 ### SIM-01 - Optional pursuit, 19 December 2026
 
 Skirmishes offer victory or pursuit once every remaining enemy is routed and the closest opposing pair is at least four hexes apart. Tested the three/four boundary, mixed morale, replay and modal dismissal.
@@ -121,7 +137,7 @@ These rows use the version goals in section 15 of the supplied design. Some late
 - **Evaluate when needed** — A*, influence maps, behaviour trees, NumPy, noise libraries, ModernGL and dedicated art tools are design options. Choose them against measured needs.
 - **Verification** — Run the [setup and test commands](../README.md). Check presentation separately. Automated tests cover rules and animation behaviour but cannot establish visual quality, 1080p performance or campaign readiness.
 
-### Recommended next build
+### Historical recommendations for the original duel
 
 1. **BAT-01 and BAT-02** — Complete a fixed two-versus-two battle with explicit actor IDs, target selection and visible turn order. Verify that a surviving ally continues after the first death.
 2. **MAP-01 and AI-01** — Add seeded deployment and AI control for either side. Expand to six versus eight after the small battle works.
@@ -133,18 +149,18 @@ When changing a status, update its evidence, the counts above and [log.md](../lo
 
 ## Development queue
 
-**Next** means the feature supports the first squad battle. **Later** means it depends on an earlier playable system. **Explore** means the design still needs a decision. Every item starts as proposed unless its entry names existing work. Role names refer to the [team directory](TEAM.md).
+The first skirmish is playable. Partial rows have working features and open acceptance checks. Later rows describe proposals. See [team roles](TEAM.md).
 
-| ID | Feature | Priority | Proposed target | Depends on |
+| ID | Feature | Status | Target | Depends on |
 |---|---|---|---|---|
-| BAT-01 | Multiple fighters and turn order | Next | First skirmish | Existing duel |
-| BAT-02 | Selection, targeting and action bar | Next | First skirmish | BAT-01 |
-| MAP-01 | Seeded battlefield and deployment | Next | First skirmish | Existing terrain |
-| AI-01 | Enemy squads, delegated allies and spectator mode | Next | First skirmish | BAT-01, BAT-02 |
-| UX-01 | Battle playback and casualty report | Next | First skirmish | BAT-01 |
+| BAT-01 | Multiple fighters and turn order | Verified in tests | First skirmish | Existing duel |
+| BAT-02 | Selection, targeting and action bar | Playable, input review pending | First skirmish | BAT-01 |
+| MAP-01 | Seeded battlefield and deployment | Verified across 100 seeds | First skirmish | Existing terrain |
+| AI-01 | Enemy squads, delegated allies and spectator mode | Playable, live handoff review pending | First skirmish | BAT-01, BAT-02 |
+| UX-01 | Battle playback and casualty report | Partial, hardware checks pending | First skirmish | BAT-01 |
 | TAC-01 | Facing, formations and reactions | Later | v0.2 | BAT-01, AI-01 |
-| MAP-02 | Elevation, sight and cover | Later | v0.2 | MAP-01, BAT-02 |
-| SIM-01 | Stamina, morale and retreat | Later | v0.2 | BAT-01, AI-01 |
+| MAP-02 | Independent elevation, sight and cover | Independent heights and sight playable, partial cover deferred | v0.0.3-dev | MAP-01, BAT-02 |
+| SIM-01 | Stamina, morale and retreat | Morale and routing built, stamina next | v0.1 review / v0.2 | BAT-01, AI-01 |
 | FX-01 | Status effects and treatment | Later | v0.3 | Existing duel, BAT-02 for squad UI |
 | GEAR-01 | Body locations, injuries and equipment | Later | v0.3 | FX-01, UX-01 |
 | SAVE-01 | Persistent company and saves | Later | v0.3 | BAT-01, UX-01 |
@@ -162,18 +178,16 @@ When changing a status, update its evidence, the counts above and [log.md](../lo
 
 **Player goal** — Fight alongside another mercenary, choose which threat to engage and continue after a casualty.
 
-**First pass** — Use a fixed two-versus-two scenario. Give each fighter a stable ID, team, position and activation state. Replace assumptions about exactly two fighters in combat resolution, pathfinding, AI, HUD and animation. Keep movement and attack requests separate from rendering. Expand to six mercenaries against eight bandits after the small scenario passes.
-
-**Development notes** — Start in `src/carrion/combat/duel.py` and `main.py`. The current opponent lookup assumes one other fighter. A command should identify its actor and target explicitly. Record the order of reactions, deaths and turn changes so the renderer can play them in sequence.
+**Implemented** - Configurable teams of 1-8 activate in interleaved roster order. Remaining fighters on the longer side follow. The queue pins the actor and skips fallen or lost units. Commands carry actor and target IDs. See [skirmish tests](../tests/test_skirmish.py).
 
 **Acceptance checks**
 
-- [ ] Two allies cannot share a hex, attack a dead opponent or spend each other's AP.
-- [ ] A fighter killed before activation is skipped. The death of the first player unit does not end the battle while an ally can fight.
-- [ ] Replaying the same seed and commands produces the same event order and final state.
-- [ ] Existing one-versus-one weapon, terrain and boss tests still pass.
+- [x] Two allies cannot share a hex, attack a dead opponent or spend each other's AP.
+- [x] A fighter killed before activation is skipped. The death of the first player unit does not end the battle while an ally can fight.
+- [x] Replaying the same seed and commands produces the same event order and final state.
+- [x] Existing one-versus-one weapon, terrain and boss tests still pass.
 
-**Decision** — Choose initiative order or alternating team activations. Define how ties and simultaneous defeat resolve before exposing turn order in the HUD.
+**Decision** - Alternate sides in roster order. No remaining fighters on either side or exceeding 100 rounds yields a draw.
 
 ### BAT-02 · Selection, targeting and action bar
 
@@ -183,7 +197,7 @@ When changing a status, update its evidence, the counts above and [log.md](../lo
 
 **Acceptance checks**
 
-- [ ] Cancel targeting without consuming AP or a cooldown. Switching focus clears stale previews.
+- [x] Cancel targeting without consuming AP or a cooldown. Switching focus clears stale previews.
 - [ ] Hovering two enemies with different armour shows the correct forecast for each.
 - [ ] Disabled actions explain the cause. Mouse and keyboard select the same actions.
 - [ ] At 1280 × 720, a six-slot spear bar, status icons and turn order remain readable.
@@ -219,6 +233,74 @@ When changing a status, update its evidence, the counts above and [log.md](../lo
 **Acceptance** — Preview threatened hexes before movement. Resolve each reaction once and stop the path on death, displacement or immobilisation. Test all six directions and prevent pushback loops.
 
 ### MAP-02 · Independent elevation, sight and cover
+
+#### The Living Battlefield
+
+**Playable v0.0.3-dev, 19 December 2026.** MAP-01, MAP-02, BAT-02, AI-01 and UX-01 are in playtesting. The following plan remains the acceptance reference. Requested scope includes multiple maps, roads, fences, blocking trees, movement-only shrubs, carts, broken carts, houses and field of vision. Names, values and art direction below are reviewable defaults. Use the existing 20 x 16 skirmish board and 1-8 fighters per side. Preserve the fixed duel and existing seed behaviour through a Classic preset.
+
+**Confirmed design decisions, 19 December 2026.** Houses are already ruined when the map loads and cannot be entered. Fences cannot be vaulted. Carts, fences and houses cannot be destroyed during combat. Broken carts and fence gaps are placed during generation. Vision depends on both fighter class and equipped armour. Friendly fire is reserved for future design.
+
+**First playable test.** On Merchant's Road, an archer loses sight of a raider behind a solid cart. A scout crosses a shrub and sees the raider from the side. The company now sees the raider, but the archer must reposition for a clear shot. The scout can use a fence gap, cross wreckage or take a longer road. Verify all three route costs and replay the encounter before building the other maps.
+
+**Step 1 - MAP-02 and MAP-01, board rules.** Store a ground surface, independent height (-1, 0, +1), an optional object ID and a separate unit occupant per cell. Store a fence once on the shared edge. Multi-hex objects have one anchor, orientation and validated footprint. Keep data, geometry and simulation independent of artwork. AI, movement previews, forced displacement, Spearwall and escape routes must use the same crossing rules.
+
+| Feature | Proposed movement | Proposed sight and attacks |
+|---|---|---|
+| Connected road | 1 AP between linked road cells | Clear, no bonus |
+| Small shrub | Grass plus 1 AP | No effect on accuracy, damage, defence, concealment or vision |
+| Low fence | Cannot cross intact edges. Gaps stay open | See and shoot over it. No melee or thrust through it |
+| Mature tree | One solid hex | Blocks sight and attacks |
+| Intact covered cart | Two solid hexes | Blocks sight and attacks |
+| Broken cart | One or two debris hexes, +2 AP on entry | Clear, no cover |
+| Ruined house | Solid 3-6 hex footprint, no entry | Remaining walls block sight and attacks |
+
+Apply the existing climb multiplier after terrain cost. Make a 1 AP road move possible when it is the last affordable action. Keep the legacy Woods defence separate from shrubs. Check both directions across every edge, overlapping footprints, map boundaries, and uphill and downhill previews.
+
+**Step 2 - MAP-02, visibility.** Use 360-degree vision with a proposed radius of class base range plus an equipped armour modifier. Exact values, limits and the effect of broken armour remain undecided. Show the effective range in setup. Test different classes in the same armour and the same class in different armour. Use the same radius for previews, AI and detection. The team sees the union of these views. Show terrain everywhere, hide unseen enemies and omit last-known markers initially. Trace deterministic rays between eye heights using intermediate terrain and object heights. Treat edge ties symmetrically. A tall obstacle blocks a ray at or below its top. Units do not block vision but block intervening shots and long thrusts. No friendly fire. Use the attacker's own clear line and weapon range even when a scout reveals the target. Preserve existing accuracy rules. Rejected attacks cost zero AP and cooldown.
+
+**Step 3 - BAT-02 and AI-01, hidden information.** Recompute vision after each step, death or exit. Stop on newly revealed hostile contact and charge only completed steps. Plan against known obstacles, then validate occupancy step by step. The player and AI must not infer unseen units from paths, portraits, counters, sounds, camera focus, combat logs or target previews. Hide unknown turns. Offer pursuit only when all remaining opponents are visible and the existing routed and distance conditions hold. AI uses visible contacts, remembered sightings and exploration. Full spectator vision never feeds AI decisions.
+
+**Step 4 - MAP-01 and UX-01, selection and generation.** Use Skirmish > Squads > Battlefield > Deploy. Offer Classic, Random and the five presets below. Show a terrain-only preview, seed, regenerate and back controls. Keep squad edits when returning. Record resolved preset, generator version, seed, rosters and commands. Use separate randomness for map, deployment, combat and decoration. Preview and play must match exactly.
+
+| Preset | Generation and tactical purpose |
+|---|---|
+| Merchant's Road | A through-road, carts, wreckage and a bypass around the convoy |
+| Greenfields | Open ground with occasional trees, shrubs and long firing lanes |
+| Blackwood Forest | Dense tree clusters with trails, clearings and connected exits |
+| Crow's End Village | Ruined houses grouped around streets, alleys and accessible junctions |
+| Golden Harvest | Fenced fields, open gates, ruined farmhouses and alternative approaches |
+
+Lay out elevation and roads before buildings, fences, vegetation and props. Keep deployment zones clear. Validate every layout, retry deterministically and use a tested fallback for each preset. Render actual trunks, cart silhouettes, wheels, roofs and connected fences. Fade foreground art when it obscures a selectable fighter. Show movement cost, obstruction and sight boundaries on hover.
+
+**Step 5 - acceptance.** For each preset validate 100 seeds with 16 distinct legal starts, reachable enemies, connected roads where applicable and reachable boundary exits. Run 100 automated battles per preset split evenly between 2v2 and 6v8. Report wins, draws, caps, stalls, illegal commands and failing seeds. Check reverse sight rays, hidden movement, blocked attacks, casualty visibility, reseeding, pursuit and identical replay at all speeds. Inspect 1280 x 720 and 800 x 450, then measure 1080p frame times. Keep existing tests green.
+
+**Checked 19 December.** Seeds 0-99 per preset passed connectivity, road and 16-start tests. Forced fallback tests passed. The AI run used 50 battles of 2v2 and 50 of 6v8 per map. No draws, caps, illegal actions, stalls or failing seeds were recorded. Reproduce with python tools/simulation/check_maps.py.
+
+| Map | Allied wins | Enemy wins |
+|---|---:|---:|
+| Merchant's Road | 29 | 71 |
+| Greenfields | 31 | 69 |
+| Blackwood Forest | 34 | 66 |
+| Crow's End Village | 35 | 65 |
+| Golden Harvest | 37 | 63 |
+
+Replay and speed checks use representative seed 42. Visual review covered 1280 x 720 and 800 x 450. The headless 1080p draw and scale sample measured 6.13 ms mean and 7.24 ms p95 across 70 frames. Live performance, more varied orientations, final art, balancing and broader hidden-information review remain open. Fighters currently draw above static scenery. The fallback thins vegetation and removes fences to prioritize connectivity.
+
+**Deferred proposals.** Friendly fire, larger maps, partial cover, unexplored terrain, weather and night. Later map candidates are Broken Pass, Redwater Crossing, Rotting Marsh, Ashen Ruins, King's Encampment, Frostbound Hills and Killing Fields.
+
+#### Earlier battlefield proposal - 19 December 2026
+
+Historical only. The confirmed decisions above supersede these defaults and open questions.
+
+Planning only. Requested behaviour includes roads, fences, impassable trees, movement-only shrubs and field of vision. The following costs, visibility rules and rollout are proposals awaiting review. Existing Woods, duel maps and combat calculations remain unchanged.
+
+1. **MAP-02 terrain model.** Separate surface, height, objects and shared hex edges. Preserve legacy costs, elevation and Woods modifiers. Test old seeds and commands against the original map rules.
+2. **MAP-01 movement and generation.** Start on a hand-built map. Try 1 AP road steps between connected road cells and 3 AP to enter shrubs on level grass. Apply the existing climb rule. Shrubs never change attacks, defence, sight or concealment. Trees occupy solid hexes. Low fences block a shared edge both ways, with passable gaps. Validate connected roads, reachable deployment zones and escape routes across 100 seeds. Check one-AP movement, turn ending and AI before accepting road costs.
+3. **MAP-02 sight.** Try 360-degree vision within seven hexes, shared by living allies on the field. Trees and tall rocks block sight beyond them. Trace elevations between eye points. Low fences, roads and shrubs are transparent. Use deterministic, symmetric line tracing and test corner ties, reverse rays and ridge shadows. Require the attacker to have a clear line for arrows and reach attacks. Propose no friendly fire and no shooting through units. No AP or cooldown on rejected attacks.
+4. **BAT-02 and AI-01 information rules.** Show known terrain and hide unseen enemies. Update each step, stop safely on contact and charge only travelled steps. Prevent leaks through previews, pathfinding, portraits, counts, logs, AI, camera and pursuit prompts. AI searches from last sightings and explores when it has no contact. Keep spectator visibility separate from AI knowledge.
+5. **UX-01 and verification.** Draw connected tracks, fence gaps, tree trunks and low shrubs. Show sight boundaries, blocked rays and movement costs. Check terrain selection and readability at both window sizes. Run seeded 2v2 and 6v8 simulations, replay comparisons, routing and pursuit tests. Record stalls, caps and invalid commands separately.
+
+Open decisions include vision range, fence crossing and shooting, intervening soldiers, fog and last-known markers, plus whether to extend the new maps to duels.
 
 **Design** — Store height independently of surface so a wooded hill or muddy slope is possible. Begin with three levels and preserve existing uphill AP and downhill damage on the legacy field. Trace sight through intermediate hexes for ranged attacks. Consider partial cover, fog of war and weather later.
 

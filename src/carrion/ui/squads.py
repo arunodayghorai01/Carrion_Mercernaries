@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import pygame as pg
 
+from carrion.combat.battlefield import vision
 from carrion.combat.duel import Fighter
 from carrion.combat.skirmish import LIMIT, NAMES, Rosters
 from carrion.rendering.field import BLUE, GOLD, INK, RED, equipped
@@ -16,7 +17,8 @@ DIM = armoury.ASH
 
 
 class Setup:
-    def __init__(self, leader: Fighter):
+    def __init__(self, leader: Fighter, *, from_title: bool = False):
+        self.from_title = from_title
         self.teams: Rosters = (
             [deepcopy(leader), Fighter((0, 0), "Archer")],
             [Fighter((0, 0), "Spearman"), Fighter((0, 0), "Axeman")],
@@ -155,7 +157,7 @@ class Setup:
             n = self.selected[side]
             f = team[n]
             t(
-                f"{f.callsign}    /    {f.skill.name}    /    {f.skill.ap} AP",
+                f"{f.callsign}    /    {f.skill.name}    /    {f.skill.ap} AP   /   Sight {vision(f)}",
                 x + 5,
                 490,
                 18,
@@ -185,10 +187,16 @@ class Setup:
         )
         pg.draw.rect(s, GOLD if not START.collidepoint(mouse) else PAPER, START, border_radius=5)
         t(
-            f"Fight   {len(self.teams[0])} vs {len(self.teams[1])}     [Enter]",
+            f"Map   {len(self.teams[0])} vs {len(self.teams[1])}     [Enter]",
             *START.center,
             20,
             INK,
             True,
         )
-        t("<  Armoury    [Tab]", *BACK.center, 17, DIM, True)
+        t(
+            "<  Main menu    [Tab]" if self.from_title else "<  Armoury    [Tab]",
+            *BACK.center,
+            17,
+            DIM,
+            True,
+        )

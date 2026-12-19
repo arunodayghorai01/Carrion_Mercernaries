@@ -40,6 +40,8 @@ def adjacent(p: Cell, tiles=None):
     for a in (-1, 1):
         for q in [(x + a, y), (x, y + a), (x + 2 * (y % 2) - 1, y + a)]:
             if q in BOARD and (q not in ROCKS if tiles is None else tiles[q] != "Rock"):
+                if hasattr(tiles, "fences") and (min(p, q), max(p, q)) in tiles.fences:
+                    continue
                 yield q
 
 
@@ -119,16 +121,27 @@ def entry(source: str, target: str) -> int:
     return COST[target] * (2 if LEVEL[target] > LEVEL[source] else 1)
 
 
+def step_cost(tiles: dict[Cell, str], a: Cell, b: Cell) -> int:
+    return tiles.step(a, b) if hasattr(tiles, "step") else entry(tiles[a], tiles[b])
+
+
+def height(tiles: dict[Cell, str], p: Cell) -> int:
+    return tiles.heights[p] if hasattr(tiles, "heights") else LEVEL.get(tiles[p], 0)
+
+
 def cost(start: Cell, route: list[Cell], tiles=TILES) -> int:
     total = 0
     for p in route:
-        total += entry(tiles[start], tiles[p])
+        total += step_cost(tiles, start, p)
         start = p
     return total
 
 
-def attack(source: str, target: str, base: int, guard: bool = False) -> tuple[int, int]:
-    diff = LEVEL[source] - LEVEL[target]
+def attack(
+    source: str, target: str, base: int, guard: bool = False, diff: int | None = None
+) -> tuple[int, int]:
+    if diff is None:
+        diff = LEVEL[source] - LEVEL[target]
     chance = (
         85
         + 10 * ((diff > 0) - (diff < 0))
@@ -286,14 +299,17 @@ def preview(
     a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> tuple[int, int]:
     pos = origin or a.pos
+    diff = height(tiles, pos) - height(tiles, b.pos)
     base = a.arm.damage + a.bonus * a.enraged - (a.weapon == "Bow" and distance(pos, b.pos) == 1)
     if a.weapon == "Bow":
-        _, power = attack(tiles[pos], tiles[b.pos], base + (a.skill.power if skill else 0), b.guard)
+        _, power = attack(
+            tiles[pos], tiles[b.pos], base + (a.skill.power if skill else 0), b.guard, diff
+        )
         return (90 if skill else 40), power
     if not skill:
-        return attack(tiles[pos], tiles[b.pos], base, b.guard)
+        return attack(tiles[pos], tiles[b.pos], base, b.guard, diff)
     chance, power = attack(
-        tiles[pos], tiles[b.pos], base + a.skill.power, b.guard and a.arm.style != "Swordsman"
+        tiles[pos], tiles[b.pos], base + a.skill.power, b.guard and a.arm.style != "Swordsman", diff
     )
     return min(100, chance + a.skill.aim), power
 
@@ -404,9 +420,14 @@ class Duel:
             self.impact = None
             for idx, q in enumerate(route):
                 previous = a.pos
-                self.ap -= entry(self.tiles[previous], self.tiles[q])
+                self.ap -= step_cost(self.tiles, previous, q)
                 a.pos = q
-                if b.wall and distance(previous, b.pos) > 1 and distance(q, b.pos) == 1:
+                if (
+                    b.wall
+                    and distance(previous, b.pos) > 1
+                    and distance(q, b.pos) == 1
+                    and (not hasattr(self.tiles, "fences") or b.pos in adjacent(q, self.tiles))
+                ):
                     hit = self.rng.randint(1, 100) <= 90
                     push = self.rng.randint(1, 100) <= 70
                     damage = None
@@ -547,7 +568,7 @@ def routes(
         if total != costs[p]:
             continue
         for q in adjacent(p, tiles):
-            new = total + entry(tiles[p], tiles[q])
+            new = total + step_cost(tiles, p, q)
             if (
                 q in occupied
                 or (danger and q in danger)

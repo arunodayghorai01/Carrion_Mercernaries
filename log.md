@@ -2,6 +2,42 @@
 
 This is the running record of project changes. Add dated entries above the previous work. Preserve the history. The in-game L key opens the separate combat log.
 
+## 2026-12-19 - UX-01 battle pause screen
+
+- main.py, src/carrion/ui/title.py and src/carrion/ui/skirmish.py suspend duel and skirmish playback on Esc. The existing raven screen offers Continue Game, session Settings and confirmed desktop exit. Duel animation time excludes pause duration. Right-click cancels targeting. Seed entry and pursuit keep their modal shortcuts.
+- README.md and docs/FUTURE_FEATURES.md record controls and scope. tests/test_title.py covers both battle loops, mouse and keyboard, retained commands, targeting and exit confirmation.
+- 93 tests passed and Ruff passed. Inspected 1280 x 720 and 800 x 450 headless images. No live hardware check or save-on-exit. Settings persist for the current session only.
+
+## 2026-12-19 - The Living Battlefield playable build
+
+- src/carrion/combat/{battlefield,duel,skirmish}.py adds preset generation, layered terrain, movement and attack rules, shared sight, contact, pursuit visibility, AI scouting and replay inputs. Classic and duel retain their existing maps.
+- src/carrion/rendering/terrain.py and src/carrion/ui/{battlefields,skirmish,squads,action_bar,title}.py plus main.py add original procedural placeholder scenery, previews, selection, fog, sight readouts, filtered combat information and development labels. No external artwork added.
+- README.md, ROADMAP.md and docs/{ARCHITECTURE,COMBAT_RULES,FUTURE_FEATURES}.md record controls, rules, interface and results.
+- tests/{test_battlefield,test_title}.py and tools/simulation/check_maps.py cover map validation, combat, replay, menu flow and AI regression. 91 tests passed and Ruff passed. 500 simulated battles finished without caps or illegal actions. Reviewed native and reduced captures. Headless 1080p drawing averaged 6.13 ms without simulation or display. Graphify refreshed locally.
+- Open work includes live hardware checks, balance, art refinement, footprint orientations and additional hidden-information testing. No persistent replay export. Friendly fire deferred.
+
+## 2026-12-19 - Battlefield design decisions
+
+- ROADMAP.md and docs/FUTURE_FEATURES.md record ruined buildings, no vaulting or destruction, class and armour vision, and deferred friendly fire. Checked both planning files for consistency. Vision numbers remain open. No runtime changes or tests.
+
+## 2026-12-19 - Living Battlefield delivery plan
+
+- ROADMAP.md and docs/FUTURE_FEATURES.md expand MAP-01, MAP-02, BAT-02, AI-01 and UX-01 with carts, wreckage, houses, five proposed map presets, visibility and validation. Planning only. Reviewed Graphify and checked document links. No gameplay changes or runtime tests.
+
+## 2026-12-19 - Battlefield obstacles and vision proposal
+
+- docs/FUTURE_FEATURES.md records the MAP-02 proposal and related generation, targeting, AI and visual checks. Reviewed current terrain costs, Woods modifiers and AI design through Graphify. No game code, balance or milestone status changed. Implementation and runtime checks await design feedback.
+
+## 2026-12-19 - Raven title and submenus
+
+- main.py and src/carrion/ui/{title,skirmish,squads}.py open the title on launch, route players into either mode and back, and provide a Field Manual, session settings and quit confirmation. assets/ui/raven.png and assets/ui/README.md preserve the supplied artwork and provenance. Updated README.md, ROADMAP.md and docs/FUTURE_FEATURES.md.
+- tests/test_title.py covers menu selection, defaults, confirmation and a headless round trip through both modes, including the return-from-duel variable collision fixed during integration. 72 tests passed. Inspected reports/menu-* captures at 1280x720 and 800x450. No physical input or audio check. Preferences reset on exit.
+
+## 2026-12-19 - Roadmap and build audit
+
+- ROADMAP.md and docs/FUTURE_FEATURES.md separate verified First Skirmish features from historical duel counts and pending release checks. Stamina is the recommended next feature. No game rules changed.
+- 69 tests and Ruff passed. Additional headless 6v8 runs used Battle seeds 0-99 and repeated swordsman, archer, spearman and axeman on each side. AI decisions continued pursuit. Allies won 15, opponents won 85. No draws, caps, rejected commands or stalls. This sample does not isolate team size, loadout or deployment effects. Human input, hardware audio and 1080p frame times remain unverified.
+
 ## 2026-12-19 - Optional end battle prompt
 
 - src/carrion/combat/{duel,skirmish}.py and src/carrion/ui/skirmish.py add the four-hex routed-enemy prompt, replayable victory and pursuit. docs/COMBAT_RULES.md and docs/FUTURE_FEATURES.md record the threshold and choices.
