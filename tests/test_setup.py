@@ -6,7 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_profiles():
     profiles = list((ROOT / ".codex/agents").glob("*.toml"))
-    assert len(profiles) == 13
+    assert len(profiles) == 14
+    assert (ROOT / ".codex/agents/planner.toml") in profiles
     for path in profiles:
         profile = tomllib.loads(path.read_text(encoding="utf-8"))
         assert profile["name"] == path.stem

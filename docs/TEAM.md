@@ -5,6 +5,7 @@ Example request — “Use tactical_ai to evaluate three legal moves. Ask qa to 
 | Role | Codename | Scope |
 |---|---|---|
 | [architect](../.codex/agents/architect.toml) | Steward | Define shared interfaces, plan milestones and integrate changes |
+| [planner](../.codex/agents/planner.toml) | Quartermaster | Maintain [development plans](../plans/README.md), review decisions and track acceptance evidence |
 | [engine](../.codex/agents/engine.toml) | Smith | Build input, timing, state and save infrastructure |
 | [renderer](../.codex/agents/renderer.toml) | Illusionist | Render isometric hexes and animate sprites from events |
 | [combat](../.codex/agents/combat.toml) | Warmaster | Resolve combat commands, AP, hits and morale |
