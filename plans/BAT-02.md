@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| State | In development |
-| Target | v0.0.6-dev |
+| State | Verified |
+| Target | v0.0.6 |
 | Updated | 2026-12-19 |
 | Owners | Interface, combat and QA |
 | Dependencies | [MAP-02](MAP-02.md), [SIM-01](SIM-01.md), AI-01 |
@@ -37,9 +37,9 @@ Start with hover previews in Move mode only. Keep the existing 10 and 20 point r
 
 ## Evidence on 19 December 2026
 
-The automated scenarios in tests/test_awareness.py and a rendered 6v8 fixture at 1280x720 and 800x450 cover the checks above. Live input and hardware review remain open. Arrow lines include potential Long Shots regardless of enemy cooldown or AP. After a threatened step the budget assumes survival and the displayed position assumes no pushback.
+The [automated scenarios](../tests/test_awareness.py) and a rendered 6v8 fixture at 1280x720 and 800x450 cover the checks above. Live input and hardware review remain open. Arrow lines include potential Long Shots regardless of enemy cooldown or AP. After a threatened step the budget assumes survival and the displayed position assumes no pushback.
 
-Run tools/simulation/check_awareness.py with --baseline reports/base.json using the v0.0.5 src directory on PYTHONPATH. Restore the working tree import path and run the same script with --compare reports/base.json reports/dev.json. The reports directory must exist. Seeds 0 to 9, both 6v8 and 8v6 per map, repeat Swordsman, Archer, Spearman, Axeman with default equipment. The two runs matched commands, final fighters, AP, logs and RNG state after sorting unordered morale milestones. There were 50 wins per side and no caps, stalls or rejected commands.
+Run [the comparison script](../tools/simulation/check_awareness.py) with --baseline reports/base.json using the v0.0.5 src directory on PYTHONPATH. Restore the working tree import path and run the same script with --compare reports/base.json reports/dev.json. The reports directory must exist. Seeds 0 to 9, both 6v8 and 8v6 per map, repeat Swordsman, Archer, Spearman, Axeman with default equipment. The two runs matched commands, final fighters, AP, logs and RNG state after sorting unordered morale milestones. There were 50 wins per side and no caps, stalls or rejected commands.
 
 | Map | Threatened | Better cover | Attack retained | Reached | Covered / shots | Interceptions | Rest | Rounds |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -59,3 +59,4 @@ Count each non-routed activation once if a visible bow has a potential line at i
 | 2026-12-19 | Proposed destination previews and a repeatable balance comparison | [v0.0.5 playtest results](../log.md) |
 | 2026-12-19 | Added grass and mud comparison and delivery order | Define the forecast shared with AI-01. |
 | 2026-12-19 | Implemented the hover preview and compared 100 battles | Review live readability and AI use of protection. |
+| 2026-12-19 | v0.0.6 source release | Automated and rendered checks passed. Live playtesting remains open. |

@@ -1,14 +1,14 @@
 # Blood and Mud
 
-**19 December 2026 | v0.0.6-dev | Tactical Awareness in playtesting.** The next milestone is the v0.1 battle release. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
+**19 December 2026 | v0.0.6 | Tactical Awareness source release.** Next up is v0.0.7, Mercenary Commands and Delegated AI. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
 
 ## Priorities
 
-1. **Playtest MAP-02.** Review [cover frequency](plans/MAP-02.md) on each seeded map and check targeting markers in crowded battles. The [v0.0.5 release notes](CHANGELOG.md) list current limitations.
+1. **Playtest MAP-02.** Review [cover frequency](plans/MAP-02.md) on each seeded map and check targeting markers in crowded battles. The [v0.0.6 release notes](CHANGELOG.md) list current limitations.
 2. **Playtest SIM-01.** Review [Fatigue, Endurance & Resolve](plans/SIM-01.md) for fatigue pacing, fixed opening initiative and Rest balance. See [all plans](plans/README.md).
 3. **Prepare v0.1.** Complete the live battle, balance and hardware checks below. Release sign-off is open.
 
-## Proposed builds through v0.2.0
+## Builds through v0.2.0
 
 | Target | Player-facing change | Review before moving on |
 |---|---|---|
@@ -17,7 +17,7 @@
 | v0.1.0 | [Battle release, balancing and optimisation](plans/UX-01.md) | Complete the [release checklist](#v01-release-checklist) with live controls, audio and performance evidence. |
 | v0.2.0 | [Facing, flanking, formations and reactions](plans/TAC-01.md) | Verify directional shields, interrupted movement and formation breakage. |
 
-The v0.0.6 preview is playable locally. Later versions remain proposals. The current release remains v0.0.5.
+The current source release is v0.0.6. Later versions remain proposals.
 
 ## Current build
 

@@ -4,7 +4,7 @@
 
 The [roadmap](../ROADMAP.md) tracks the v0.1 release checks. The [development queue](#development-queue) records ongoing work. The December 18 counts below describe the old duel only.
 
-The current [MAP-02](../plans/MAP-02.md) build passed 127 tests, Ruff and dependency checks. Both modes launched headlessly. See the [release checklist](../ROADMAP.md#v01-release-checklist) for outstanding checks. See [combat rules](COMBAT_RULES.md) for the provisional vision table and [architecture](ARCHITECTURE.md) for replay inputs.
+The [v0.0.6 Tactical Awareness](../plans/BAT-02.md) build passed 133 tests, Ruff and dependency checks. All 100 seeded battles matched v0.0.5. See the [release checklist](../ROADMAP.md#v01-release-checklist) for outstanding checks. See [combat rules](COMBAT_RULES.md) for the provisional vision table and [architecture](ARCHITECTURE.md) for replay inputs.
 
 The pre-menu audit passed 69 tests and Ruff. A separate headless 6v8 run across seeds 0-99 finished all matches with 15 allied wins, 85 enemy wins and no draws, caps, illegal actions or stalls. Live spectator and hardware checks remain open.
 
@@ -191,7 +191,7 @@ The first skirmish is playable. Partial rows have working features and open acce
 
 ### BAT-02 · Selection, targeting and action bar
 
-**Playable in v0.0.6-dev.** [Destination previews and evidence](../plans/BAT-02.md) cover affordability, fatigue, numbered incoming bow lines and known Spearwall stops. Across 100 seeded matches, AI reached better partial cover in 43 of 681 qualifying activations. Review movement priorities in AI-01 and playtest the display before release.
+**Playable in v0.0.6.** [Destination previews and evidence](../plans/BAT-02.md) cover affordability, fatigue, numbered incoming bow lines and known Spearwall stops. Across 100 seeded matches, AI reached better partial cover in 43 of 681 qualifying activations. Review movement priorities in AI-01 and playtest the display before release.
 
 **Player goal** — Know who is acting, what they can do and exactly who will be hit.
 

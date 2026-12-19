@@ -1,11 +1,11 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
-**v0.0.6-dev - Tactical Awareness** adds skirmish movement previews. Press **1** or choose **Move**, then hover a reachable hex. The sidebar shows remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.
+**v0.0.6 - Tactical Awareness** adds skirmish movement previews. Press **1** or choose **Move**, then hover a reachable hex. The sidebar shows remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.
 
 Start Play.cmd and choose Skirmish (K) or Duel (D). Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the duel armoury applies to duels only.
 
-This is a Windows source release for Python 3.12. See [what changed since v0.0.1.1](CHANGELOG.md), [combat rules](docs/COMBAT_RULES.md) and [development plans](plans/README.md). Campaign saves and a standalone executable are still planned.
+This is a Windows source release for Python 3.12. See [release notes](CHANGELOG.md), [combat rules](docs/COMBAT_RULES.md) and [development plans](plans/README.md). Campaign saves and a standalone executable are still planned.
 
 ## Install and play
 

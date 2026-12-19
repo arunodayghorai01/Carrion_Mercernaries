@@ -1,5 +1,11 @@
 # The Carrion Company — project log
 
+## 2026-12-19 - v0.0.6 Tactical Awareness source release
+
+- Feature commit 74b4313 contains the skirmish previews, tests, comparison tool and four development plans described below. Finalised the package and display version in pyproject.toml, main.py and src/carrion/ui/title.py.
+- Updated README.md, CHANGELOG.md, ROADMAP.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/BAT-02.md with controls, evidence, release status and the next AI review. Prepared main and the annotated v0.0.6 tag. Local tooling, generated reports and Duel.gif remain outside the release.
+- Reinstalled 0.0.6 and verified package metadata. All 133 tests passed, along with Ruff, dependency checks and 150 local documentation references. Refreshed the local code graph. The prior 100-battle comparison and rendered 6v8 checks apply to this build. Live controls, audio and hardware performance remain open.
+
 ## 2026-12-19 - BAT-02 Tactical Awareness v0.0.6-dev
 
 - Added src/carrion/combat/awareness.py and shared skill and stance checks in src/carrion/combat/duel.py. Updated src/carrion/ui/skirmish.py for movement budgets, numbered potential bow lines, individual cover penalties and known Spearwall stops. Kept combat tuning and AI unchanged.

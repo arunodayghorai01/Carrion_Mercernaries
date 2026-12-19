@@ -4,7 +4,7 @@ Use the [roadmap](../ROADMAP.md) for milestone order, the [feature tracker](../d
 
 | Plan | Target | State | Next decision | Updated |
 |---|---|---|---|---|
-| [BAT-02 · Preview a move](BAT-02.md) | v0.0.6-dev | In development | Playtest movement previews and review cover selection | 2026-12-19 |
+| [BAT-02 · Preview a move](BAT-02.md) | v0.0.6 | Verified | Playtest movement previews and review cover selection | 2026-12-19 |
 | [AI-01 · Delegated orders](AI-01.md) | v0.0.7 proposed | In review | Start with Hold, Protect and Advance | 2026-12-19 |
 | [UX-01 · Battle release](UX-01.md) | v0.1.0 proposed | In review | Agree on release scope and performance targets | 2026-12-19 |
 | [TAC-01 · Facing and formations](TAC-01.md) | v0.2.0 proposed | In review | Review pivot cost, flank modifiers and reaction limits | 2026-12-19 |

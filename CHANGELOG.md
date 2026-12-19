@@ -1,5 +1,22 @@
 # Changes
 
+## v0.0.6 - Tactical Awareness (2026-12-19)
+
+This Windows source release adds skirmish movement previews. Follow the [installation guide](README.md#install-and-play). Existing players can reinstall in their current Python 3.12 environment. No new dependencies or combat balance changes.
+
+### Try the preview
+
+1. Start a skirmish and press **1** or select **Move**. Hover a reachable hex to see remaining AP, stamina, fatigue, affordable actions and whether an attack is in reach.
+2. Match numbered arrows to the sidebar. Gold shows partial cover against that archer. Red shows an exposed angle. The arrows include possible Long Shots regardless of the enemy's current AP or cooldown.
+3. Watch for red Spearwall hexes. The forecast stops at the first known reaction and assumes the mover survives and holds ground. Pushback and newly spotted enemies can change where the move ends.
+4. Click to commit or right-click to cancel. Previewing spends no resources or combat rolls.
+
+### Verification and limits
+
+All 133 tests passed. The [100-match comparison](plans/BAT-02.md) matched v0.0.5 commands and outcomes across five maps. AI fighters reached better partial cover in 43 of 681 qualifying activations. Movement priorities remain under review for v0.0.7.
+
+The 6v8 layout was inspected in rendered frames at 1280x720 and 800x450. Live controls, audio and hardware performance still need playtesting. This release contains source code and Play.cmd. A standalone executable is planned.
+
 ## v0.0.5 — Cover & Protection · 2026-12-19
 
 This source release includes the stamina and cover updates developed since the v0.0.1.1 tag. Follow the [Windows installation guide](README.md#install-and-play). Existing players can reinstall with the editable install command in the same virtual environment.
