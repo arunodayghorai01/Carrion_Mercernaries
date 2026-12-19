@@ -1,5 +1,11 @@
 # The Carrion Company — project log
 
+## 2026-12-19 - AI-01 Mercenary Commands and Delegated AI v0.0.7-dev
+
+- Added src/carrion/ai/orders.py for per-fighter jobs, visible threat evaluation, fallback explanations and command-boundary history. Updated src/carrion/ui/skirmish.py with Hold, Protect, Advance, Clear, selection pause, marked posts and targets, queue indicators, manual handoffs and a separate UI journal. Existing autonomous combat remains the default.
+- Updated main.py, src/carrion/ui/title.py and pyproject.toml for 0.0.7.dev0. Updated README.md, ROADMAP.md, docs/AI_DESIGN.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/AI-01.md for controls, lifecycle, verification and remaining playtests.
+- Added tests/test_orders.py. Editable installation, dependency checks, Ruff and 144 tests passed. Matched 3v3 playback at 1x, 2x and 4x and tested 6v8 takeover. Ten 6v8 simulations accepted all 1,711 commands. Inspected 1280x720 and 800x450 renders and adjusted order prompts and markers. History is session-only. Live hardware, audio and balance review remain open. No release published.
+
 ## 2026-12-19 - v0.0.6 Tactical Awareness source release
 
 - Feature commit 74b4313 contains the skirmish previews, tests, comparison tool and four development plans described below. Finalised the package and display version in pyproject.toml, main.py and src/carrion/ui/title.py.

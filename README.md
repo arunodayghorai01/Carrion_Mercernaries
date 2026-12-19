@@ -1,7 +1,9 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
-**v0.0.6 - Tactical Awareness** adds skirmish movement previews. Press **1** or choose **Move**, then hover a reachable hex. The sidebar shows remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.
+**v0.0.7-dev - Mercenary Commands and Delegated AI** adds [individual orders](#mercenary-orders) in skirmishes. The latest published version is v0.0.6.
+
+**Tactical Awareness** includes movement previews. Press **1** or choose **Move**, then hover a reachable hex. The sidebar shows remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.
 
 Start Play.cmd and choose Skirmish (K) or Duel (D). Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the duel armoury applies to duels only.
 
@@ -39,6 +41,21 @@ Move sideways to shoot around a fence or uphill to halve the penalty. A gold imp
 
 **Try a repeatable cover interception.** In Skirmish, set up four default Archers on each side. Select Crow's End Village and seed 3. Press V to watch the AI before issuing orders. In round 4 a wreck stops a Long Shot. See the [playtest scenario](plans/MAP-02.md#reproducible-spectator-demo).
 
+## Mercenary orders
+
+In Skirmish, click a friendly portrait or fighter. If targeting a move, right-click first. Press **P** to pause while planning. Assigning a job delegates the inspected fighter immediately. The next decision uses the new order and any action already committed finishes normally.
+
+| Order | What happens |
+|---|---|
+| Hold | Anchor the current hex. Attack, brace, guard or recover there. Returning after displacement costs normal movement. |
+| Protect | Click a different ally on the field or in the queue. Play waits for the selection. Right-click or Esc cancels. The protector tries to screen that ally and leave bow shots open. If the ally dies or exits, the protector returns to autonomous AI. |
+| Advance | Attack in reach or close on a visible target. Prefer moves that leave an attack available and avoid known Spearwall reactions. Scout when no enemy is visible. |
+| Clear | Remove the job and leave the fighter on autonomous AI. |
+
+**D** toggles individual delegation. Taking control clears the order. **V** delegates the whole company while retaining current jobs. Press V again to take everyone back and clear their jobs. A routed fighter flees regardless of orders. Restarting resets assignments. Inspect a fighter to see their job and latest decision. **L** opens the log.
+
+Try a spearman, an archer and an axeman. Assign the spearman to Protect the archer, then move the axeman yourself. Change the spearman to Hold to stop following the archer.
+
 ## First skirmish
 
 Both modes project the combat elevations onto a fixed-angle battlefield. Water sits at −1, grass, mud and woods at 0, and ridges at +1. In skirmishes, use the wheel to zoom around the pointer, drag with the middle button to pan, press C to centre the active unit and Home to fit the map. Hover a tile to see its elevation. The camera follows an off-screen actor at a turn change.
@@ -53,7 +70,7 @@ The gold NOW portrait stays pinned on the left. Click it to cancel targeting and
 | 4/G, 5/Space, 6/W | Guard, end turn or brace with spear |
 | Right click | Cancel targeting |
 | Esc | Pause menu. In seed entry or a pursuit prompt, dismiss that prompt first. |
-| D / V | Toggle AI for the inspected ally / both allies |
+| D / V | Toggle AI for the inspected ally / whole company |
 | P / F / M | Pause, cycle 1x/2x/4x, mute |
 | L / mouse wheel | Open log / scroll |
 | R / N / B | Restart same field, next seed, enter seed then Enter |

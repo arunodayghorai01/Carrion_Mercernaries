@@ -1,6 +1,6 @@
 # Blood and Mud
 
-**19 December 2026 | v0.0.6 | Tactical Awareness source release.** Next up is v0.0.7, Mercenary Commands and Delegated AI. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
+**19 December 2026 | v0.0.7-dev | Mercenary Commands and Delegated AI.** Hold, Protect and Advance are ready for local playtesting. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
 
 ## Priorities
 
@@ -13,11 +13,11 @@
 | Target | Player-facing change | Review before moving on |
 |---|---|---|
 | v0.0.6 | [Preview a move](plans/BAT-02.md) with directional cover, remaining AP and stamina, and known Spearwall risks | Review the 100-match comparison and playtest crowded previews. |
-| v0.0.7 | [Give delegated allies orders](plans/AI-01.md) to hold, protect or advance | Check blocked orders, control handoffs and replay consistency. |
+| v0.0.7 | [Give delegated allies orders](plans/AI-01.md) to hold, protect or advance | Playtest order changes and blocked approaches in crowded fights. |
 | v0.1.0 | [Battle release, balancing and optimisation](plans/UX-01.md) | Complete the [release checklist](#v01-release-checklist) with live controls, audio and performance evidence. |
 | v0.2.0 | [Facing, flanking, formations and reactions](plans/TAC-01.md) | Verify directional shields, interrupted movement and formation breakage. |
 
-The current source release is v0.0.6. Later versions remain proposals.
+The current source release is v0.0.6. v0.0.7 is in development. Later versions remain proposals.
 
 ## Current build
 

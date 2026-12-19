@@ -6,6 +6,7 @@ from math import pi, sin
 
 import pygame as pg
 
+from carrion.ai.orders import Job, Orders
 from carrion.combat.awareness import MovePreview, preview, wall_zones
 from carrion.combat.battlefield import Board, edge, ray, vision
 from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion, forecast
@@ -91,6 +92,14 @@ QUEUE_SIZE = 6
 ARROWS = (pg.Rect(241, 12, 29, 66), pg.Rect(853, 12, 29, 66))
 
 
+ORDER_BUTTONS: dict[Job, pg.Rect] = {
+    "hold": pg.Rect(906, 522, 76, 36),
+    "protect": pg.Rect(987, 522, 88, 36),
+    "advance": pg.Rect(1080, 522, 96, 36),
+    "auto": pg.Rect(1181, 522, 75, 36),
+}
+
+
 class View:
     def shown(self, i: int) -> bool:
         return self.b.side[i] == 0 or self.b.units[i].pos in self.light or self.b.over
@@ -112,7 +121,8 @@ class View:
         self.zoom = 1.0
         self.refresh()
         self.fonts = {}
-        self.auto: set[int] = set()
+        self.orders = Orders()
+        self.auto = self.orders.auto
         self.seed_input: str | None = None
         self.speed = 1
         self.paused = self.muted = self.journal = False
@@ -122,7 +132,7 @@ class View:
         self.pursuing = False
         self.inspect = b.actor
         self.spectator = False
-        self.notes = [] if isinstance(b.tiles, Board) else b.log
+        self.notes: list[str] = []
         self.illuminate()
         self.delay = 0.0
         self.breath_time = 0.0
@@ -155,11 +165,15 @@ class View:
         escape = b.escape_path() if b.active.routed else []
         seen = self.shown(c.actor)
         old = deepcopy(b.units)
+        log_start = len(b.log)
         if not b.play(c):
             self.message = "Invalid action. Select a highlighted target."
             return
         if not b.can_end_battle:
             self.pursuing = False
+        if not isinstance(b.tiles, Board):
+            self.notes.extend(b.log[log_start:])
+        updates = self.orders.reconcile(b)
         self.route = [old[c.actor].pos]
         if c.action == "move":
             path = escape or self.paths.get(c.cell, [])
@@ -215,6 +229,17 @@ class View:
                 for k, unit in enumerate(b.units):
                     if old[k].on_field and not unit.on_field and self.shown(k):
                         self.notes.append(unit.callsign + (" fled" if unit.lost else " fell"))
+
+        if c.actor in self.orders.jobs and not old[c.actor].routed:
+            reason = self.orders.reasons.get(c.actor)
+            if reason:
+                updates.insert(
+                    0,
+                    f"{old[c.actor].callsign} / {self.orders.jobs[c.actor].job.title()} / {reason}",
+                )
+        if updates:
+            self.notes.extend(updates)
+            self.message = updates[-1]
 
     def order(self) -> list[int]:
         queue = self.b.order
@@ -301,6 +326,8 @@ class View:
             s.blit(pg.transform.scale(sprite, (50, 50)), (x + box.w - 54, 8))
             text(tag, x + 7, 7, 12, GOLD if rank == 1 else DIM)
             text(f"I {f.initiative}", x + 7, 20, 11, PAPER)
+            if i in self.auto:
+                text("AI", x + 22, 39, 11, BLUE)
             gauge(s, x + 8, 33, morale, 32)
             if box.w > 120:
                 text(f"{f.hp} HP", x + 45, 32, 14, col)
@@ -350,6 +377,26 @@ class View:
                     return i
         return None
 
+    def assign(self, job: Job, target: int | None = None) -> None:
+        b, i = self.b, self.inspect
+        self.orders.assign(b, i, job, target)
+        self.mode = ""
+        self.spectator = all(k in self.auto for k in b.living(0))
+        self.illuminate()
+        self.portrait_offset = 0
+        self.message = f"{b.units[i].callsign} / {self.order_label(i)}"
+        self.notes.append(self.message)
+
+    def order_label(self, i: int) -> str:
+        order = self.orders.jobs.get(i)
+        if not order:
+            return "Autonomous" if i in self.auto else "Manual"
+        if order.target is not None:
+            return "Protect  /  " + self.b.units[order.target].callsign
+        if order.anchor is not None:
+            return f"Hold  /  {order.anchor}"
+        return "Advance"
+
     def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> str:
         b = self.b
         key = e.key if e.type == pg.KEYDOWN else None
@@ -380,6 +427,10 @@ class View:
         if key == pg.K_TAB:
             return "back"
         if key == pg.K_ESCAPE:
+            if self.mode == "protect":
+                self.mode = ""
+                self.message = "Order cancelled"
+                return ""
             return "pause"
         if e.type == pg.MOUSEBUTTONDOWN and e.button == 3:
             self.mode = ""
@@ -393,6 +444,26 @@ class View:
             if e.type == pg.MOUSEWHEEL:
                 self.scroll = max(0, min(len(self.notes) - 18, self.scroll + e.y * 3))
             return ""
+        if click and self.inspect in b.living(0) and not b.over and self.mode != "move_mode":
+            for job, box in ORDER_BUTTONS.items():
+                if box.collidepoint(pos):
+                    if job == "protect":
+                        if len(b.living(0)) < 2:
+                            self.message = "No other ally to protect"
+                        else:
+                            self.mode = "protect"
+                            self.message = "Select a teammate on the field or in the queue"
+                    elif job != "auto" or self.inspect in self.orders.jobs:
+                        self.assign(job)
+                    return ""
+        if self.mode == "protect" and click:
+            ally = self.target(pos)
+            if ally in b.living(0) and ally != self.inspect:
+                self.assign("protect", ally)
+                return ""
+            if not any(box.collidepoint(pos) for box in ARROWS):
+                self.message = "Choose a different living ally"
+                return ""
         if pos[1] < 90 and pos[0] < 888 and not b.over:
             if e.type == pg.MOUSEWHEEL:
                 self.scroll_portraits(-e.y)
@@ -445,26 +516,29 @@ class View:
             self.muted = not self.muted
         if b.over:
             return ""
-        if key in (pg.K_v, pg.K_d):
-            if key == pg.K_v:
-                allies = {i for i, side in enumerate(b.side) if side == 0}
-                self.auto = set() if self.auto == allies else allies
-            elif self.b.side[self.inspect] == 0:
-                self.auto.symmetric_difference_update({self.inspect})
-            self.spectator = all(i in self.auto for i, side in enumerate(b.side) if side == 0)
+        if key == pg.K_v:
+            allies = b.living(0)
+            manual = all(i in self.auto for i in allies)
+            for i in allies:
+                if manual or i not in self.auto:
+                    self.orders.assign(b, i, "manual" if manual else "auto")
+            self.spectator = not manual
             self.illuminate()
-            self.delay = 0
             self.message = "Spectating" if self.spectator else "Company view"
             self.portrait_offset = 0
             self.mode = ""
-        if self.delay:
+            return ""
+        if key == pg.K_d and self.inspect in b.living(0):
+            self.assign("manual" if self.inspect in self.auto else "auto")
+            return ""
+        if self.mode == "protect":
             return ""
         target = self.target(pos) if click else None
         if target is not None and (not self.mode or target not in b.enemies or pos[1] < 90):
             self.inspect = target
             self.mode = ""
             return ""
-        if self.paused or self.automatic:
+        if self.delay or self.paused or self.automatic:
             return ""
         action = KEYS.get(key) or (
             action_bar.at(pos, b.active.weapon == "Spear") if click else None
@@ -504,14 +578,14 @@ class View:
         return ""
 
     def update(self, dt: float) -> None:
-        if self.paused or self.journal or self.seed_input is not None:
+        if self.paused or self.journal or self.seed_input is not None or self.mode == "protect":
             return
         self.breath_time += dt * self.speed
         if self.delay:
             self.delay = max(0, self.delay - dt * self.speed)
         elif not self.b.over and self.automatic and not self.offer_end:
             while not self.b.over and self.automatic and not self.offer_end:
-                self.issue(self.b.decide())
+                self.issue(self.orders.choose(self.b))
                 if self.delay or self.shown(self.b.actor):
                     break
 
@@ -659,6 +733,29 @@ class View:
             hint = f"{terrain_name}    /    {cost(b.active.pos, travelled, b.tiles)} AP    /    {b.active.stamina - plan.stamina} STA"
             if plan.wall is not None:
                 hint += "    /    To first Spearwall only"
+        if self.mode == "protect":
+            hint = "Choose an ally on the field or in the turn queue    /    Right-click to cancel"
+            for k in b.living(0):
+                if k != self.inspect:
+                    pg.draw.polygon(s, BLUE, self.hexagon(b.units[k].pos), 3)
+        elif not self.mode and not self.delay and not b.over:
+            order = self.orders.jobs.get(self.inspect)
+            if order and not b.units[self.inspect].routed:
+                post = b.units[order.target].pos if order.target is not None else order.anchor
+                if post is not None:
+                    pg.draw.polygon(s, GOLD, self.hexagon(post), 3)
+                    x, y = self.point(post)
+                    badge = pg.Rect(0, 0, 76 if order.target is not None else 52, 19)
+                    badge.center = (x, y - 42 * self.zoom**0.76)
+                    badge.clamp_ip(FIELD)
+                    pg.draw.rect(s, INK, badge, border_radius=4)
+                    text(
+                        "PROTECT" if order.target is not None else "HOLD",
+                        *badge.center,
+                        14,
+                        GOLD,
+                        True,
+                    )
         if cell:
             pg.draw.polygon(s, PAPER, self.hexagon(cell), 1)
         s.set_clip(None)
@@ -999,6 +1096,54 @@ class View:
             15,
             GOLD,
         )
+        if self.inspect in b.living(0) and not b.over and self.mode != "move_mode":
+            i = self.inspect
+            picking = self.mode == "protect"
+            label = "Choose teammate" if picking else self.order_label(i)
+            text("ORDERS", x, 469, 14, GOLD)
+            text(label, x + 85, 466, 17, BLUE)
+            order = self.orders.jobs.get(i)
+            default = (
+                "Clear returns to autonomous control"
+                if order
+                else "Choose a job or take control"
+                if i in self.auto
+                else "Select an order to delegate this fighter"
+            )
+            reason = (
+                "Right-click to cancel"
+                if picking
+                else "Routed / orders suspended"
+                if f.routed
+                else self.orders.reasons.get(i, default)
+            )
+            text(reason, x, 492, 15, DIM)
+            for job, box in ORDER_BUTTONS.items():
+                active = job == "protect" if picking else order and order.job == job
+                disabled = (job == "auto" and not order) or (
+                    job == "protect" and len(b.living(0)) < 2
+                )
+                pg.draw.rect(
+                    self.screen, (55, 48, 35) if active else (34, 36, 34), box, border_radius=4
+                )
+                pg.draw.rect(
+                    self.screen,
+                    GOLD if active else (92, 80, 60),
+                    box,
+                    2 if active else 1,
+                    border_radius=4,
+                )
+                text(
+                    "Clear" if job == "auto" else job.title(),
+                    *box.center,
+                    16,
+                    DIM if disabled else GOLD if active else PAPER,
+                    True,
+                )
+            text("D  Take control" if i in self.auto else "D  Delegate", x, 567, 15)
+            text("V  Company view" if self.spectator else "V  Watch AI", x + 173, 567, 15)
+            text("P  Pause     F  Speed     L  Log     B  Seed", x, 590, 14, DIM)
+            return
         for n, line in enumerate(
             [
                 "1 Move     2 Attack     3 Skill",
