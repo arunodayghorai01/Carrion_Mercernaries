@@ -6,6 +6,7 @@ from math import pi, sin
 
 import pygame as pg
 
+from carrion.combat.awareness import MovePreview, preview, wall_zones
 from carrion.combat.battlefield import Board, edge, ray, vision
 from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion, forecast
 from carrion.combat.skirmish import DISENGAGE_DISTANCE, Battle, Command
@@ -612,14 +613,28 @@ class View:
             if b.active.routed
             else self.message
         )
-        if ready and self.mode == "move_mode":
+        plan = None
+        if (
+            ready
+            and self.mode == "move_mode"
+            and not (self.journal or self.offer_end or self.seed_input is not None)
+        ):
             for p in self.paths:
                 pg.draw.polygon(s, BLUE, self.hexagon(p), 2)
-            if cell in self.paths:
-                hint = f"{b.tiles.describe(cell) if isinstance(b.tiles, Board) else b.tiles[cell]}    /    {cost(b.active.pos, self.paths[cell], b.tiles)} AP"
-                for q in self.paths[cell]:
-                    pg.draw.circle(s, PAPER, self.point(q), 4)
-        if cell and isinstance(b.tiles, Board) and ready:
+            for p in wall_zones(b):
+                pg.draw.polygon(s, RED, self.hexagon(p), 3)
+            if path := self.paths.get(cell):
+                plan = preview(b, path)
+                stop = path[plan.steps - 1]
+                for n, q in enumerate(path):
+                    pg.draw.circle(
+                        s,
+                        PAPER if n < plan.steps else INK,
+                        self.point(q),
+                        4 if n < plan.steps else 3,
+                    )
+                pg.draw.polygon(s, RED if plan.wall is not None else GOLD, self.hexagon(stop), 4)
+        if not plan and cell and isinstance(b.tiles, Board) and ready:
             if b.tiles[cell] == "Rock":
                 hint = b.tiles.describe(cell) + "   /   Impassable"
             elif cell != b.active.pos and cell in self.paths:
@@ -634,9 +649,16 @@ class View:
             ready
             and cell in self.paths
             and self.paths[cell]
-            and (self.mode == "move_mode" or isinstance(b.tiles, Board))
+            and not plan
+            and isinstance(b.tiles, Board)
         ):
             hint += f"  /  {exertion(b.active.pos, self.paths[cell], b.tiles)} STA"
+        if plan:
+            travelled = path[: plan.steps]
+            terrain_name = b.tiles.describe(stop) if isinstance(b.tiles, Board) else b.tiles[stop]
+            hint = f"{terrain_name}    /    {cost(b.active.pos, travelled, b.tiles)} AP    /    {b.active.stamina - plan.stamina} STA"
+            if plan.wall is not None:
+                hint += "    /    To first Spearwall only"
         if cell:
             pg.draw.polygon(s, PAPER, self.hexagon(cell), 1)
         s.set_clip(None)
@@ -725,6 +747,8 @@ class View:
             and isinstance(b.tiles, Board)
         ):
             self.cover_markers(special)
+        if plan:
+            self.incoming_arrows(stop, plan)
         if self.delay:
             self.arrow_impact(phase, b.commands[-1])
             for i, f in enumerate(b.units):
@@ -733,7 +757,7 @@ class View:
                     x, y = self.point(f.pos)
                     text(f"-{loss} HP", x, y - 35 - int(phase * 18), 17, PAPER, True)
         s.set_clip(None)
-        self.sidebar(cell)
+        self.sidebar(cell, plan)
         if not b.over and self.shown(b.actor):
             targets = b.known(b.side[b.actor])
             j = (
@@ -833,7 +857,78 @@ class View:
                 pg.draw.rect(s, accent, box, 0 if primary else 1, border_radius=5)
                 text(label, *box.center, 18, INK if primary else accent, True)
 
-    def sidebar(self, cell: Cell | None) -> None:
+    def incoming_arrows(self, stop: Cell, plan: MovePreview) -> None:
+        end = pg.Vector2(self.point(stop))
+        for k, cover in plan.shots.items():
+            start = pg.Vector2(self.point(self.b.units[k].pos))
+            delta = end - start
+            if not delta.length_squared():
+                continue
+            d = delta.normalize()
+            tip = end - d * min(14, delta.length() * 0.3)
+            tail = start + d * min(15, delta.length() * 0.3)
+            color = GOLD if cover.penalty else RED
+            pg.draw.line(self.screen, INK, tail, tip, 5)
+            pg.draw.line(self.screen, color, tail, tip, 3)
+            pg.draw.polygon(
+                self.screen, color, [tip, tip - d.rotate(29) * 11, tip - d.rotate(-29) * 11]
+            )
+
+        for n, (k, cover) in enumerate(plan.shots.items(), 1):
+            start = pg.Vector2(self.point(self.b.units[k].pos))
+            color = GOLD if cover.penalty else RED
+            badge = start + pg.Vector2(12, -19) * self.zoom**0.76
+            pg.draw.circle(self.screen, INK, badge, 10)
+            pg.draw.circle(self.screen, color, badge, 10, 2)
+            self.label(str(n), badge.x, badge.y, 14, PAPER, True)
+
+    def move_panel(self, plan: MovePreview) -> None:
+        b, text, x = self.b, self.label, 906
+        risk = plan.wall is not None
+        text("AT SPEARWALL" if risk else "AFTER MOVE", x, 97, 16, RED if risk else GOLD)
+        text(b.active.callsign[:14], 1110, 97, 16, BLUE)
+        text(f"{plan.ap} AP     {plan.stamina} STA     {plan.fatigue}", x, 123, 21)
+        text("If you hold ground" if risk else "Action budget", x, 166, 17, GOLD)
+        for n, (name, reason) in enumerate(plan.actions.items()):
+            y = 194 + n * 26
+            text(name, x, y, 16, DIM if reason else PAPER)
+            text(
+                reason.replace("Shield Bash needs an intact shield", "Needs intact shield")
+                or "Affordable",
+                1035,
+                y,
+                15,
+                DIM if reason else BLUE,
+            )
+        text(
+            "Attack in reach" if plan.can_attack else "No affordable attack in reach",
+            x,
+            301,
+            15,
+            DIM,
+        )
+        pg.draw.line(self.screen, (75, 72, 63), (x, 333), (1258, 333))
+        text("Bow threats", x, 345, 17, GOLD)
+        text("Potential shots", 1130, 347, 15, DIM)
+        if not plan.shots:
+            text("No visible bow has a clear shot", x, 375, 16, DIM)
+        for n, (k, cover) in enumerate(plan.shots.items()):
+            y = 375 + n * 22
+            text(f"{n + 1}   {b.units[k].callsign[:10]}", x, y, 15)
+            line = (
+                f"{cover.source}  -{cover.penalty} pts" + ("  downhill" if cover.downhill else "")
+                if cover.penalty
+                else "Exposed"
+            )
+            text(line, 1035, y, 15, GOLD if cover.penalty else RED)
+        if risk:
+            text(f"Spearwall at step {plan.steps}  /  Possible push", x, 557, 16, RED)
+            text("Further movement needs a new order", x, 582, 15, DIM)
+        else:
+            text("New contact can interrupt movement", x, 557, 15, DIM)
+            text("Click to move     Right-click to cancel", x, 582, 15)
+
+    def sidebar(self, cell: Cell | None, plan: MovePreview | None = None) -> None:
         b, text = self.b, self.label
         f = b.units[self.inspect]
         x = 906
@@ -843,6 +938,9 @@ class View:
             x,
             50,
         )
+        if plan:
+            self.move_panel(plan)
+            return
         text(
             f"{b.units[self.inspect].callsign}   /   {f.kind}",
             x,

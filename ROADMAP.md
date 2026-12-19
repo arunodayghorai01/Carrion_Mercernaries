@@ -1,12 +1,23 @@
 # Blood and Mud
 
-**19 December 2026 | v0.0.5 | Cover & Protection source release.** The next milestone is the v0.1 battle release. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
+**19 December 2026 | v0.0.6-dev | Tactical Awareness in playtesting.** The next milestone is the v0.1 battle release. The main menu opens custom skirmishes (K), the duel armoury (D), the Field Manual and session settings. See [controls](README.md), [combat rules](docs/COMBAT_RULES.md) and the [feature tracker](docs/FUTURE_FEATURES.md#development-queue).
 
 ## Priorities
 
 1. **Playtest MAP-02.** Review [cover frequency](plans/MAP-02.md) on each seeded map and check targeting markers in crowded battles. The [v0.0.5 release notes](CHANGELOG.md) list current limitations.
 2. **Playtest SIM-01.** Review [Fatigue, Endurance & Resolve](plans/SIM-01.md) for fatigue pacing, fixed opening initiative and Rest balance. See [all plans](plans/README.md).
 3. **Prepare v0.1.** Complete the live battle, balance and hardware checks below. Release sign-off is open.
+
+## Proposed builds through v0.2.0
+
+| Target | Player-facing change | Review before moving on |
+|---|---|---|
+| v0.0.6 | [Preview a move](plans/BAT-02.md) with directional cover, remaining AP and stamina, and known Spearwall risks | Review the 100-match comparison and playtest crowded previews. |
+| v0.0.7 | [Give delegated allies orders](plans/AI-01.md) to hold, protect or advance | Check blocked orders, control handoffs and replay consistency. |
+| v0.1.0 | [Battle release, balancing and optimisation](plans/UX-01.md) | Complete the [release checklist](#v01-release-checklist) with live controls, audio and performance evidence. |
+| v0.2.0 | [Facing, flanking, formations and reactions](plans/TAC-01.md) | Verify directional shields, interrupted movement and formation breakage. |
+
+The v0.0.6 preview is playable locally. Later versions remain proposals. The current release remains v0.0.5.
 
 ## Current build
 
@@ -49,7 +60,7 @@ Confirmed rules for MAP-02: ruined houses are inaccessible, fences cannot be vau
 - [ ] **6v8 playtest.** Finish and restart offline in direct and spectator modes. Switch control between actions. Check pause, speed changes and both pursuit choices for duplicate damage or leftover effects.
 - [ ] **Balance.** Run mirrored squads, swap deployment sides and record wins, stalls and failing seeds before changing combat values.
 - [ ] **Hardware.** Check live input at 1280 x 720 and 800 x 450, audio with and without a device, and frame times at 1920 x 1080. Record results in [log.md](log.md).
-- [ ] **Scope.** Decide whether personality and flanking must ship in v0.1 or stay with MEM-01 and TAC-01.
+- [ ] **Scope.** Confirm the v0.1.0 release format and hardware targets. Flanking is planned for v0.2.0 and personality remains with MEM-01.
 
 ## Campaign sequence
 

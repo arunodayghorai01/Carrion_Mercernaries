@@ -157,8 +157,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 | BAT-02 | Selection, targeting and action bar | Playable, input review pending | First skirmish | BAT-01 |
 | MAP-01 | Seeded battlefield and deployment | Verified across 100 seeds | First skirmish | Existing terrain |
 | AI-01 | Enemy squads, delegated allies and spectator mode | Playable, live handoff review pending | First skirmish | BAT-01, BAT-02 |
-| UX-01 | Battle playback and casualty report | Partial, hardware checks pending | First skirmish | BAT-01 |
-| TAC-01 | Facing, formations and reactions | Later | v0.2 | BAT-01, AI-01 |
+| UX-01 | Battle playback and casualty report | Playable, [release validation](../plans/UX-01.md) proposed | v0.1.0 | BAT-01, BAT-02, AI-01 |
+| TAC-01 | Facing, formations and reactions | [Tactics prototype](../plans/TAC-01.md) in review | v0.2.0 | BAT-01, AI-01, UX-01 |
 | MAP-02 | Independent elevation, sight and cover | [Partial cover](../plans/MAP-02.md) playable. Availability and balance under review | v0.0.5 | MAP-01, BAT-02 |
 | SIM-01 | Stamina, morale and retreat | Stamina, Resolve, morale, routing and pursuit playable. Balance review pending | v0.0.4-dev / v0.1 review | BAT-01, AI-01 |
 | FX-01 | Status effects and treatment | Later | v0.3 | Existing duel, BAT-02 for squad UI |
@@ -191,6 +191,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 
 ### BAT-02 · Selection, targeting and action bar
 
+**Playable in v0.0.6-dev.** [Destination previews and evidence](../plans/BAT-02.md) cover affordability, fatigue, numbered incoming bow lines and known Spearwall stops. Across 100 seeded matches, AI reached better partial cover in 43 of 681 qualifying activations. Review movement priorities in AI-01 and playtest the display before release.
+
 **Player goal** — Know who is acting, what they can do and exactly who will be hit.
 
 **First pass** — Select the current fighter, highlight legal targets, preview AP, hit chance, shield block and HP damage, then issue a command. Preserve direct clicks in duels. In squad battles, selecting a targeted skill should request a target before spending AP. Keep defensive actions immediate.
@@ -210,6 +212,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 
 ### AI-01 · Enemy squads and delegated allies
 
+**Proposed v0.0.7 follow-up.** [Delegated orders](../plans/AI-01.md) would extend existing AI control with Hold position, Protect ally and Advance. Order persistence, fallback behaviour and takeover rules await review.
+
 **First pass** — Score legal targets using expected damage, danger, orders and movement cost. Allow direct control, delegation of one ally and full spectator mode. Start with hold position, protect an ally and advance. Keep threat calculations limited to visible information.
 
 **Acceptance checks** — Switch control only at a decision boundary. Verify an archer seeks distance, a spearman can protect an approach and a blocked fighter ends its turn. Run 100 seeded battles. Report wins, draws, round caps, illegal actions and stalls separately. Preserve failing seeds for regression tests.
@@ -218,6 +222,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 
 ### UX-01 · Playback, audio and casualty report
 
+**Proposed v0.1.0 follow-up.** The [battle release plan](../plans/UX-01.md) covers offline play, balance comparisons, performance profiling, live device checks and release evidence.
+
 **First pass** — Add pause, normal and fast playback. Queue movement, weapon contact, shield breaks, wound feedback and death in resolution order. Add optional impact and terrain sounds, mute controls and silent fallback. Summarise survivors, injuries, fallen fighters, lost gear and recoverable loot.
 
 **Acceptance checks** — Changing speed cannot alter combat results or replay a damage event. The final casualty list agrees with the battle log. A restart clears all pending effects. Verify both with and without an audio device.
@@ -225,6 +231,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 ## Tactical development
 
 ### TAC-01 · Facing, formations and reactions
+
+**Proposed v0.2.0 scope.** The [tactics plan](../plans/TAC-01.md) stages facing and flanking before reactions and formations. All numerical values remain proposals.
 
 **Design** — Track mechanical facing separately from the sprite's visual orientation. Prototype rear attacks, directional shield coverage, flanking, zones of control and attacks of opportunity. Add shield walls and coordinated spear lines once a single reaction is predictable.
 

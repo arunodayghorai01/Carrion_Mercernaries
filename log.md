@@ -1,5 +1,22 @@
 # The Carrion Company — project log
 
+## 2026-12-19 - BAT-02 Tactical Awareness v0.0.6-dev
+
+- Added src/carrion/combat/awareness.py and shared skill and stance checks in src/carrion/combat/duel.py. Updated src/carrion/ui/skirmish.py for movement budgets, numbered potential bow lines, individual cover penalties and known Spearwall stops. Kept combat tuning and AI unchanged.
+- Updated main.py, src/carrion/ui/title.py, pyproject.toml, README.md, ROADMAP.md, docs/ARCHITECTURE.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/BAT-02.md for the development build, controls, interfaces and comparison results.
+- Added tests/test_awareness.py and tools/simulation/check_awareness.py. Sorted unordered milestones for reproducible replay comparisons. All 100 matched v0.0.5 with no stalls, rejected commands or round caps. Of 681 activations with better partial cover, 215 allowed an attack from cover and 43 reached a qualifying tile.
+- Editable installation, dependency check, 133 tests and Ruff passed. Inspected 6v8 frames at 1280x720 and 800x450 and moved archer numbers above crossing arrows. Live hardware, audio and release review remain open. Hidden contacts, pushback and enemy decisions remain uncertain. No release published.
+
+## 2026-12-19 - Four builds through v0.2.0
+
+- Expanded plans/BAT-02.md and plans/AI-01.md with playable examples and sequencing. Added plans/UX-01.md and plans/TAC-01.md for the battle release and tactical combat. Updated plans/README.md, ROADMAP.md and docs/FUTURE_FEATURES.md.
+- Checked local links and whitespace. No game code or version changes. Gameplay tests and hardware checks were skipped for planning. Tuning, release format and performance criteria remain proposals.
+
+## 2026-12-19 - Proposed development after v0.0.5
+
+- Added plans/BAT-02.md and plans/AI-01.md. Linked them from plans/README.md, ROADMAP.md and docs/FUTURE_FEATURES.md. Proposed destination previews and cover measurements before delegated orders. Both targets await review. No gameplay, version or balance changes.
+- Checked local document links and whitespace. Gameplay tests and live checks were skipped for this planning-only update.
+
 ## 2026-12-19 - v0.0.5 source release
 
 - Finalised 0.0.5 in pyproject.toml and v0.0.5 in main.py and src/carrion/ui/title.py. Updated README.md, CHANGELOG.md, ROADMAP.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/MAP-02.md with the release scope, installation, demo and remaining playtests.

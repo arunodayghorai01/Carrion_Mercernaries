@@ -4,6 +4,10 @@ Use the [roadmap](../ROADMAP.md) for milestone order, the [feature tracker](../d
 
 | Plan | Target | State | Next decision | Updated |
 |---|---|---|---|---|
+| [BAT-02 · Preview a move](BAT-02.md) | v0.0.6-dev | In development | Playtest movement previews and review cover selection | 2026-12-19 |
+| [AI-01 · Delegated orders](AI-01.md) | v0.0.7 proposed | In review | Start with Hold, Protect and Advance | 2026-12-19 |
+| [UX-01 · Battle release](UX-01.md) | v0.1.0 proposed | In review | Agree on release scope and performance targets | 2026-12-19 |
+| [TAC-01 · Facing and formations](TAC-01.md) | v0.2.0 proposed | In review | Review pivot cost, flank modifiers and reaction limits | 2026-12-19 |
 | [SIM-01 · Fatigue, Endurance & Resolve](SIM-01.md) | v0.0.4-dev | In development | Playtest opening order and fatigue pacing | 2026-12-19 |
 | [MAP-02 · Cover effectiveness](MAP-02.md) | v0.0.5 | In development | Review how often cover matters in live play | 2026-12-19 |
 

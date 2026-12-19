@@ -1,6 +1,10 @@
 # Proposed architecture
 Code lives in src/carrion. The package directories reserve ownership. The duel remains the two-body resolver. combat/skirmish.py owns the roster, map, named random streams, commands and activation order. The skirmish uses Duel with external turns for one targeted interaction at a time. ui/skirmish.py owns playback, input and synthesized audio. The following sections describe the longer-term design.
 
+## Skirmish movement previews
+
+Pass a nonempty route from Battle.paths() to combat.awareness.preview(battle, path). MovePreview reports charged steps, spendable AP, stamina, fatigue, per-action blocking reasons (empty means affordable), attack reach, first reacting fighter ID and potential bow lines keyed by visible enemy ID. The projection copies the moving fighter, reuses Fighter.skill_budget and Fighter.wall_budget, and considers only currently known occupants. No combat rolls or commands are issued. Recompute when the active state changes. Actual movement resolves new contact, casualties and pushback.
+
 ## One decision cycle
 1. Engine requests a visible snapshot and legal actions from combat.
 2. UI or AI submits a command containing actor ID, action, target and turn number.

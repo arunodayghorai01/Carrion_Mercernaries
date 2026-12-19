@@ -267,6 +267,26 @@ class Fighter:
         price = self.effort(action)
         return f"Needs {price} STA" if price > self.stamina else ""
 
+    def skill_budget(self, ap: int, round_number: int) -> str:
+        if self.arm.style == "Peasant" and not self.shield:
+            return "Shield Bash needs an intact shield"
+        if round_number < self.ready_round:
+            return f"Ready in round {self.ready_round}"
+        if ap < self.skill.ap:
+            return f"Needs {self.skill.ap} AP"
+        return self.stamina_block("skill")
+
+    def wall_budget(self, ap: int) -> str:
+        if self.weapon != "Spear":
+            return "Requires spear"
+        if self.wall:
+            return "Braced"
+        if ap < 6:
+            return "Needs 6 AP"
+        if self.stamina < self.effort("wall") + self.effort("reaction"):
+            return "Needs 23 STA incl. reserve"
+        return self.stamina_block("wall")
+
     def adjust_stamina(self, change: int, log: list[str]) -> None:
         old = self.stamina
         stage = self.fatigue
@@ -510,13 +530,7 @@ class Duel:
         a, b = self.fighters[self.turn], self.fighters[1 - self.turn]
         if self.over:
             return "Duel over"
-        if a.arm.style == "Peasant" and not a.shield:
-            return "Shield Bash needs an intact shield"
-        if self.round < a.ready_round:
-            return f"Ready in round {a.ready_round}"
-        if self.ap < a.skill.ap:
-            return f"Needs {a.skill.ap} AP"
-        if reason := a.stamina_block("skill"):
+        if reason := a.skill_budget(self.ap, self.round):
             return reason
         if not a.skill.minimum <= distance(a.pos, b.pos) <= a.skill.reach:
             return f"Requires range {a.skill.minimum}-{a.skill.reach}"
@@ -526,15 +540,7 @@ class Duel:
         a = self.fighters[self.turn]
         if self.over:
             return "Duel over"
-        if a.weapon != "Spear":
-            return "Requires spear"
-        if a.wall:
-            return "Braced"
-        if self.ap < 6:
-            return "Needs 6 AP"
-        if a.stamina < a.effort("wall") + a.effort("reaction"):
-            return "Needs 23 STA incl. reserve"
-        return a.stamina_block("wall")
+        return a.wall_budget(self.ap)
 
     def wound(self, a: Fighter, b: Fighter, special: bool, protected: bool) -> str:
         cleave = special and a.weapon == "Axe" and not b.dismembered
