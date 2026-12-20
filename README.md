@@ -31,13 +31,17 @@ If the Python launcher is unavailable, replace `py -3.12` with the path to your 
 
 ## Main menu
 
-Use the mouse or arrow keys and Enter. Esc or right-click goes back and opens quit confirmation at the title. The Field Manual covers combat, squad commands and morale. Settings control the title embers and the skirmish sound and battle playback speed. These preferences last until you close the game.
+Use the mouse or arrow keys and Enter. Esc or right-click goes back and opens quit confirmation at the title. The Field Manual covers combat, squad commands and morale. Settings control the title embers and the skirmish sound and battle playback speed. Select **Save settings** to keep these preferences on this computer.
 
-Skirmish opens the squad editor. Duel opens the armoury. During a duel or skirmish, Esc opens Game Paused. Choose Continue Game or press Esc again to resume. Settings changes session preferences. Exit Game asks for confirmation before closing to desktop and discarding the battle. Tab returns from a duel to the armoury, where Esc returns to the title. Tab leaves a skirmish for its setup screen. Tab again returns to wherever you opened the editor.
+Skirmish opens the squad editor. Duel opens the armoury. During a duel or skirmish, Esc opens Game Paused. Choose Continue Game or press Esc again to resume. Click **Menu / Esc** for the same pause menu. The Esc button on menu pages goes back. Exit Game asks for confirmation before closing to desktop and discarding the battle. Tab returns from a duel to the armoury, where Esc returns to the title. Tab leaves a skirmish for its setup screen. Tab again returns to wherever you opened the editor.
 
 ## Stamina and turn order
 
 A higher initiative acts earlier. Resolve, equipment and a seeded roll set the order at deployment. An enemy can open a duel. Inspect the initiative number (I) on portraits and the breakdown in the skirmish sidebar.
+
+**Keyboard shortcuts.** Open Settings from the title or pause menu. Choose Key bindings, select a battle action, press an unused letter or Space and choose Save keys. X is an additional Move shortcut. The number keys 1-6 and menu controls stay fixed. Esc cancels capture. Restore defaults followed by Save keys resets the saved shortcuts. Both save buttons store the current shortcuts, playback speed, sound and embers in `%LOCALAPPDATA%/CarrionCompany/settings.json`. These settings do not save a battle.
+
+**After battle.** The skirmish report groups stable fighter IDs by side and shows remaining HP, actual HP dealt, kills and final blows. Lost includes routed exits and enemies allowed to flee. Press L for the complete combat log. R repeats the same deployment, N advances the seed and B accepts a seed. A duel rematch uses a new seed. Orders, effects, history and playback progress reset. Speed, mute and key choices carry over.
 
 The stamina bar changes colour as fatigue builds. Read S as stamina on action icons. Hover a route or attack to compare AP and STA costs. Accuracy begins to drop at 73% stamina. Press **T** or click the crescent to rest for up to 30 STA and end the turn. Space instead restores 2 STA per unused AP. Everyone recovers 10 STA at activation. See [combat rules](docs/COMBAT_RULES.md#stamina-and-resolve).
 
@@ -103,7 +107,7 @@ Press **Enter** to begin. Your fighter has a teal ring. Move by clicking a highl
 | L | Toggle the scrollable battle log |
 | Wheel, arrow keys or right drag | Zoom or pan |
 | F / C | Fit the map / centre on your fighter |
-| Tab / R / Esc | Equipment / rematch / armoury |
+| Tab / R / Esc | Equipment / rematch / pause |
 
 A climb doubles the destination AP cost. Downhill hits deal 1.5× damage. A bow has 40% accuracy for Shoot and 90% for Long Shot. See [combat rules](docs/COMBAT_RULES.md) for shield blocks, armour, wounds and skill timing.
 

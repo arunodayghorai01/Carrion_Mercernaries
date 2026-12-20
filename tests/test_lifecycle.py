@@ -1,0 +1,143 @@
+"""End-to-end restart boundaries, battle records and saved controls."""
+
+import pygame as pg
+import pytest
+
+from carrion.ai.duelist import decide
+from carrion.combat.skirmish import Battle, Command, Fighter
+from carrion.ui.controls import BACK, SKIRMISH_MENU, Settings
+from carrion.ui.skirmish import View
+from carrion.ui.title import Title
+from main import new_duel
+
+
+def key(code: int) -> pg.event.Event:
+    return pg.event.Event(pg.KEYDOWN, key=code)
+
+
+def team(n: int) -> list[Fighter]:
+    return [
+        Fighter((0, 0), ("Swordsman", "Archer", "Spearman", "Axeman")[i % 4], callsign="Twin")
+        for i in range(n)
+    ]
+
+
+def test_duel_report_and_fresh_rematch():
+    setup = [Fighter((7, 7)), Fighter((12, 7), "Axeman")]
+    g = new_duel(setup, 3)
+    with pytest.raises(ValueError):
+        g.results()
+    while not g.over:
+        assert g.play(*decide(g))
+    r = g.results()
+    assert r.outcome == "Defeat" and r.rows[0].fatal_hit.cause == "Cleave"
+    assert r.rows[1].damage == setup[0].hp and r.rows[1].kills == 1
+    assert not g.play("rest") and g.results() == r
+    fresh = new_duel(setup, 3)
+    assert not fresh.log and not fresh.hits and fresh.ap == 8 and fresh.round == 1
+    assert all(f.hp == f.stats.hp and f.stamina == f.max_stamina for f in fresh.fighters)
+    fresh.round = 100
+    fresh.turn = 1 - fresh.opener
+    fresh.fighters[fresh.opener].bleeding = 1
+    assert fresh.play("wait")
+    assert fresh.results().outcome == "Draw" and not fresh.hits
+
+
+@pytest.mark.parametrize("tactics", [False, True])
+def test_delegation_pause_replay_and_restart(tactics):
+    pg.font.init()
+    setup = team(6), team(8)
+    b = Battle(3, rosters=setup, preset="Greenfields", tactics=tactics)
+    v = View(b)
+    v.muted = True
+    v.inspect = 0
+    v.assign("advance")
+    v.handle(key(pg.K_d), (0, 0))
+    assert not v.auto and not v.orders.jobs
+    v.handle(key(pg.K_v), (0, 0))
+    paused = False
+    for _ in range(2500):
+        if b.over:
+            break
+        if v.offer_end:
+            v.handle(key(pg.K_ESCAPE), (0, 0))
+        v.update(1)
+        if v.delay and not paused and b.commands[-1].action in ("strike", "skill"):
+            paused = True
+            v.handle(key(pg.K_p), (0, 0))
+            before = v.delay, len(b.commands)
+            v.update(5)
+            assert before == (v.delay, len(b.commands))
+            v.handle(key(pg.K_f), (0, 0))
+            v.handle(key(pg.K_p), (0, 0))
+    assert paused and b.over and v.journal_lines == b.log
+    v.update(2)
+    v.draw((0, 0))
+    report = b.results()
+    assert [r.id for r in report.rows] == list(range(14))
+    assert [sum(report.counts(s)) for s in (0, 1)] == [6, 8]
+    assert [r.kills for r in report.rows] == b.kills
+    assert [r.damage for r in report.rows] == b.damage
+    assert sum(b.damage) == sum(f.stats.hp - f.hp for f in b.units)
+    assert not b.play(Command(b.actor, "rest"))
+    assert v.handle(key(pg.K_r), (0, 0)) == "restart"
+    fresh = v.restart(b.seed)
+    expected = Battle(b.seed, rosters=setup, preset=b.preset, tactics=tactics)
+    assert fresh.b.units == expected.units and fresh.b.ap == expected.ap
+    assert fresh.b.order == expected.order and fresh.b.tiles == expected.tiles
+    assert fresh.b.tactics == tactics and fresh.speed == 2 and fresh.muted
+    assert not (fresh.spectator or fresh.auto or fresh.orders.history or fresh.orders.jobs)
+    assert not (fresh.delay or fresh.paused or fresh.notes or fresh.b.hits or fresh.b.commands)
+    assert not (fresh.b.log or fresh.b.bleeder or fresh.b.visited or fresh.b.reactions)
+    for c in b.commands:
+        assert fresh.b.play(c)
+    assert fresh.b.results() == report and fresh.b.hits == b.hits
+    assert fresh.b.log == b.log
+
+
+def test_bleed_and_pursuit_results():
+    pg.font.init()
+    b = Battle(3, rosters=(team(1), team(1)))
+    b.actor = 0
+    b.units[1].hp = b.units[1].bleeding = 1
+    b.bleeder[1] = 0
+    assert b.play(Command(0, "wait"))
+    row = b.results().rows[1]
+    assert row.fatal_hit.source == 0 and row.fatal_hit.cause == "Bleeding"
+    b = Battle(4, rosters=(team(1), team(1)))
+    b.units[1].morale = 2
+    v = View(b)
+    assert v.offer_end
+    v.handle(key(pg.K_RETURN), (0, 0))
+    assert b.results().counts(1) == (0, 0, 1)
+    assert b.results().rows[1].condition == "Allowed to flee"
+    assert "pursuit called off" in v.journal_lines[-1] and not b.hits
+
+
+def test_keys_save_restart_and_bad_file(tmp_path, monkeypatch):
+    pg.font.init()
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    menu = Title(paused=Settings(speed=4, muted=True))
+    click = pg.event.Event(pg.MOUSEBUTTONDOWN, button=1)
+    for index in (1, 3, 6):
+        menu.handle(click, menu.boxes()[index].center)
+    for code in (pg.K_r, pg.K_g):
+        menu.handle(key(code), (0, 0))
+        assert menu.capture == "rest"
+    menu.handle(key(pg.K_h), (0, 0))
+    assert not menu.capture
+    menu.handle(click, menu.boxes()[8].center)
+    menu.handle(click, BACK.center)
+    assert menu.page == "settings"
+    settings = Settings.load()
+    assert settings == menu.settings and settings.action(pg.K_t) is None
+    assert settings.action(pg.K_h) == "rest" and settings.action(pg.K_2) == "strike"
+    v = View(Battle(4), settings)
+    v.b.actor = 0
+    assert v.handle(click, SKIRMISH_MENU.center) == "pause"
+    assert not v.b.commands
+    v.handle(key(pg.K_h), (0, 0))
+    assert v.b.commands[-1].action == "rest"
+    assert v.restart(5).settings == settings
+    (tmp_path / "CarrionCompany" / "settings.json").write_text("{broken")
+    assert Settings.load() == Settings()

@@ -7,10 +7,10 @@ import pygame as pg
 
 from carrion.combat.duel import Duel, distance, forecast
 from carrion.rendering.field import BLUE, GOLD, INK, RED
+from carrion.ui.controls import Settings
 
 ACTIONS = ("move_mode", "strike", "skill", "guard", "wait")
 COST_ACTIONS = {1: "strike", 2: "skill", 3: "guard", 5: "wall"}
-KEYS = ("1", "2 / A", "3 / S", "4 / G", "5 / Space")
 PAPER = (244, 232, 206)
 DIM = (157, 158, 148)
 ICON_NAMES = (
@@ -153,7 +153,9 @@ def draw(
     side=None,
     selected_action=None,
     rows=None,
+    settings=None,
 ):
+    settings = settings or Settings()
     pg.draw.rect(s, INK, (0, 646, 1280, 74))
     pg.draw.line(s, (84, 73, 56), (0, 646), (1280, 646))
     enemy = game.turn if side is None else side
@@ -172,7 +174,7 @@ def draw(
     pg.draw.circle(s, GOLD if active else DIM, (326, 666), 10)
     pg.draw.circle(s, (32, 43, 40), (330, 662), 9)
     pg.draw.circle(s, PAPER, (339, 662), 2)
-    label("Rest  [T]", 327, 686, 14, PAPER if active else DIM, True)
+    label(f"Rest [{settings.shortcut(6)}]", 327, 686, 14, PAPER if active else DIM, True)
     label(f"+{min(30, a.max_stamina - a.stamina)} STA", 327, 703, 13, BLUE if active else DIM, True)
     if active and hover_rest:
         hint = "Rest ends your turn. Recover up to 30 STA without Guard or unused AP recovery."
@@ -221,7 +223,7 @@ def draw(
                         + forecast(a, game.fighters[1], skill=True, tiles=game.tiles).summary()
                     )
     name, price, reason, _ = actions[focus]
-    key = KEYS[focus] if focus < 5 else "6 / W"
+    key = settings.shortcut(focus)
     state = reason or ("Pick a hex" if moving and focus == 0 else "Ready")
     if not active:
         state = "Finished" if game.over else "Waiting"
@@ -235,7 +237,7 @@ def draw(
     if hover_rest:
         name, key, price, state = (
             "Rest",
-            "T",
+            settings.shortcut(6),
             f"+{min(30, a.max_stamina - a.stamina)} STA",
             "End turn" if active else "Waiting",
         )

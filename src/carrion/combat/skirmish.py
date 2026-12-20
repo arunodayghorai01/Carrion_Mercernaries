@@ -23,6 +23,7 @@ from carrion.combat.duel import (
     routes,
 )
 from carrion.combat.gear import Cover
+from carrion.combat.results import Hit, Report, report
 
 LIMIT = 8
 DISENGAGE_DISTANCE = 4
@@ -143,6 +144,7 @@ class Battle:
         self.round = 1
         self.ap = [8] * len(self.units)
         self.damage = [0] * len(self.units)
+        self.hits: list[Hit] = []
         self.kills = [0] * len(self.units)
         self.bleeder: dict[int, int] = {}
         self.log: list[str] = []
@@ -279,6 +281,19 @@ class Battle:
             and distance(self.active.pos, self.units[j].pos) <= self.active.arm.reach
         )
 
+    def results(self) -> Report:
+        if not self.over:
+            raise ValueError("Battle still in progress")
+        return report(self.units, self.side, self.hits, self.round, self.seed)
+
+    def record_hit(self, source: int | None, victim: int, lost: int, cause: str) -> None:
+        if lost > 0:
+            self.hits.append(
+                Hit(self.round, source, victim, cause, lost, not self.units[victim].hp)
+            )
+            if source is not None:
+                self.damage[source] += lost
+
     def casualty(self, j: int, killer: int | None) -> None:
         dead = self.units[j]
         self.ap[j] = 0
@@ -359,8 +374,7 @@ class Battle:
                 f.spirit(-3, "bleeding", self.log)
                 f.health_check(self.log)
                 killer = self.bleeder.get(i)
-                if killer is not None:
-                    self.damage[killer] += 1
+                self.record_hit(killer, i, 1, "Bleeding")
                 self.log.append(f"{self.units[i].callsign} bled for 1 HP")
                 if not f.hp:
                     if killer is not None and self.units[killer].on_field:
@@ -510,7 +524,12 @@ class Battle:
         for victim, killer in ((i, j), (j, i)):
             lost = previous[victim] - self.units[victim].hp
             if not (self.tactics and action == "move"):
-                self.damage[killer] += lost
+                cause = (
+                    "Spearwall"
+                    if action == "move"
+                    else (a.skill.name if action == "skill" else a.weapon)
+                )
+                self.record_hit(killer, victim, lost, cause)
             if lost and not self.units[victim].hp:
                 self.casualty(victim, killer)
         self.check_lines()
@@ -605,8 +624,7 @@ class Battle:
             remaining = a.stamina - a.effort("skill")
             basic = a.stamina - a.effort("strike")
             if any(
-                remaining * 100 <= limit * a.max_stamina < basic * 100
-                for limit, _ in STAGES[:2]
+                remaining * 100 <= limit * a.max_stamina < basic * 100 for limit, _ in STAGES[:2]
             ) and self.allowed(target, False):
                 foe = self.units[target]
                 hit = forecast(a, foe, skill=True, tiles=self.tiles)

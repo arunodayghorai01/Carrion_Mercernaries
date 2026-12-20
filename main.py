@@ -42,10 +42,39 @@ from carrion.rendering.field import (
 )
 from carrion.rendering.terrain import pick
 from carrion.ui import action_bar, armoury, morale, skirmish
+from carrion.ui.controls import DUEL_MENU, Settings, menu_icon
 from carrion.ui.title import Title, pause_game
 
 WHITE = (238, 228, 199)
 MUTED = (175, 175, 155)
+
+
+def new_duel(team: list[Fighter], seed: int) -> Duel:
+    fighters = [
+        Fighter(f.pos, f.kind, f.weapon, f.suit, f.offhand, callsign=f.callsign) for f in team
+    ]
+    match = Duel(fighters, seed=seed)
+    match.deploy()
+    return match
+
+
+def duel_report(screen: pg.Surface, g: Duel, label) -> None:
+    report = g.results()
+    screen.fill((90, 90, 90), special_flags=pg.BLEND_RGB_MULT)
+    panel = pg.Rect(300, 222, 680, 276)
+    D.rect(screen, INK, panel)
+    D.rect(screen, GOLD, panel, 2)
+    label(report.outcome, 640, 264, 35, GOLD, True, True)
+    label(f"Round {report.rounds}", 640, 299, 17, MUTED, True)
+    for row in report.rows:
+        y = 326 + row.id * 40
+        label("You" if not row.id else "Enemy", 337, y, 19, BLUE if not row.id else RED)
+        label(row.outcome, 465, y, 19)
+        label(f"{row.hp} HP left", 614, y, 19)
+        label(f"{row.damage} HP dealt", 770, y, 19)
+        if row.fatal_hit:
+            label(f"Final blow   /   {row.fatal_hit.cause}", 640, 427, 18, WHITE, True)
+    label("R   Fight again       L   Combat log       Tab   Armoury", 640, 467, 18, GOLD, True)
 
 
 def run():
@@ -72,14 +101,10 @@ def run():
     design_note = warden.status if warden.status.startswith("Kept") else ""
     team = [Fighter((7, 7)), Fighter((12, 7), warden.WARDEN)]
 
-    def new_game():
-        match = Duel(deepcopy(team), seed=randbits(32))
-        match.deploy()
-        return match
-
-    g = new_game()
+    g = new_duel(team, randbits(32))
     moving_mode = False
     main_menu = Title()
+    main_menu.settings = Settings.load()
     home = True
     back = pg.Rect(24, 18, 200, 42)
     menu = True
@@ -93,7 +118,8 @@ def run():
     t = 0.0
     while True:
         elapsed = clock.tick(60) / 1000
-        t += elapsed * (1 if home or menu else main_menu.settings.speed)
+        if not journal:
+            t += elapsed * (1 if home or menu else main_menu.settings.speed)
         area = hud.get_rect().fit(window.get_rect())
 
         def local(pos, area=area):
@@ -146,7 +172,14 @@ def run():
             if e.type == pg.QUIT:
                 pg.quit()
                 return
-            if not menu and e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE:
+            if not menu and (
+                (e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE)
+                or (
+                    e.type == pg.MOUSEBUTTONDOWN
+                    and e.button == 1
+                    and DUEL_MENU.collidepoint(local(e.pos))
+                )
+            ):
                 if not pause_game(window, main_menu.settings):
                     pg.quit()
                     return
@@ -218,17 +251,7 @@ def run():
                 if e.key == pg.K_c:
                     zoom = 1
                     center.update(point(player.pos))
-                action = {
-                    **dict(zip(range(pg.K_1, pg.K_6), action_bar.ACTIONS, strict=True)),
-                    pg.K_6: "wall",
-                    pg.K_w: "wall",
-                    pg.K_r: "reset",
-                    pg.K_SPACE: "wait",
-                    pg.K_t: "rest",
-                    pg.K_g: "guard",
-                    pg.K_a: "strike",
-                    pg.K_s: "skill",
-                }.get(e.key)
+                action = "reset" if e.key == pg.K_r else main_menu.settings.action(e.key)
             if e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
                 m = local(e.pos)
                 target = pick(project(m)) if 100 <= m[1] < 620 else None
@@ -246,6 +269,8 @@ def run():
                     action = None
                 elif moving_mode:
                     action = "move"
+            if action == "reset":
+                break
         if (
             action == "move_mode"
             and ready
@@ -294,7 +319,9 @@ def run():
             center.update(1280, 720)
             journal = False
             moving_mode = False
-            g = new_game()
+            scroll = 0
+            t = end = 0
+            g = new_duel(team, randbits(32))
             anim = None
             note = "Click a highlighted hex to move or the enemy to attack."
             continue
@@ -311,7 +338,7 @@ def run():
                 moving_mode = False
                 i, act, path, dmg = anim
                 if g.impact and act in ("skill", "strike"):
-                    dmg = g.impact.hp
+                    dmg = min(before[1 - i].hp, g.impact.hp)
                 start = t
                 end = t + (
                     STEP * (len(path) - 1)
@@ -537,8 +564,8 @@ def run():
                 14,
                 GOLD,
             )
-        label("THE CARRION COMPANY", 640, 24, 15, GOLD, True)
-        label("Iron and Blood", 640, 47, 30, WHITE, True, True)
+        menu_icon(screen, DUEL_MENU, mouse)
+        label("Iron and Blood", 640, 53, 25, WHITE, True, True)
         label("Tab   Equipment     |     L   Log", 640, 81, 15, GOLD, True)
         for side, unit in enumerate(visible):
             if unit.status:
@@ -554,9 +581,7 @@ def run():
             hint = "Approaching Spearwall"
         hovered = pick(project(mouse)) if 100 <= mouse[1] < 620 else None
         if active and player.wall:
-            hint = (
-                "Spearwall active. Position locked until next turn. Guard (G) or end turn (Space)."
-            )
+            hint = "Spearwall active. Position locked until next turn. Guard (4) or end turn (5)."
         elif active and hovered:
             kind = TILES[hovered]
             elevation = f"{kind}   /   Elevation {LEVEL[kind]:+}" if kind in LEVEL else kind
@@ -569,20 +594,19 @@ def run():
                     if near
                     else f"{kind}   /   Out of range"
                 )
-        action_bar.draw(screen, label, g, mouse, active, can_move, moving_mode, hint)
+        action_bar.draw(
+            screen,
+            label,
+            g,
+            mouse,
+            active,
+            can_move,
+            moving_mode,
+            hint,
+            settings=main_menu.settings,
+        )
         if g.over and not anim:
-            D.rect(screen, INK, (400, 265, 480, 138))
-            D.rect(screen, GOLD, (400, 265, 480, 138), 2)
-            label(
-                "Victory" if not foe.hp else "Defeat" if not player.hp else "Draw",
-                640,
-                310,
-                42,
-                GOLD,
-                True,
-                True,
-            )
-            label("Press R to fight again", 640, 367, 19, WHITE, True)
+            duel_report(screen, g, label)
         if journal:
             D.rect(screen, INK, (124, 119, 1032, 480))
             D.rect(screen, GOLD, (124, 119, 1032, 480), 2)
@@ -592,7 +616,7 @@ def run():
                 list(reversed(g.log))[scroll : scroll + 11] or ["No actions yet."]
             ):
                 label(line, 160, 201 + idx * 34, 16, WHITE if idx else GOLD)
-        elif mouse[1] < 98 and (mouse[0] < 435 or mouse[0] > 845):
+        elif not g.over and mouse[1] < 98 and (mouse[0] < 435 or mouse[0] > 845):
             j = int(mouse[0] > 640)
             f = g.fighters[j]
             x = 22 + 815 * j

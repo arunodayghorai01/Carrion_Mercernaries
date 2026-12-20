@@ -1,5 +1,10 @@
 # The Carrion Company — project log
 
+## 2026-12-20 - UX-01 A4 lifecycle, reports and saved controls
+
+- Updated main.py, src/carrion/combat/{duel,results,skirmish,tactics}.py and src/carrion/ui/{action_bar,controls,skirmish,title}.py. Added hit records and grouped casualty reports, capped overkill, prevented post-cap bleed, exposed the full post-battle journal and isolated rematches. Added clickable Menu and Esc controls, seven editable battle shortcuts and explicit local preference saves.
+- Added tests/test_lifecycle.py and accounting checks in tools/simulation/check_awareness.py. Updated README.md, ROADMAP.md, plans/{README,UX-01}.md and docs/{ARCHITECTURE,BATTLE_BASELINE,FUTURE_FEATURES}.md. 183 tests, Ruff and pip check passed. All 300 standard battles reconciled. Checked offscreen native and reduced layouts and clicked through pause and resume. Hardware and live audio checks pending. Settings only, no battle saves.
+
 ## 2026-12-20 - UX-01 A3 fatigue and casualty review
 
 - Preserved the tactical prototype and A1/A2 baseline in ce3ff59. Updated src/carrion/combat/{duel,skirmish}.py and src/carrion/ai/{orders,positioning}.py. Cleave costs 21 STA, AI considers melee reserves and scouting fatigue, and ordinary approaches use firing lanes to break ties. Added a Long Thrust escape from the Merchant's Road seed 13 guard deadlock.

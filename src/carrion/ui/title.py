@@ -1,10 +1,11 @@
-"""Title, field manual and session preferences for the desktop game."""
+"""Title, field manual and saved preferences for the desktop game."""
 
-from dataclasses import dataclass
 from math import sin
 from pathlib import Path
 
 import pygame as pg
+
+from carrion.ui.controls import ALLOWED, BACK, DEFAULTS, LABELS, Settings, key_name, menu_icon
 
 GOLD = (234, 186, 107)
 IVORY = (248, 231, 199)
@@ -13,7 +14,8 @@ DIM = (222, 212, 190)
 PAGES = {
     "pause": ("Continue Game", "Settings", "Exit Game"),
     "home": ("Skirmish", "Duel", "Field Manual", "Settings", "Quit Game"),
-    "settings": ("Battle sound", "Battle speed", "Embers", "Back"),
+    "settings": ("Battle sound", "Battle speed", "Embers", "Key bindings", "Save settings", "Back"),
+    "keys": (*LABELS, "Restore defaults", "Save keys", "Back"),
     "quit": ("Stay", "Quit Game"),
     "manual": ("Combat", "Commands", "Morale", "Back"),
 }
@@ -48,13 +50,6 @@ GUIDE = (
 )
 
 
-@dataclass
-class Settings:
-    muted: bool = False
-    speed: int = 1
-    embers: bool = True
-
-
 class Title:
     def __init__(self, *, paused: Settings | None = None) -> None:
         self.in_game = paused is not None
@@ -62,6 +57,8 @@ class Title:
         self.guide = 0
         self.index = 0
         self.settings = paused or Settings()
+        self.capture: str | None = None
+        self.notice = ""
         self.fonts = {}
         art = pg.image.load(Path(__file__).resolve().parents[3] / "assets/ui/raven.png")
         self.background = pg.transform.smoothscale(art, (1280, 720))
@@ -74,6 +71,8 @@ class Title:
             pg.draw.line(self.ribbon, (159, 106, 41, int(94 * (1 - x / 380))), (x, 0), (x, 47))
 
     def boxes(self) -> list[pg.Rect]:
+        if self.page == "keys":
+            return [pg.Rect(68, 184 + i * 46, 380, 42) for i in range(len(PAGES["keys"]))]
         if self.page == "manual":
             return [pg.Rect(62 + i * 140, 166, 132, 40) for i in range(3)] + [
                 pg.Rect(62, 572, 380, 48)
@@ -82,6 +81,10 @@ class Title:
         return [pg.Rect(68, y + i * 56, 380, 48) for i in range(len(PAGES[self.page]))]
 
     def back(self) -> None:
+        self.notice = ""
+        if self.page == "keys":
+            self.page, self.index = "settings", 3
+            return
         if self.in_game:
             self.index = 1 if self.page == "settings" else 2
             self.page = "pause"
@@ -93,7 +96,25 @@ class Title:
         if e.type == pg.QUIT:
             return "quit"
         key = e.key if e.type == pg.KEYDOWN else None
-        if key == pg.K_ESCAPE or (e.type == pg.MOUSEBUTTONDOWN and e.button == 3):
+        back = key == pg.K_ESCAPE or (
+            e.type == pg.MOUSEBUTTONDOWN
+            and (e.button == 3 or (e.button == 1 and BACK.collidepoint(pos)))
+        )
+        if self.capture:
+            if back:
+                self.capture = None
+                self.notice = ""
+            elif key is not None:
+                if key not in ALLOWED:
+                    self.notice = "Reserved key. Try another letter or Space."
+                elif any(k == key and a != self.capture for a, k in self.settings.keys.items()):
+                    self.notice = "Already assigned. Choose another key."
+                else:
+                    self.settings.keys[self.capture] = key
+                    self.capture = None
+                    self.notice = "Active now. Select Save keys to keep changes."
+            return ""
+        if back:
             if self.page == "pause":
                 return "continue"
             if self.page == "home":
@@ -132,10 +153,26 @@ class Title:
             if self.index:
                 return "quit"
             self.back()
-        elif self.index == 3:
+        elif self.index == len(PAGES[self.page]) - 1:
             self.back()
+        elif self.page in ("settings", "keys") and self.index == len(PAGES[self.page]) - 2:
+            try:
+                self.settings.save()
+                self.notice = "Saved on this computer."
+            except OSError:
+                self.notice = "Save failed. Changes apply this session only."
+        elif self.page == "keys":
+            if self.index == len(DEFAULTS):
+                self.settings.keys = DEFAULTS.copy()
+                self.notice = "Defaults active. Select Save keys to keep them."
+            else:
+                self.capture = tuple(DEFAULTS)[self.index]
+                self.notice = "Press a letter or Space. Esc cancels."
         elif self.page == "settings":
-            if self.index == 0:
+            self.notice = ""
+            if self.index == 3:
+                self.page, self.index = "keys", 0
+            elif self.index == 0:
                 self.settings.muted = not self.settings.muted
             elif self.index == 1:
                 self.settings.speed = {1: 2, 2: 4, 4: 1}[self.settings.speed]
@@ -206,6 +243,7 @@ class Title:
                 {
                     "pause": "Game Paused",
                     "settings": "Settings",
+                    "keys": "Key bindings",
                     "manual": "Field Manual",
                     "quit": "Leave the field?",
                 }[self.page],
@@ -216,7 +254,15 @@ class Title:
             )
             if self.page == "settings":
                 text("Skirmish sound, playback and menu effects", 68, 189, 18)
-                text("Changes apply for this session.", 68, 219, 16, DIM)
+                text(self.notice or "Select Save settings to keep changes.", 68, 219, 16, DIM)
+            if self.page == "keys":
+                text(
+                    self.notice or "Select an action. Number keys 1-6 stay available.",
+                    68,
+                    158,
+                    16,
+                    GOLD,
+                )
             if self.page == "quit":
                 text(
                     "Exit to desktop? This battle will be lost."
@@ -240,6 +286,10 @@ class Title:
                     spacing=2,
                 )
                 for j, (key, desc) in enumerate(GUIDE[page]):
+                    if page == 0 and j < 6:
+                        key = self.settings.shortcut(j)
+                        if j == 5:
+                            desc = f"Brace a spear     {self.settings.shortcut(6)}   Rest (+30 STA)"
                     text(key, 70, 290 + j * 38, 16, GOLD, bold=True)
                     text(desc, 195, 290 + j * 38, 17)
         for i, (box, name) in enumerate(zip(self.boxes(), PAGES[self.page], strict=True)):
@@ -263,6 +313,13 @@ class Title:
                 pg.draw.line(s, BRASS, box.bottomleft, (box.x + 260, box.bottom))
                 diamond(box.x + 17, box.centery, 6, GOLD)
             text(name, box.x + 41, box.centery, 25, GOLD if active else IVORY, serif=True)
+            if self.page == "keys" and i < len(DEFAULTS):
+                value = (
+                    "..."
+                    if active and self.capture
+                    else key_name(self.settings.keys[tuple(DEFAULTS)[i]])
+                )
+                text(value, 398, box.centery, 18, GOLD, bold=True, center=True)
             if self.page == "settings" and i < 3:
                 value = (
                     "Off" if self.settings.muted else "On",
@@ -278,6 +335,7 @@ class Title:
             15,
             DIM,
         )
+        menu_icon(s, BACK, (-1, -1))
         text("v0.1.0-dev", 1160, 682, 15, IVORY)
 
 

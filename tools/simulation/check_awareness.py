@@ -159,6 +159,13 @@ def match(
         unit.pop("disrupted", None)
     replay = repr((b.commands, units, b.ap, b.log, b.rng.getstate()))
     if balance:
+        if b.over:
+            result_rows = b.results().rows
+            assert [r.kills for r in result_rows] == b.kills
+            assert [r.damage for r in result_rows] == b.damage
+            assert sum(b.damage) == sum(f.stats.hp - f.hp for f in b.units)
+            assert sum(b.kills) == sum(f.hp == 0 for f in b.units)
+            assert all((r.fatal_hit is not None) == (r.hp == 0) for r in result_rows)
         for f, kills in zip(b.units, b.kills, strict=True):
             bucket = pacing[f"{f.weapon}/{f.suit}/{f.offhand}"]
             bucket["kills"] += kills

@@ -132,7 +132,7 @@ def move_step(b: "Battle", end: Cell) -> int | None:
             and any("Bleeding:" in line for line in duel.log)
         ):
             b.bleeder[b.actor] = k
-        b.damage[k] += before - a.hp
+        b.record_hit(k, b.actor, before - a.hp, "Opportunity")
         b.log.extend(duel.log)
         b.reactions.append((k, "Opportunity", before - a.hp))
         b.log.append(f"{f.callsign} / Opportunity / {a.callsign} -{before - a.hp} HP")
@@ -161,7 +161,7 @@ def move_step(b: "Battle", end: Cell) -> int | None:
         if duel.impact:
             duel.impact_morale(f, a, False, False, 0)
         b.log.extend(duel.log)
-        b.damage[k] += before - a.hp
+        b.record_hit(k, b.actor, before - a.hp, "Spearwall")
         b.reactions.append((k, "Spearwall", before - a.hp))
         last = k
         if not a.hp or a.pos != end or a.routed:

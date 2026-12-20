@@ -117,3 +117,9 @@ Run these commands on A3. To measure the control, use this same runner with the 
 ```
 
 Each JSON row includes pacing by weapon, armour and shield. Action counts record active fighter fatigue before and after the command and summed net STA, excluding other fighters' reactions. End counts sample the actor after the final command. Start counts include activation recovery. Kit totals include credited kills, deaths and exits. Consecutive Rest means the same fighter rested on successive activations.
+
+## A4 battle lifecycle
+
+20 December 2026. The same 300 A3 scenarios finished with 1,653 deaths, 754 exits and 2,859 rounds. Report damage and kill credit reconciled against fighter health and simulation totals. No stalls or rejected commands. Overkill now logs the HP actually lost, so older textual replay digests may change.
+
+tests/test_lifecycle.py checks a full duel, the round cap, Greenfields seed 3 in 6v8 standard and tactical modes, repeated names, handoffs, pause during attack playback, speed changes, spectator completion, a fresh deployment and replay with identical reports, hit records and logs. It also checks bleeding, pursuit dismissal and saved keys. tests/test_skirmish.py covers renewed pursuit. Inspected offscreen report and controls rendering at 1280x720 and 800x450. Physical input, sound and sustained hardware timings remain A5 work.

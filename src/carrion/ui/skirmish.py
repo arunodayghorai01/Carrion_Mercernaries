@@ -16,6 +16,7 @@ from carrion.rendering import terrain
 from carrion.rendering.field import BLUE, GOLD, INK, RED, equipped
 from carrion.ui import action_bar
 from carrion.ui.battlefields import Selection
+from carrion.ui.controls import SKIRMISH_MENU, menu_icon
 from carrion.ui.morale import gauge
 from carrion.ui.squads import Setup
 from carrion.ui.title import Settings, pause_game
@@ -25,20 +26,6 @@ DIM = (175, 177, 159)
 FIELD = pg.Rect(0, 90, 888, 528)
 FULL = pg.Rect(79, 92, 2310, 1340)
 FLAT = dict.fromkeys(BOARD, "Grass")
-KEYS = {
-    pg.K_1: "move_mode",
-    pg.K_2: "strike",
-    pg.K_a: "strike",
-    pg.K_3: "skill",
-    pg.K_s: "skill",
-    pg.K_4: "guard",
-    pg.K_g: "guard",
-    pg.K_5: "wait",
-    pg.K_SPACE: "wait",
-    pg.K_t: "rest",
-    pg.K_6: "wall",
-    pg.K_w: "wall",
-}
 
 
 def project(pos: tuple[int, int], camera: pg.Rect) -> tuple[int, int]:
@@ -112,7 +99,8 @@ class View:
         if not self.shown(self.inspect):
             self.inspect = next(iter(b.living(0)), 0)
 
-    def __init__(self, b: Battle):
+    def __init__(self, b: Battle, settings: Settings | None = None):
+        self.settings = settings or Settings()
         self.b = b
         self.world = pg.Surface((2560, 1440))
         self.world.fill((34, 42, 32))
@@ -126,8 +114,8 @@ class View:
         self.orders = Orders()
         self.auto = self.orders.auto
         self.seed_input: str | None = None
-        self.speed = 1
-        self.paused = self.muted = self.journal = False
+        self.speed, self.muted = self.settings.speed, self.settings.muted
+        self.paused = self.journal = False
         self.scroll = 0
         self.mode = ""
         self.portrait_offset = 0
@@ -416,15 +404,24 @@ class View:
             return f"Hold  /  {order.anchor}"
         return "Advance"
 
+    @property
+    def journal_lines(self) -> list[str]:
+        return self.b.log if self.b.over else self.notes
+
     def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> str:
         b = self.b
         key = e.key if e.type == pg.KEYDOWN else None
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
         if e.type == pg.QUIT:
             return "quit"
+        if click and SKIRMISH_MENU.collidepoint(pos):
+            return "pause"
         if self.offer_end:
             if key == pg.K_RETURN or click and END_BUTTON.collidepoint(pos):
                 b.play(Command(b.actor, "end_battle"))
+                self.paths.clear()
+                self.orders.reconcile(b)
+                self.illuminate()
                 self.mode = ""
             elif key == pg.K_ESCAPE or click and PURSUE_BUTTON.collidepoint(pos):
                 self.pursuing = True
@@ -459,9 +456,10 @@ class View:
         if key == pg.K_l:
             self.journal = not self.journal
             self.scroll = 0
+            return ""
         if self.journal:
             if e.type == pg.MOUSEWHEEL:
-                self.scroll = max(0, min(len(self.notes) - 18, self.scroll + e.y * 3))
+                self.scroll = max(0, min(len(self.journal_lines) - 18, self.scroll + e.y * 3))
             return ""
         if click and self.inspect in b.living(0) and not b.over and self.mode != "move_mode":
             for job, box in ORDER_BUTTONS.items():
@@ -584,7 +582,7 @@ class View:
             return ""
         if self.delay or self.paused or self.automatic:
             return ""
-        action = KEYS.get(key) or (
+        action = self.settings.action(key) or (
             action_bar.at(pos, b.active.weapon == "Spear") if click else None
         )
         if action in ("guard", "wait", "wall", "rest"):
@@ -987,14 +985,15 @@ class View:
                 side=b.side[b.actor],
                 selected_action={"strike": 1, "skill": 2}.get(self.mode),
                 rows=rows,
+                settings=self.settings,
             )
         elif b.over and not self.delay:
             self.report()
         if self.journal:
             pg.draw.rect(s, INK, (90, 75, 1100, 570))
             text("BATTLE LOG    /    Wheel to scroll    /    L to close", 115, 89, 19, GOLD)
-            stop = len(self.notes) - self.scroll
-            for n, line in enumerate(self.notes[max(0, stop - 18) : stop]):
+            stop = len(self.journal_lines) - self.scroll
+            for n, line in enumerate(self.journal_lines[max(0, stop - 18) : stop]):
                 text(line, 115, 132 + n * 27, 15)
 
         if self.seed_input is not None:
@@ -1034,6 +1033,8 @@ class View:
                 accent = PAPER if box.collidepoint(mouse) else GOLD
                 pg.draw.rect(s, accent, box, 0 if primary else 1, border_radius=5)
                 text(label, *box.center, 18, INK if primary else accent, True)
+
+        menu_icon(s, SKIRMISH_MENU, mouse)
 
     def incoming_arrows(self, stop: Cell, plan: MovePreview) -> None:
         end = pg.Vector2(self.point(stop))
@@ -1179,7 +1180,7 @@ class View:
             text(line[:41], x, 327 + n * 23, 14, DIM)
         action_bar.stamina_bar(self.screen, f, x, 404, 344)
         text(
-            f"STA {f.stamina}/{f.max_stamina}   /   {f.fatigue.name}   /   T  Rest",
+            f"STA {f.stamina}/{f.max_stamina}   /   {f.fatigue.name}   /   {self.settings.shortcut(6)}  Rest",
             x,
             414,
             15,
@@ -1252,48 +1253,65 @@ class View:
         ):
             text(line, x, 467 + n * 24, 15)
 
+    def restart(self, seed: int) -> "View":
+        teams = tuple(
+            [
+                Fighter((0, 0), kind, weapon, suit, shield, callsign=name)
+                for name, kind, weapon, suit, shield in team
+            ]
+            for team in self.b.starting_kits
+        )
+        fresh = View(
+            Battle(seed, rosters=teams, preset=self.b.preset, tactics=self.b.tactics), self.settings
+        )
+        fresh.speed, fresh.muted = self.speed, self.muted
+        return fresh
+
     def report(self) -> None:
         s, b, text = self.screen, self.b, self.label
-        panel = pg.Rect(135, 43, 1010, 634)
+        result = b.results()
+        s.fill((62, 62, 62), special_flags=pg.BLEND_RGB_MULT)
+        panel = pg.Rect(113, 49, 1054, 637)
         pg.draw.rect(s, INK, panel, border_radius=8)
         pg.draw.rect(s, GOLD, panel, 2, border_radius=8)
+        text(result.outcome, 148, 56, 33, GOLD, title=True)
         text(
-            "Draw"
-            if b.round > 100 or not (b.living(0) or b.living(1))
-            else "Victory"
-            if b.living(0)
-            else "Defeat",
-            640,
-            90,
-            32,
-            GOLD,
-            True,
-            True,
+            f"{b.preset}    /    Seed {result.seed}    /    Round {result.rounds}",
+            465,
+            64,
+            18,
+            PAPER,
         )
-        for n, row in enumerate(
-            [("Fighter", "Outcome", "HP dealt", "Kills", "Condition")]
-            + [
-                (
-                    b.units[i].callsign,
-                    "Lost" if f.lost else "Survived" if f.hp else "Fallen",
-                    b.damage[i],
-                    b.kills[i],
-                    "Allowed to flee"
-                    if f.allowed_to_flee
-                    else "Routed off map"
-                    if f.lost
-                    else f.status or "-",
-                )
-                for i, f in enumerate(b.units)
-            ]
-        ):
-            for x, val in zip((217, 364, 535, 666, 750), row, strict=True):
-                text(val, x, 134 + n * 28, 16, DIM if not n else (BLUE, RED)[b.side[n - 1]])
+        columns = (150, 210, 402, 531, 607, 722, 810)
+        titles = ("ID", "Fighter", "Outcome", "HP", "HP dealt", "Kills", "Condition / final blow")
+        for x, title in zip(columns, titles, strict=True):
+            text(title, x, 106, 16, DIM)
+        y = 136
+        for side, name in enumerate(("Company", "Enemy")):
+            colour = (BLUE, RED)[side]
+            alive, dead, gone = result.counts(side)
+            pg.draw.rect(s, (48, 48, 45), (142, y, 996, 29))
+            text(name, 150, y + 3, 17, colour)
+            text(f"{alive} survived      {dead} fallen      {gone} lost", 402, y + 3, 16, PAPER)
+            y += 32
+            for row in result.rows:
+                if row.side != side:
+                    continue
+                detail = row.condition or "-"
+                if hit := row.fatal_hit:
+                    source = result.rows[hit.source] if hit.source is not None else None
+                    detail = f"{hit.cause} / #{source.id} {source.name}" if source else hit.cause
+                cells = (row.id, row.name, row.outcome, row.hp, row.damage, row.kills, detail)
+                for x, val in zip(columns, cells, strict=True):
+                    text(val, x, y, 16, colour if x in columns[:2] else PAPER)
+                y += 25
+            y += 10
+        pg.draw.line(s, GOLD, (142, 629), (1138, 629))
         text(
-            "R   Same seed      N   New field      L   Log      Tab   Squads",
+            "R   Same seed      N   Next seed      L   Full log      Tab   Squads",
             640,
-            636,
-            17,
+            655,
+            18,
             GOLD,
             True,
         )
@@ -1309,7 +1327,7 @@ def run(
 ) -> bool:
     clock = pg.time.Clock()
 
-    settings = settings or Settings()
+    settings = settings or Settings.load()
     setup = Setup(leader, from_title=from_title)
 
     index = 0
@@ -1317,11 +1335,7 @@ def run(
     tactical = False
 
     def create() -> View:
-        match = View(Battle(seed, rosters=setup.teams, preset=preset, tactics=tactical))
-        if settings:
-            match.muted = settings.muted
-            match.speed = settings.speed
-        return match
+        return View(Battle(seed, rosters=setup.teams, preset=preset, tactics=tactical), settings)
 
     view = setup
     while True:
@@ -1338,8 +1352,9 @@ def run(
             if e.type == pg.MOUSEMOTION and e.buttons[1]:
                 e.rel = (e.rel[0] * 1280 / max(1, area.w), e.rel[1] * 720 / max(1, area.h))
             result = view.handle(e, local(getattr(e, "pos", pg.mouse.get_pos())))
-            if result == "pause":
+            if isinstance(view, View):
                 settings.speed, settings.muted = view.speed, view.muted
+            if result == "pause":
                 if not pause_game(window, settings):
                     return False
                 view.speed, view.muted = settings.speed, settings.muted
@@ -1355,6 +1370,7 @@ def run(
                 tactical = view.tactics
                 seed, index, preset = view.seed, view.index, view.preset
                 view = create()
+                dt = 0
                 break
             if result == "back" and view is not setup:
                 view = setup
@@ -1366,11 +1382,10 @@ def run(
                     seed = int(view.seed_input or 0)
                 if result == "next":
                     seed += 1
-                muted = view.muted
-                view = create()
-                view.muted = muted
+                view = view.restart(seed)
+                dt = 0
                 break
-        if isinstance(view, View):
+        if isinstance(view, View) and dt:
             view.update(dt)
         view.draw(local(pg.mouse.get_pos()))
         window.fill("black")

@@ -17,6 +17,7 @@ from carrion.combat.gear import (
     Impact,
     mitigate,
 )
+from carrion.combat.results import Hit, Report, report
 
 Cell = tuple[int, int]
 BOARD = {(x, y) for y in range(16) for x in range(20)}
@@ -547,10 +548,16 @@ class Duel:
     external_turns: bool = False
 
     opener: int = field(init=False, default=0)
+    hits: list[Hit] = field(default_factory=list, init=False)
     interception: Cover | None = field(init=False, default=None)
 
     def deploy(self) -> None:
         self.opener = self.turn = opening_order(self.fighters, self.seed)[0]
+
+    def results(self) -> Report:
+        if not self.over:
+            raise ValueError("Duel still in progress")
+        return report(self.fighters, (0, 1), self.hits, self.round, self.seed)
 
     def __post_init__(self):
         self.rng = Random(self.seed)
@@ -670,6 +677,7 @@ class Duel:
         start = a.pos
         old_log = len(self.log)
         was_lost = b.dismembered
+        old_hp = a.hp, b.hp
         blocked = False
         damage = 0
         route = []
@@ -736,7 +744,7 @@ class Duel:
                 if hit.hp and b.hp:
                     injury = self.wound(a, b, special, protected)
                 damage = shot.raw
-                event += f"   |   {shot.raw} power   -{hit.shield} shield   -{hit.wear} armour   -{hit.hp} HP"
+                event += f"   |   {shot.raw} power   -{hit.shield} shield   -{hit.wear} armour   -{old_hp[1] - b.hp} HP"
                 if hit.shield and not b.shield:
                     event += "   Shield broken"
                 if hit.wear and not b.armour:
@@ -771,13 +779,22 @@ class Duel:
         if action in ("strike", "skill", "repelled", "intercepted") and self.impact:
             attacker, victim = (a, b) if action in ("strike", "skill") else (b, a)
             self.impact_morale(attacker, victim, blocked, b.dismembered and not was_lost, old_log)
+        if not self.external_turns:
+            if a.hp < old_hp[0]:
+                self.hits.append(Hit(self.round, 1 - i, i, "Spearwall", old_hp[0] - a.hp, not a.hp))
+            if b.hp < old_hp[1]:
+                cause = a.skill.name if action == "skill" else a.weapon
+                self.hits.append(Hit(self.round, i, 1 - i, cause, old_hp[1] - b.hp, not b.hp))
         if self.ap < 2 and not self.over and not self.external_turns:
             self.turn = 1 - i
             self.round += int(self.turn == self.opener)
+            if self.over:
+                return i, action, [start] + route, damage
             self.ap = b.activate(self.log)
             b.wall = False
             if b.bleeding:
                 b.hp = max(0, b.hp - 1)
+                self.hits.append(Hit(self.round, i, 1 - i, "Bleeding", 1, not b.hp))
                 b.bleeding -= 1
                 b.spirit(-3, "bleeding", self.log)
                 b.health_check(self.log)

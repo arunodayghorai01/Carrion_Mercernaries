@@ -6,7 +6,7 @@ Use the [roadmap](../ROADMAP.md) for milestone order, the [feature tracker](../d
 |---|---|---|---|---|
 | [BAT-02 · Preview a move](BAT-02.md) | v0.0.6 | Verified | Playtest movement previews and review cover selection | 2026-12-19 |
 | [AI-01 · Delegated orders](AI-01.md) | v0.0.7 | Verified | Playtest handoffs and protecting archers | 2026-12-19 |
-| [UX-01 · Battle release](UX-01.md) | v0.1.0-dev | In development | A4 restart and casualty reports, monitor A3 balance | 2026-12-20 |
+| [UX-01 · Battle release](UX-01.md) | v0.1.0-dev | In development | A5 device checks and A3 balance monitoring | 2026-12-20 |
 | [TAC-01 · Facing and formations](TAC-01.md) | v0.2.0 prototype | In development | Review Phase B formation trials and default criteria | 2026-12-20 |
 | [SIM-01 · Fatigue, Endurance & Resolve](SIM-01.md) | v0.0.4-dev | In development | Playtest opening order and fatigue pacing | 2026-12-19 |
 | [MAP-02 · Cover effectiveness](MAP-02.md) | v0.0.5 | In development | Review how often cover matters in live play | 2026-12-19 |

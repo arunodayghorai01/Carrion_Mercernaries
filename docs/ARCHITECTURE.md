@@ -1,6 +1,14 @@
 # Proposed architecture
 Code lives in src/carrion. The package directories reserve ownership. The duel remains the two-body resolver. combat/skirmish.py owns the roster, map, named random streams, commands and activation order. The skirmish uses Duel with external turns for one targeted interaction at a time. ui/skirmish.py owns playback, input and synthesized audio. The following sections describe the longer-term design.
 
+## Battle lifecycle and settings
+
+Duel.results() and Battle.results() return immutable combat.results.Report snapshots after termination. Match-local integer IDs identify both roster slots and Hit participants. Record actual HP removed at each hit, including individual tactical reactions and delayed bleeding. A fatal event records the source even if the attacker has subsequently died. The balance runner reconciles reports against simulation damage, kills and starting HP. Exits retain HP and award no kills.
+
+View.restart(seed) reconstructs fighters from starting kits and creates new simulation, orders and playback state. In duels new_duel builds fighters from the armoury with a fresh seed. After a skirmish the journal exposes the full simulation log. During combat the regular company view uses limited notes.
+
+ui.controls.Settings is shared by battle and pause menus. Explicit saves replace the user JSON file via a temporary file in the same directory. Defaults apply when absent or invalid. The schema holds muted and embers booleans, speed 1/2/4 and keys mapping seven action names to unique allowed Pygame key codes. Fixed number and navigation keys remain available. No save-game schema changed.
+
 ## Skirmish movement previews
 
 Pass a nonempty route from Battle.paths() to combat.awareness.preview(battle, path). MovePreview reports charged steps, spendable AP, stamina, fatigue, per-action blocking reasons (empty means affordable), attack reach, first reacting fighter ID and potential bow lines keyed by visible enemy ID. The projection copies the moving fighter, reuses Fighter.skill_budget and Fighter.wall_budget, and considers only currently known occupants. No combat rolls or commands are issued. Recompute when the active state changes. Actual movement resolves new contact, casualties and pushback.
