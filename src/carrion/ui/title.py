@@ -278,7 +278,7 @@ class Title:
             15,
             DIM,
         )
-        text("v0.0.7", 1160, 682, 15, IVORY)
+        text("v0.1.0-dev", 1160, 682, 15, IVORY)
 
 
 def pause_game(window: pg.Surface, settings: Settings) -> bool:

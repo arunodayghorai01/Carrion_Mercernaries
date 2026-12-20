@@ -7,6 +7,7 @@ from math import pi, sin
 import pygame as pg
 
 from carrion.ai.orders import Job, Orders
+from carrion.combat import tactics
 from carrion.combat.awareness import MovePreview, preview, wall_zones
 from carrion.combat.battlefield import Board, edge, ray, vision
 from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion, forecast
@@ -106,6 +107,7 @@ class View:
 
     def illuminate(self) -> None:
         b = self.b
+        self.shade: pg.Surface | None = None
         self.light = set(b.tiles) if self.spectator else b.visible(0)
         if not self.shown(self.inspect):
             self.inspect = next(iter(b.living(0)), 0)
@@ -165,6 +167,7 @@ class View:
         escape = b.escape_path() if b.active.routed else []
         seen = self.shown(c.actor)
         old = deepcopy(b.units)
+        old_links = tactics.links(b, {k for k in range(len(b.units)) if self.shown(k)})
         log_start = len(b.log)
         if not b.play(c):
             self.message = "Invalid action. Select a highlighted target."
@@ -230,6 +233,21 @@ class View:
                     if old[k].on_field and not unit.on_field and self.shown(k):
                         self.notes.append(unit.callsign + (" fled" if unit.lost else " fell"))
 
+        if b.tactics:
+            for k, kind, damage in b.reactions:
+                if self.shown(k) and self.shown(c.actor):
+                    updates.append(f"{b.units[k].callsign} / {kind} / -{damage} HP")
+            visible = {k for k in range(len(b.units)) if self.shown(k)}
+            for k in sorted(visible):
+                unit = b.units[k]
+                if unit.on_field and unit.disrupted and not old[k].disrupted:
+                    updates.append(f"{unit.callsign} / Rear hit / Disrupted")
+            current = tactics.links(b, visible)
+            for pair, kind in old_links.items():
+                if current.get(pair) != kind and visible.issuperset(pair):
+                    updates.append(
+                        f"{kind} broken / {b.units[pair[0]].callsign} + {b.units[pair[1]].callsign}"
+                    )
         if c.actor in self.orders.jobs and not old[c.actor].routed:
             reason = self.orders.reasons.get(c.actor)
             if reason:
@@ -339,6 +357,7 @@ class View:
                 pg.draw.line(s, GOLD, (x - 3, 11), (x - 3, 79), 2)
 
     def refresh(self) -> None:
+        self.shade = None
         self.camera.clamp_ip(FULL)
         pg.transform.smoothscale(self.world.subsurface(self.camera), FIELD.size, self.board)
 
@@ -533,6 +552,31 @@ class View:
             return ""
         if self.mode == "protect":
             return ""
+        if b.tactics and not (self.paused or self.automatic or self.delay):
+            if key == pg.K_q:
+                self.mode = "" if self.mode == "pivot" or b.active.wall else "pivot"
+                self.message = (
+                    "Braced / cannot turn"
+                    if b.active.wall
+                    else "Choose facing"
+                    if self.mode
+                    else "Cancelled"
+                )
+                return ""
+            if self.mode == "pivot":
+                cell = self.pick(pos) if click else None
+                if cell and cell != b.active.pos:
+                    index = tactics.direction(b.active.pos, cell)
+                elif key and pg.K_1 <= key <= pg.K_6:
+                    index = key - pg.K_1
+                else:
+                    return ""
+                if index != b.active.facing:
+                    self.issue(Command(b.actor, "pivot", cell=tactics.ring(b.active.pos)[index]))
+                else:
+                    self.mode = ""
+                    self.message = "Already facing that way"
+                return ""
         target = self.target(pos) if click else None
         if target is not None and (not self.mode or target not in b.enemies or pos[1] < 90):
             self.inspect = target
@@ -669,14 +713,15 @@ class View:
         s.blit(self.board, FIELD)
         s.set_clip(FIELD)
         if len(self.light) < len(b.tiles) and not b.over:
-            shade = pg.Surface(s.get_size(), pg.SRCALPHA)
-            for p in b.tiles.keys() - self.light:
-                pg.draw.polygon(
-                    shade,
-                    (8, 14, 24, 133),
-                    [project(q, self.camera) for q in terrain.hexagon(p, 1.04, b.tiles)],
-                )
-            s.blit(shade, (0, 0))
+            if self.shade is None:
+                self.shade = pg.Surface(s.get_size(), pg.SRCALPHA)
+                for p in b.tiles.keys() - self.light:
+                    pg.draw.polygon(
+                        self.shade,
+                        (8, 14, 24, 133),
+                        [project(q, self.camera) for q in terrain.hexagon(p, 1.04, b.tiles)],
+                    )
+            s.blit(self.shade, (0, 0))
         phase = 1 - self.delay / self.duration if self.duration else 1
         hover = self.target(mouse)
         cell = self.pick(mouse)
@@ -733,6 +778,23 @@ class View:
             hint = f"{terrain_name}    /    {cost(b.active.pos, travelled, b.tiles)} AP    /    {b.active.stamina - plan.stamina} STA"
             if plan.wall is not None:
                 hint += "    /    To first Spearwall only"
+        if b.tactics and ready and self.mode == "pivot":
+            arc = (
+                tactics.direction(b.active.pos, cell)
+                if cell and cell != b.active.pos
+                else b.active.facing
+            )
+            hint = f"Turn {tactics.DIRECTIONS[arc]}   /   1 AP   /   Click a direction or press 1 E  2 SE  3 SW  4 W  5 NW  6 NE"
+        if plan and (risks := tactics.risks(b, travelled)):
+            n, k = risks[0]
+            hint += (
+                f"   /   Opportunity on step {n} from {b.units[k].callsign} (+{len(risks) - 1})"
+                if len(risks) > 1
+                else f"   /   Opportunity on step {n} from {b.units[k].callsign}"
+            )
+            for step, reactor in risks:
+                pg.draw.polygon(s, RED, self.hexagon(b.units[reactor].pos), 3)
+                pg.draw.circle(s, RED, self.point(path[step - 1]), 7, 2)
         if self.mode == "protect":
             hint = "Choose an ally on the field or in the turn queue    /    Right-click to cancel"
             for k in b.living(0):
@@ -762,6 +824,13 @@ class View:
         self.draw_queue(mouse, phase)
         s.set_clip(FIELD)
         scale = self.zoom**0.76
+        if b.tactics and not self.delay:
+            visible = {k for k in range(len(b.units)) if self.shown(k)}
+            for (left, right), kind in tactics.links(b, visible).items():
+                start = pg.Vector2(self.point(b.units[left].pos)) + pg.Vector2(0, 19 * scale)
+                end = pg.Vector2(self.point(b.units[right].pos)) + pg.Vector2(0, 19 * scale)
+                pg.draw.line(s, INK, start, end, 7)
+                pg.draw.line(s, GOLD if kind == "Spear Line" else BLUE, start, end, 4)
         for i in sorted(
             range(len(b.units)), key=lambda k: (bool(b.units[k].hp), b.units[k].pos[1])
         ):
@@ -810,6 +879,7 @@ class View:
                     old if dying else f,
                     self.breath_time if f.fatigue.ap <= 6 else phase,
                     old.pos != f.pos and phase < 1,
+                    heading=pg.Vector2(1, 0).rotate(60 * f.facing) if b.tactics else None,
                 ),
                 (round(49 * scale),) * 2,
             )
@@ -830,6 +900,17 @@ class View:
                     )
                 ),
             )
+            if f.on_field and b.tactics:
+                facing = f.facing
+                choosing = i == b.actor and self.mode == "pivot" and ready
+                if choosing and cell and cell != f.pos:
+                    facing = tactics.direction(f.pos, cell)
+                d = pg.Vector2(1, 0).rotate(60 * facing)
+                d.y *= 0.72
+                tip = pg.Vector2(x, y) + d * 23 * scale
+                points = [tip, tip - d.rotate(32) * 11 * scale, tip - d.rotate(-32) * 11 * scale]
+                pg.draw.polygon(s, GOLD if choosing else (BLUE, RED)[b.side[i]], points)
+                pg.draw.polygon(s, INK, points, 1)
             if f.routed:
                 text("ROUTED", x, y - 38, 13, PAPER, True)
             if f.on_field:
@@ -870,7 +951,7 @@ class View:
                 hint = (
                     f"{b.units[j].callsign}  /  {b.active.skill.ap if special else 4} AP  /  {b.active.effort(self.mode)} STA  /  "
                     + (
-                        shot.summary()
+                        ((shot.approach.label() + "  /  ") if b.tactics else "") + shot.summary()
                         if b.allowed(j, special)
                         else "Line blocked or beyond vision"
                         if not b.clear_attack(j)
@@ -1022,7 +1103,15 @@ class View:
             text(f"Spearwall at step {plan.steps}  /  Possible push", x, 557, 16, RED)
             text("Further movement needs a new order", x, 582, 15, DIM)
         else:
-            text("New contact can interrupt movement", x, 557, 15, DIM)
+            text(
+                "Reactions or contact can interrupt"
+                if b.tactics
+                else "New contact can interrupt movement",
+                x,
+                557,
+                15,
+                DIM,
+            )
             text("Click to move     Right-click to cancel", x, 582, 15)
 
     def sidebar(self, cell: Cell | None, plan: MovePreview | None = None) -> None:
@@ -1079,7 +1168,14 @@ class View:
             295,
             15,
         )
-        for n, line in enumerate(self.notes[-3:]):
+        if b.tactics:
+            visible = {k for k in range(len(b.units)) if self.shown(k)}
+            formations = {
+                kind for pair, kind in tactics.links(b, visible).items() if self.inspect in pair
+            }
+            status = "Disrupted" if f.disrupted else " + ".join(sorted(formations)) or "Unlinked"
+            text(f"Q  Turn   /   {tactics.DIRECTIONS[f.facing]}   /   {status}", x, 371, 15, GOLD)
+        for n, line in enumerate(self.notes[-2 if b.tactics else -3 :]):
             text(line[:41], x, 327 + n * 23, 14, DIM)
         action_bar.stamina_bar(self.screen, f, x, 404, 344)
         text(
@@ -1218,9 +1314,10 @@ def run(
 
     index = 0
     preset = "Classic"
+    tactical = False
 
     def create() -> View:
-        match = View(Battle(seed, rosters=setup.teams, preset=preset))
+        match = View(Battle(seed, rosters=setup.teams, preset=preset, tactics=tactical))
         if settings:
             match.muted = settings.muted
             match.speed = settings.speed
@@ -1255,6 +1352,7 @@ def run(
                 view = Selection(seed, index)
                 break
             if result == "deploy":
+                tactical = view.tactics
                 seed, index, preset = view.seed, view.index, view.preset
                 view = create()
                 break

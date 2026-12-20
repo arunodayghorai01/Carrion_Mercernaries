@@ -4,6 +4,10 @@
 
 ## Priorities
 
+A1 and A2 are playable in development. [Matched battles](docs/BATTLE_BASELINE.md#a1-and-a2-comparison) show better positioning but more deaths. Review casualties and Rest use before accepting the balance changes.
+
+The [Phase A plan](plans/UX-01.md) covers standard battle AI, stamina and release checks. The [Phase B plan](plans/TAC-01.md) uses those results to evaluate formation bonuses, coordinated reactions and whether Tactics should become the default. The proposed bonuses remain unimplemented.
+
 1. **Playtest MAP-02.** Review [cover frequency](plans/MAP-02.md) on each seeded map and check targeting markers in crowded battles. The [v0.0.7 release notes](CHANGELOG.md) list current limitations.
 2. **Playtest SIM-01.** Review [Fatigue, Endurance & Resolve](plans/SIM-01.md) for fatigue pacing, fixed opening initiative and Rest balance. See [all plans](plans/README.md).
 3. **Prepare v0.1.** Complete the live battle, balance and hardware checks below. Release sign-off is open.
@@ -17,7 +21,7 @@
 | v0.1.0 | [Battle release, balancing and optimisation](plans/UX-01.md) | Complete the [release checklist](#v01-release-checklist) with live controls, audio and performance evidence. |
 | v0.2.0 | [Facing, flanking, formations and reactions](plans/TAC-01.md) | Verify directional shields, interrupted movement and formation breakage. |
 
-The current source release is v0.0.7. Later versions remain proposals.
+The current source release is v0.0.7. Local v0.1.0-dev includes [baseline results](docs/BATTLE_BASELINE.md) and the optional v0.2.0 skirmish prototype. Release sign-off remains open.
 
 ## Current build
 
@@ -58,7 +62,7 @@ Confirmed rules for MAP-02: ruined houses are inaccessible, fences cannot be vau
 
 - [ ] **SIM-01 playtest.** Both modes now use stamina, gear load, recovery, AI rest decisions and Resolve-based initiative. Check pacing and exhaustion in live battles.
 - [ ] **6v8 playtest.** Finish and restart offline in direct and spectator modes. Switch control between actions. Check pause, speed changes and both pursuit choices for duplicate damage or leftover effects.
-- [ ] **Balance.** Run mirrored squads, swap deployment sides and record wins, stalls and failing seeds before changing combat values.
+- [x] **Balance baseline.** [150 autonomous battles](docs/BATTLE_BASELINE.md) completed across five maps without stalls, rejections or caps. Tuning remains open.
 - [ ] **Hardware.** Check live input at 1280 x 720 and 800 x 450, audio with and without a device, and frame times at 1920 x 1080. Record results in [log.md](log.md).
 - [ ] **Scope.** Confirm the v0.1.0 release format and hardware targets. Flanking is planned for v0.2.0 and personality remains with MEM-01.
 

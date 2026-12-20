@@ -15,6 +15,8 @@ class Selection:
     def __init__(self, seed: int, index: int = 0):
         self.screen = pg.Surface((1280, 720))
         self.seed = seed
+        self.tactics = False
+        self.toggle = pg.Rect(694, 620, 217, 54)
         self.index = index
         self.boxes = [pg.Rect(54, 146 + i * 59, 302, 50) for i in range(len(MODES))]
         self.buttons = [
@@ -37,6 +39,8 @@ class Selection:
             return "quit"
         key = getattr(e, "key", None)
         if e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
+            if self.toggle.collidepoint(pos):
+                key = pg.K_F2
             for i, box in enumerate(self.boxes):
                 if box.collidepoint(pos):
                     self.index = i
@@ -45,6 +49,8 @@ class Selection:
             for box, k in zip(self.buttons, (pg.K_TAB, pg.K_n, pg.K_RETURN), strict=True):
                 if box.collidepoint(pos):
                     key = k
+        if key == pg.K_F2:
+            self.tactics = not self.tactics
         if key in (pg.K_ESCAPE, pg.K_TAB):
             return "back"
         if key == pg.K_RETURN:
@@ -64,6 +70,16 @@ class Selection:
         def label(value, x, y, size, col=PAPER):
             s.blit(pg.font.SysFont("georgia", size).render(value, True, col), (x, y))
 
+        pg.draw.rect(s, GOLD if self.tactics else (45, 42, 35), self.toggle)
+        label(
+            "Tactics   [F2]   " + ("ON" if self.tactics else "OFF"),
+            708,
+            632,
+            20,
+            INK if self.tactics else PAPER,
+        )
+        if self.tactics:
+            label("Experimental   /   Facing, flanks, formations and reactions", 412, 48, 18, GOLD)
         label("Choose battlefield", 54, 41, 38, GOLD)
         label("SKIRMISH    /    DEPLOYMENT", 55, 101, 15)
         label(self.preset, 412, 88, 25)

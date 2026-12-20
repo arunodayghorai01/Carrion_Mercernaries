@@ -73,6 +73,26 @@ class Cover:
 
 
 @dataclass(frozen=True)
+class Approach:
+    name: str
+    power_percent: int
+    melee_aim: int
+    morale_loss: int
+    morale_gain: int
+
+    def label(self) -> str:
+        if not self.morale_loss:
+            return self.name
+        effect = " / Disrupt" if self == REAR else ""
+        return f"{self.name} x{self.power_percent / 100:g} / Extra morale on wound -{self.morale_loss} foe +{self.morale_gain} self{effect}"
+
+
+FRONT = Approach("Front", 100, 0, 0, 0)
+SIDE = Approach("Side", 115, 5, 5, 2)
+REAR = Approach("Rear", 150, 10, 15, 5)
+
+
+@dataclass(frozen=True)
 class Forecast:
     hit: int
     block: int
@@ -81,6 +101,7 @@ class Forecast:
     blocked: Impact
     cover: Cover = Cover()
     prevented: int = 0
+    approach: Approach = FRONT
 
     def intercepted(self, roll: int) -> bool:
         return self.hit < roll <= self.hit + self.prevented

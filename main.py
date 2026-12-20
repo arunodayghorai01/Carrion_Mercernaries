@@ -51,7 +51,7 @@ MUTED = (175, 175, 155)
 def run():
     pg.init()
     window = pg.display.set_mode((1152, 648), pg.RESIZABLE)
-    pg.display.set_caption("The Carrion Company  |  v0.0.7")
+    pg.display.set_caption("The Carrion Company  |  v0.1.0-dev")
     screen = pg.Surface((1280, 720))
     hud = screen
     field = landscape()

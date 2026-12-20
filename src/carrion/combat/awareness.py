@@ -1,12 +1,17 @@
 """Read-only skirmish projections using the active side's current knowledge."""
 
+from __future__ import annotations
+
 from copy import copy
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from carrion.combat.battlefield import Board, vision
 from carrion.combat.duel import Cell, adjacent, cost, distance, exertion, routes
 from carrion.combat.gear import Cover
-from carrion.combat.skirmish import Battle
+
+if TYPE_CHECKING:
+    from carrion.combat.skirmish import Battle
 
 
 @dataclass(frozen=True)
@@ -26,6 +31,11 @@ def incoming(b: Battle, cell: Cell) -> dict[int, Cover]:
     side = b.side[b.actor]
     known = b.known(side)
     occupied = {b.units[k].pos for k in b.living(side) + known if k != b.actor}
+    return bow_lines(b, cell, known, occupied)
+
+
+def bow_lines(b: Battle, cell: Cell, known: list[int], occupied: set[Cell]) -> dict[int, Cover]:
+    """Reuse the same visible occupants across candidate hexes within a decision."""
     shots = {}
     for k in known:
         f = b.units[k]
@@ -72,7 +82,9 @@ def preview(b: Battle, path: list[Cell]) -> MovePreview:
     if ap == 1:
         side = b.side[b.actor]
         occupied = {b.units[k].pos for k in b.living(side) + b.known(side) if k != b.actor}
-        if not isinstance(b.tiles, Board) or len(routes(moved, b.tiles, occupied, 1)) <= 1:
+        if not b.tactics and (
+            not isinstance(b.tiles, Board) or len(routes(moved, b.tiles, occupied, 1)) <= 1
+        ):
             ap = 0
     strike = "Needs 4 AP" if ap < 4 else moved.stamina_block("strike")
     skill = moved.skill_budget(ap, b.round)

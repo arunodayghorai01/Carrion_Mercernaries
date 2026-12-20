@@ -2,6 +2,29 @@
 
 The fixed board uses odd-row offsets. Deployment initiative determines who acts first. Each activation starts with up to 8 AP and ends on wait, rest, guard or fewer than 2 AP. Guard costs 2 AP and ends the turn. It reduces the next successful hit by up to 3 before expiring on the next activation. The duel ends on death or after 100 rounds.
 
+## Experimental skirmish tactics
+
+Enable Tactics with F2 at battlefield selection. Duels and standard skirmishes retain their existing rules.
+
+Six directions run clockwise from east. The final incoming edge determines which side of the defender an attack reaches. The values below apply in Tactics mode only.
+
+| Approach | Hexes | Melee aim | Shield block | Base power | Extra defender morale | Extra attacker morale |
+|---|---:|---:|---|---:|---:|---:|
+| Front | 3 | Unchanged | Full | 1.00x | 0 | 0 |
+| Side | 2 | +5 points | Half | 1.15x | -5 | +2 |
+| Rear | 1 | +10 points | None | 1.50x | -15 | +5 |
+
+Normal strikes, skills, arrows and reactions use these power and morale values. Bows keep their own accuracy and cover rules. Spearwall retains its fixed hit and push rolls. Multiply weapon and skill power by the directional and elevation factors together, then round once to the nearest integer with halves up. Woods, guard, fatigue, shield absorption and armour still apply. A downhill rear strike with a 4-power sword has 4 x 1.5 x 1.5 = 9 power before mitigation.
+
+Only HP damage earns the extra morale changes. A side wound normally costs the defender 13 morale and gives the attacker 6. A rear wound normally costs 23 and gives 9. These totals include the usual -8 and +4 for wounding. Other events such as armour breaking and the 0 to 100 morale limits still apply. Misses and hits fully absorbed by a shield give no directional morale change.
+
+A rear wound disrupts a surviving defender until the start of their next activation. All their Shield Wall and Spear Line links break immediately. An individual brace remains active. Links can form again only if the usual facing, adjacency, equipment and stance requirements still hold. Repeated hits do not extend the effect past the next activation.
+
+- Movement faces the step taken. Deliberate strikes face their target. Being hit or pushed does not turn the defender. Q previews a 1 AP pivot. Braced fighters cannot pivot. A spare AP remains spendable on turning.
+- Voluntarily leaving adjacency can trigger one normal melee strike per eligible enemy between their activations. Resolve in initiative order before the step. Spend normal strike stamina and no AP. Bows, routed units, spent reactors, fences and insufficient stamina exclude reactions. Death or routing stops the departure. Forced pushes and fleeing do not provoke opportunity strikes.
+- Spearwall still checks all approaches on entry. Overlapping walls react in initiative order until displacement, death or routing. Movement is charged once. A reaction risk preview uses visible contacts and assumes survival.
+- Adjacent aligned allies with intact shields form Shield Wall. A braced spear pair forms Spear Line instead. Turning, separating, routing, death, broken equipment and lost stances can disrupt a link. The UI reports broken links. Links currently influence AI positioning without a stat bonus.
+
 ## Terrain
 Water is low, grass, woods and mud are level, and ridge is high. Rocks and occupied tiles block movement. For each step pay the destination cost (water 4, grass 2, others 3), doubled once for any climb. The route preview uses the cheapest total AP. The AI prefers higher expected damage among equally cheap attack positions.
 

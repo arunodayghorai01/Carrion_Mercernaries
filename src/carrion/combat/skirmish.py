@@ -4,7 +4,9 @@ from copy import copy
 from dataclasses import dataclass
 from random import Random
 
+from carrion.ai.positioning import defensive_move, exposure, firing_lane
 from carrion.combat import battlefield
+from carrion.combat import tactics as tactical
 from carrion.combat.battlefield import Board, generate_field, vision
 from carrion.combat.duel import (
     BOARD,
@@ -89,7 +91,10 @@ class Battle:
         *,
         rosters: Rosters | None = None,
         preset: str = "Classic",
+        tactics: bool = False,
     ):
+        self.tactics = tactics
+        self.reactions: list[tuple[int, str, int]] = []
         self.seed = seed
         self.tiles, left, right = (
             generate(seed) if preset == "Classic" else generate_field(seed, preset)
@@ -128,6 +133,8 @@ class Battle:
                 f = Fighter((left, right)[side][rank], src.kind, src.weapon, src.suit, src.offhand)
                 f.callsign = src.callsign or NAMES[side][rank]
                 f.tactical = True
+                if tactics:
+                    f.facing = 3 * side
                 self.units.append(f)
                 self.side.append(side)
         self.order = opening_order(self.units, seed)
@@ -139,6 +146,8 @@ class Battle:
         self.bleeder: dict[int, int] = {}
         self.log: list[str] = []
         self.commands: list[Command] = []
+        self.visited: set[Cell] = set()
+        self.last_origin: dict[int, Cell] = {}
         self.focus: dict[int, int] = {}
 
     def visible(self, side: int) -> set[Cell]:
@@ -330,6 +339,7 @@ class Battle:
         self.resolve_routes()
 
     def advance(self) -> None:
+        self.visited.clear()
         while not self.over:
             self.actor = self.order[(self.order.index(self.actor) + 1) % len(self.order)]
             i = self.actor
@@ -341,6 +351,7 @@ class Battle:
             if not f.on_field:
                 continue
             f.guard = f.wall = False
+            f.reacted = False
             if f.bleeding:
                 f.hp -= 1
                 f.bleeding -= 1
@@ -369,7 +380,7 @@ class Battle:
             return False
         a = self.active
         action = c.action
-        if (c.cell is not None) != (action == "move") or (c.target is not None) != (
+        if (c.cell is not None) != (action in ("move", "pivot")) or (c.target is not None) != (
             action in ("strike", "skill")
         ):
             return False
@@ -391,6 +402,16 @@ class Battle:
             if c.target is None or not self.allowed(c.target, action == "skill"):
                 return False
             j = c.target
+        elif action == "pivot":
+            if (
+                not self.tactics
+                or self.ap[i] < 1
+                or a.wall
+                or c.cell not in tactical.ring(a.pos)
+                or tactical.direction(a.pos, c.cell) == a.facing
+            ):
+                return False
+            j = self.enemies[0]
         elif action in ("move", "guard", "wall", "wait", "rest"):
             j = self.enemies[0]
         else:
@@ -398,14 +419,24 @@ class Battle:
         previous = [f.hp for f in self.units]
         known_before = set(self.known(self.side[i]))
         if action == "move":
+            origin = a.pos
             path = escape if escaping else self.paths().get(c.cell)
             if not path:
                 return False
+            self.reactions = []
             for step in path:
                 if any(f.on_field and f.pos == step for f in self.units):
                     if step == path[0]:
                         return False
                     break
+                if self.tactics:
+                    stop = tactical.move_step(self, step)
+                    if stop is not None:
+                        j = stop
+                    g = self.pair(j)
+                    if stop is not None or set(self.known(self.side[i])) - known_before:
+                        break
+                    continue
                 j = next(
                     (
                         k
@@ -428,12 +459,23 @@ class Battle:
                     isinstance(self.tiles, Board) and set(self.known(self.side[i])) - known_before
                 ):
                     break
+            self.visited.add(origin)
+            self.last_origin[i] = origin
+        elif action == "pivot":
+            g = self.pair(j)
+            a.facing = tactical.direction(a.pos, c.cell)
+            self.ap[i] -= 1
+            self.reactions = []
+            self.log.append(f"{a.callsign} turned {tactical.DIRECTIONS[a.facing]}")
         else:
             g = self.pair(j)
             before = self.units[j].bleeding
             if not g.play(action):
                 return False
+            self.reactions = []
             self.ap[i] = g.ap
+            if self.tactics and action in ("strike", "skill"):
+                a.facing = tactical.direction(a.pos, self.units[j].pos)
             if self.units[j].bleeding > before or (
                 self.units[j].bleeding == 3
                 and g.impact
@@ -466,12 +508,16 @@ class Battle:
         )
         for victim, killer in ((i, j), (j, i)):
             lost = previous[victim] - self.units[victim].hp
-            self.damage[killer] += lost
+            if not (self.tactics and action == "move"):
+                self.damage[killer] += lost
             if lost and not self.units[victim].hp:
                 self.casualty(victim, killer)
         self.check_lines()
         road_step = self.ap[i] == 1 and isinstance(self.tiles, Board) and len(self.paths()) > 1
-        if not self.over and (not a.on_field or (self.ap[i] < 2 and not road_step) or escaping):
+        pivot_left = self.tactics and self.ap[i] == 1 and not a.wall and not a.routed
+        if not self.over and (
+            not a.on_field or (self.ap[i] < 2 and not road_step and not pivot_left) or escaping
+        ):
             self.ap[i] = 0
             self.advance()
         return True
@@ -511,6 +557,10 @@ class Battle:
             return Command(self.actor, "move", cell=path[-1])
         return Command(self.actor, "wait")
 
+    def safe_approach(self, path: list[Cell]) -> bool:
+        """Do not undo a move this activation or provoke a known free attack."""
+        return self.visited.isdisjoint(path) and not tactical.risks(self, path)
+
     def better_angle(self, j: int, special: bool) -> Cell | None:
         """Take one safe step only if the same shot remains affordable and improves."""
         a, target = self.active, self.units[j]
@@ -520,7 +570,7 @@ class Battle:
         ap = a.skill.ap if special else 4
         action = "skill" if special else "strike"
         minimum, reach = (a.skill.minimum, a.skill.reach) if special else (1, a.arm.reach)
-        best = (current.hit, 0)
+        best = (tactical.attack_value(current, target) if self.tactics else current.hit, 0)
         choice = None
         for pos in sorted(adjacent(a.pos, self.tiles)):
             travel = cost(a.pos, [pos], self.tiles)
@@ -536,17 +586,109 @@ class Battle:
             if moved.stamina_block(action):
                 continue
             shot = forecast(moved, target, pos, skill=special, tiles=self.tiles)
-            score = (shot.hit, -travel)
+            score = (tactical.attack_value(shot, target) if self.tactics else shot.hit, -travel)
             if (
                 shot.cover.penalty < current.cover.penalty
                 and score > best
+                and self.safe_approach([pos])
                 and self.paths(True).get(pos) == [pos]
                 and self.paths().get(pos) == [pos]
             ):
                 best, choice = score, pos
         return choice
 
+    def standard_attack(self, targets: list[int]) -> Command | None:
+        i, a = self.actor, self.active
+        for j in targets:
+            options = [special for special in (False, True) if self.allowed(j, special)]
+            if options:
+
+                def score(special: bool, j: int = j) -> float:
+                    hit = forecast(a, self.units[j], skill=special, tiles=self.tiles)
+                    price = a.effort("skill" if special else "strike")
+                    return hit.hit * (hit.normal.hp + hit.normal.wear / 4 + 1) - price * (
+                        3 if a.fatigue.ap < 8 else 1
+                    )
+
+                special = max(options, key=score)
+                return Command(i, "skill" if special else "strike", j)
+        return None
+
+    def tactical_attack(self, targets: list[int]) -> Command | None:
+        """Rank legal attacks against visible enemies for both enemy and delegated AI."""
+        linked = {k for pair in tactical.links(self, set(targets)) for k in pair}
+        choices = []
+        for j in targets:
+            for special in (False, True):
+                if not self.allowed(j, special):
+                    continue
+                action = "skill" if special else "strike"
+                shot = forecast(self.active, self.units[j], skill=special, tiles=self.tiles)
+                score = tactical.attack_value(shot, self.units[j], j in linked)
+                price = self.active.effort(action)
+                score -= price * (0.03 if self.active.fatigue.ap < 8 else 0.01)
+                choices.append((score, -j, special))
+        if not choices:
+            return None
+        _, neg, special = max(choices)
+        return Command(self.actor, "skill" if special else "strike", -neg)
+
     def decide(self) -> Command:
+        command = self.autonomous()
+        return self.tactical_choice(command) if self.tactics else command
+
+    def tactical_choice(self, command: Command, *, keep_post: bool = False) -> Command:
+        """Face approaching threats or spend surplus AP to outflank a defender."""
+        a, i = self.active, self.actor
+        if not self.tactics or a.routed or a.wall:
+            return command
+        known = self.known(self.side[i])
+        if command.action in ("guard", "wait", "wall") and known:
+            threat = min(known, key=lambda j: distance(a.pos, self.units[j].pos))
+            pos = self.units[threat].pos
+            reserve = {"guard": 2, "wait": 0, "wall": 6}[command.action]
+            if self.ap[i] > reserve and tactical.angle(pos, a) != "Front":
+                return Command(
+                    i, "pivot", cell=tactical.ring(a.pos)[tactical.direction(a.pos, pos)]
+                )
+        if keep_post or command.action not in ("strike", "skill") or a.weapon == "Bow":
+            return command
+        j = command.target
+        target = self.units[j]
+        if tactical.angle(a.pos, target) == "Rear":
+            return command
+        from carrion.combat.awareness import preview
+
+        skill = command.action == "skill"
+        minimum, reach = (a.skill.minimum, a.skill.reach) if skill else (1, a.arm.reach)
+        direct = forecast(a, target, skill=skill, tiles=self.tiles)
+        linked = any(i in pair for pair in tactical.links(self, set(self.living(self.side[i]))))
+        enemy_linked = any(j in pair for pair in tactical.links(self, set(known)))
+        best = tactical.attack_value(direct, target, enemy_linked) + (0.5 if linked else 0)
+        result = command
+        for p, path in self.paths().items():
+            if (
+                not path
+                or not minimum <= distance(p, target.pos) <= reach
+                or tactical.angle(p, target) == "Front"
+            ):
+                continue
+            if not self.clear_attack(j, p) or not self.safe_approach(path):
+                continue
+            plan = preview(self, path)
+            if plan.wall is not None or plan.actions[a.skill.name if skill else "Strike"]:
+                continue
+            moved = copy(a)
+            moved.stamina = plan.stamina
+            score = tactical.attack_value(
+                forecast(moved, target, p, skill=skill, tiles=self.tiles), target, enemy_linked
+            ) - 0.25 * (self.ap[i] - plan.ap)
+            if score > best:
+                best = score
+                result = Command(i, "move", cell=p)
+        return result
+
+    def autonomous(self) -> Command:
         i = self.actor
         a = self.active
         if a.routed:
@@ -574,17 +716,6 @@ class Battle:
             targets.sort(
                 key=lambda j: priority(j) + self.tiles.cover(a.pos, self.units[j].pos).penalty // 5
             )
-        archers = [self.units[j] for j in targets if self.units[j].weapon == "Bow"]
-
-        def protection(p: Cell) -> int:
-            if not isinstance(self.tiles, Board):
-                return 0
-            return sum(
-                self.tiles.cover(enemy.pos, p).penalty
-                for enemy in archers
-                if distance(enemy.pos, p) <= enemy.skill.reach and self.tiles.clear(enemy.pos, p)
-            )
-
         if isinstance(self.tiles, Board) and not targets:
             if a.wall:
                 return Command(i, "wait")
@@ -611,23 +742,17 @@ class Battle:
                 if (
                     cost(a.pos, paths[p], self.tiles) <= self.ap[i]
                     and self.paths().get(p) == paths[p]
+                    and self.safe_approach(paths[p])
                 ):
                     return Command(i, "move", cell=p)
             return Command(i, "guard" if self.ap[i] >= 2 else "wait")
-        if archers and isinstance(self.tiles, Board) and a.hp * 2 <= a.stats.hp and not a.wall:
-            here = protection(a.pos)
-            choices = [
-                p
-                for p, path in self.paths(True).items()
-                if len(path) == 1
-                and protection(p) > here
-                and self.paths().get(p) == path
-                and all(distance(p, self.units[k].pos) > 1 for k in targets)
-            ]
-            if choices:
-                return Command(i, "move", cell=max(choices, key=protection))
+        choice = self.tactical_attack(targets) if self.tactics else self.standard_attack(targets)
+        if (post := defensive_move(self, targets, choice)) is not None:
+            return Command(i, "move", cell=post)
         if (
             a.weapon == "Bow"
+            and not isinstance(self.tiles, Board)
+            and not self.visited
             and self.ap[i] >= 6
             and min(distance(a.pos, self.units[j].pos) for j in targets) == 1
         ):
@@ -635,7 +760,9 @@ class Battle:
             candidates = [
                 p
                 for p, path in safe.items()
-                if cost(a.pos, path, self.tiles) <= self.ap[i] - 4 and self.paths().get(p) == path
+                if cost(a.pos, path, self.tiles) <= self.ap[i] - 4
+                and self.paths().get(p) == path
+                and not tactical.risks(self, path)
             ]
 
             def gap(p: Cell) -> int:
@@ -643,35 +770,23 @@ class Battle:
 
             if candidates and gap(dest := max(candidates, key=gap)) > 1:
                 return Command(i, "move", cell=dest)
-        for j in targets:
-            options = [special for special in (False, True) if self.allowed(j, special)]
-            if options:
-
-                def score(special: bool, j: int = j) -> float:
-                    hit = forecast(a, self.units[j], skill=special, tiles=self.tiles)
-                    price = a.effort("skill" if special else "strike")
-                    return hit.hit * (hit.normal.hp + hit.normal.wear / 4 + 1) - price * (
-                        3 if a.fatigue.ap < 8 else 1
-                    )
-
-                special = max(options, key=score)
-                if (
-                    a.weapon == "Bow"
-                    and isinstance(self.tiles, Board)
-                    and (dest := self.better_angle(j, special)) is not None
-                ):
+        if choice is not None:
+            if not self.visited and a.weapon == "Bow" and isinstance(self.tiles, Board):
+                dest = self.better_angle(choice.target, choice.action == "skill")
+                if dest is not None:
                     return Command(i, "move", cell=dest)
-                return Command(i, "skill" if special else "strike", j)
+            return choice
         target = self.units[targets[0]]
-        ally = min(
+        ally_id = min(
             (
-                self.units[k]
+                k
                 for k in self.living(self.side[i])
-                if k != i and self.units[k].weapon == "Bow"
+                if k != i and self.units[k].weapon == "Bow" and not self.units[k].routed
             ),
-            key=lambda f: distance(f.pos, target.pos),
+            key=lambda k: distance(self.units[k].pos, target.pos),
             default=None,
         )
+        ally = self.units[ally_id] if ally_id is not None else None
         if (
             a.weapon == "Spear"
             and not self.pair(targets[0]).wall_block()
@@ -682,6 +797,7 @@ class Battle:
             return Command(i, "wall")
         if not a.wall:
             paths = self.paths(True, True)
+            lane = firing_lane(self, ally_id, targets) if ally_id is not None else set()
 
             def rank(p: Cell) -> tuple[int, int, int]:
                 d = distance(p, target.pos)
@@ -697,9 +813,11 @@ class Battle:
                 elif ally is not None and distance(ally.pos, target.pos) <= 5:
                     penalty += distance(ally.pos, p)
                 return (
-                    max(0, d - a.arm.reach) * 8 + penalty,
+                    max(0, d - a.arm.reach) * 8 + penalty + 5 * (p in lane),
                     cost(a.pos, paths[p], self.tiles) * 4 + exertion(a.pos, paths[p], self.tiles),
-                    -protection(p),
+                    exposure(self, paths[p], targets)
+                    if self.tactics and d <= a.arm.reach + 1
+                    else 0,
                 )
 
             goal = min(paths, key=rank)
@@ -707,6 +825,7 @@ class Battle:
                 if (
                     cost(a.pos, paths[p], self.tiles) <= self.ap[i]
                     and self.paths().get(p) == paths[p]
+                    and self.safe_approach(paths[p])
                 ):
                     return Command(i, "move", cell=p)
         return Command(i, "guard" if self.ap[i] >= 2 else "wait")

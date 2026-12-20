@@ -1,6 +1,14 @@
 # The Carrion Company — Future features and development notes
 
+## Phase A and B planning update - 20 December 2026
+
+**UX-01 A1/A2 in development.** Auto and Advance now compare cover and attack retention. Protect checks firing lanes. [150 matched battles](BATTLE_BASELINE.md#a1-and-a2-comparison) improved partial cover selection but recorded 52 more deaths. Keep balance acceptance open until isolated trials explain the trade-off.
+
+[UX-01](../plans/UX-01.md) prioritises cover and defensive positioning before stamina tuning and release checks. [TAC-01](../plans/TAC-01.md) proposes frontal shield protection, coordinated spear reactions, cohesion, hostile break penalties, AI coordination and tactical playback. Compare 150 final tactical battles with the standard and pre-bonus controls. Keep F2 opt-in pending review. No numerical formation bonus has shipped.
+
 ## Current status - 19 December 2026
+
+**Local v0.1.0-dev.** UX-01 has [150 baseline matches and 1080p timings](BATTLE_BASELINE.md). TAC-01 is an optional skirmish prototype. Use F2 before deployment to try facing, directional shields, flanks, reactions and formation disruption. Release checks and tactical tuning remain open.
 
 The [roadmap](../ROADMAP.md) tracks the v0.1 release checks. The [development queue](#development-queue) records ongoing work. The December 18 counts below describe the old duel only.
 
@@ -87,7 +95,7 @@ Use this document to decide what to build and to keep design questions beside th
 | Toggleable friendly AI | Open | Add delegation and return control at a decision boundary. AI-01 |
 | Personality attributes | Open | Classes and boss passives exist. Add traits that change choices under identical conditions. MEM-01, AI-01 |
 | Target prioritisation | Open | There is only one opponent. Score several visible targets and explain the choice. AI-01 |
-| Flanking | Open | Sprites turn visually. Add mechanical facing, approach selection and rear attacks. TAC-01 |
+| Flanking | Optional prototype | Directional damage, morale, shield checks and rear disruption are available with F2. TAC-01 |
 | Retreat and panic | Open | Add morale thresholds, escape routes, surrender and outcomes. SIM-01 |
 | AI versus AI spectator mode | Open | Tests can drive both sides. Add player-facing spectator controls and playback. AI-01, UX-01 |
 
@@ -157,8 +165,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 | BAT-02 | Selection, targeting and action bar | Playable, input review pending | First skirmish | BAT-01 |
 | MAP-01 | Seeded battlefield and deployment | Verified across 100 seeds | First skirmish | Existing terrain |
 | AI-01 | Enemy squads, delegated allies and spectator mode | Individual orders playable, live handoff review pending | v0.0.7 | BAT-01, BAT-02 |
-| UX-01 | Battle playback and casualty report | Playable, [release validation](../plans/UX-01.md) proposed | v0.1.0 | BAT-01, BAT-02, AI-01 |
-| TAC-01 | Facing, formations and reactions | [Tactics prototype](../plans/TAC-01.md) in review | v0.2.0 | BAT-01, AI-01, UX-01 |
+| UX-01 | Battle playback and casualty report | Playable, [release validation](../plans/UX-01.md) in progress | v0.1.0 | BAT-01, BAT-02, AI-01 |
+| TAC-01 | Facing, formations and reactions | [Tactics prototype](../plans/TAC-01.md) playable behind F2 | v0.2.0 | BAT-01, AI-01, UX-01 |
 | MAP-02 | Independent elevation, sight and cover | [Partial cover](../plans/MAP-02.md) playable. Availability and balance under review | v0.0.5 | MAP-01, BAT-02 |
 | SIM-01 | Stamina, morale and retreat | Stamina, Resolve, morale, routing and pursuit playable. Balance review pending | v0.0.4-dev / v0.1 review | BAT-01, AI-01 |
 | FX-01 | Status effects and treatment | Later | v0.3 | Existing duel, BAT-02 for squad UI |
@@ -232,7 +240,7 @@ The first skirmish is playable. Partial rows have working features and open acce
 
 ### TAC-01 · Facing, formations and reactions
 
-**Proposed v0.2.0 scope.** The [tactics plan](../plans/TAC-01.md) stages facing and flanking before reactions and formations. All numerical values remain proposals.
+**Local v0.2.0 prototype.** The [tactics plan](../plans/TAC-01.md) tracks the optional mechanics, tests and open balance decisions. Side and rear hits now use 1.15x and 1.50x power. HP wounds change morale and rear wounds suspend links until the defender activates. The AI weighs these effects when choosing a visible target. See [combat rules](COMBAT_RULES.md#experimental-skirmish-tactics).
 
 **Design** — Track mechanical facing separately from the sprite's visual orientation. Prototype rear attacks, directional shield coverage, flanking, zones of control and attacks of opportunity. Add shield walls and coordinated spear lines once a single reaction is predictable.
 
@@ -348,6 +356,8 @@ Open decisions include vision range, fence crossing and shooting, intervening so
 
 ### GEAR-01 · Hit locations, wounds and equipment
 
+**Concept review, 19 December 2026** — [Armour families and individual fittings](ARMOUR_CONCEPTS.md) are proposed visual targets. Check each family on both body designs and verify animation clipping before accepting it. [Character concepts](CHARACTER_CONCEPTS.md) include proposed individual attributes and abilities. Their effects need simulation and balance review under FX-01. No runtime changes are approved by these sheets.
+
 **First pass** — Add head, torso, arms and legs with visible equipped protection. Keep current off-hand loss until location-specific rules are tested. Separate temporary wounds, treatable injuries and permanent disability. Add a field treatment screen after combat.
 
 **Later options** — Helmets, gloves, boots, hand-specific weapons, aimed attacks, repairs, weapon breakage, hammers, daggers and crossbows. Add corresponding modular sprites, effects and AI evaluations together.
@@ -361,6 +371,8 @@ Open decisions include vision range, fence crossing and shooting, intervening so
 **Acceptance** — A load restores identical IDs and ownership. Applying a casualty or reward report twice does not duplicate outcomes. A failed save leaves the prior save readable. Include an upgrade fixture before changing the schema.
 
 ## Campaign development
+
+**Interface reference, 19 December 2026** — [Campaign travel storyboard](CAMPAIGN_UI_CONCEPT.md) proposes route selection, travel controls and encounter choices. Review cancellation, pause, encounter outcomes and small-window readability before implementation.
 
 | ID | Smallest playable feature | Acceptance scenario |
 |---|---|---|

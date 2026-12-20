@@ -1,6 +1,12 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
+**v0.1.0-dev** includes a [150-battle baseline and 1080p benchmark](docs/BATTLE_BASELINE.md). To try the optional v0.2 tactics prototype, start a skirmish and click **Tactics** or press **F2** on the battlefield selection screen before deployment. The default remains off.
+
+On named battlefields, automated fighters and allies under Advance can take cover while keeping a useful attack. Archers try to disengage behind allies and Protect keeps clear shooting lanes open. See the [AI comparison](docs/BATTLE_BASELINE.md#a1-and-a2-comparison).
+
+Press **Q**, then click a direction or press **1-6** clockwise from east to pivot for 1 AP. Right-click cancels. Facing arrows show each fighter's front. Hover an attack to see the approach angle, hit chance and shield protection. Watch for opportunity warnings when moving away from melee. Adjacent matching allies form blue Shield Wall or gold Spear Line links. Side attacks deal 1.15x power and rear attacks deal 1.5x before mitigation. Both cause extra morale changes on HP damage. A rear wound also disrupts formation links until the defender's next activation. See [experimental rules](docs/COMBAT_RULES.md#experimental-skirmish-tactics).
+
 **v0.0.7 - Mercenary Commands and Delegated AI** adds [individual orders](#mercenary-orders) in skirmishes. See the [release notes](CHANGELOG.md) for verification and limitations.
 
 **Tactical Awareness** includes movement previews. Press **1** or choose **Move**, then hover a reachable hex. The sidebar shows remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.

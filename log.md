@@ -1,5 +1,40 @@
 # The Carrion Company — project log
 
+## 2026-12-20 - UX-01 A1 and A2 defensive AI trial
+
+- Added src/carrion/ai/positioning.py and updated src/carrion/ai/orders.py, src/carrion/combat/awareness.py and src/carrion/combat/skirmish.py. Share bow sight checks, preserve attacks when seeking shelter, screen archers, avoid known reactions, protect firing lanes and track movement origins. Combat values unchanged.
+- Updated tools/simulation/check_awareness.py and added tests/test_positioning.py. Ruff, pip check and 171 tests passed. Across 150 standard matches partial cover rose from 70/1033 to 160/1051 and full bow escapes from 381/2837 to 920/3194. Ten delegated Tactics smoke matches finished. One forced return from a hidden Spearwall remained.
+- Updated README.md, ROADMAP.md, docs/AI_DESIGN.md, docs/BATTLE_BASELINE.md, docs/FUTURE_FEATURES.md, plans/README.md and plans/UX-01.md. Balance pending review of 860 versus 808 deaths and reduced Rest. No live graphical, audio or hardware checks in this simulation pass.
+
+## 2026-12-20 - Phase A and B planning
+
+- Expanded plans/UX-01.md and plans/TAC-01.md with ordered work, provisional formation values, paired simulations and default-mode criteria. Updated plans/README.md, ROADMAP.md and docs/FUTURE_FEATURES.md. These are plans only. No game rules changed.
+- Checked document links and whitespace. Gameplay and hardware tests were skipped for this documentation update. Formation values, live testing and default selection remain open.
+
+## 2026-12-20 - Consolidated environmental concept assets
+
+- Collected the environmental catalogue in assets/environment/README.md alongside assets/environment/concepts/. Recovered the completed bridge image and added the missing cart, supply and settlement images. docs/ENVIRONMENT_ASSETS.md now points to the catalogue.
+- The folder contains 34 individual proposed PNG illustrations grouped by terrain, vegetation, rocks, landforms, structures, props and settlements. Checked catalogue links and PNG integrity. Seamless tiling, placement metadata, runtime integration and visual approval remain open. Gameplay checks were skipped because no game code changed.
+
+## 2026-12-19 - TAC-01 flank and rear damage, morale and disruption
+
+- Updated src/carrion/combat/gear.py, duel.py and tactics.py. In optional Tactics battles, side and rear attacks multiply power by 1.15 and 1.50. Combined elevation rounds once. Wounds add defender/attacker morale changes of -5/+2 and -15/+5. Rear wounds suppress links until the defender activates. Impact angle survives pushback.
+- Updated src/carrion/combat/skirmish.py and src/carrion/ai/orders.py to score visible attacks and flank routes using damage, stamina, block, kill potential, morale and formation disruption. Updated src/carrion/ui/skirmish.py for preview values and disruption status. Excluded the new inactive flag from legacy digests in tools/simulation/check_awareness.py.
+- Added regression coverage in tests/test_tactics.py. Updated README.md, docs/AI_DESIGN.md, docs/ARCHITECTURE.md, docs/COMBAT_RULES.md, docs/FUTURE_FEATURES.md and plans/TAC-01.md. Editable installation, dependency check, Ruff and 162 tests passed. All 150 standard battles matched the baseline apart from timings. Ten tactical 6v8 battles completed with 1,438 accepted commands, 61 side and 44 rear attacks. Inspected previews at 1280x720 and 800x450. Broader tactical balance and live playtesting remain open. No publication.
+
+## 2026-12-19 - Character and armour concept planning
+
+- Added assets/characters/concepts/ with 12 named character illustrations, assets/characters/armour-concepts/ with six family comparisons and assets/characters/fittings/ with 12 individual six-panel fitting sheets. Added assets/characters/CONCEPTS.md for provenance and usage.
+- Added docs/CHARACTER_CONCEPTS.md, docs/ARMOUR_CONCEPTS.md and docs/CAMPAIGN_UI_CONCEPT.md. Updated docs/FUTURE_FEATURES.md with proposed review and acceptance checks. Recorded the user’s campaign travel storyboard and battlefield reference in the planning notes.
+- Checked file counts, PNG readability on sample sheets and local document links. All designs and individual attributes, abilities and effects remain proposals. Illustrations can vary between panels. No rigged models, runtime sprites or simulation changes were made. Gameplay tests and live visual checks were skipped for concept-only work.
+
+## 2026-12-19 - UX-01 measurements and optional TAC-01 prototype
+
+- Extended tools/simulation/check_awareness.py and added tools/simulation/profile_frames.py. Recorded the baseline in docs/BATTLE_BASELINE.md. Both 150-match standard runs matched except timings. Larger squads won 84 of 100. Better partial cover was reached 70 of 1,033 times. Median AI decision time was 3.02 ms. No changes to standard balance.
+- Cached fog in src/carrion/ui/skirmish.py. The Windows 1920x1080 preview p95 fell from 12.27 to 7.10 ms. Added F2 selection in src/carrion/ui/battlefields.py, pivot controls and facing, formation and reaction feedback in skirmish UI. Inspected 6v8 frames at 1280x720 and 800x450.
+- Added src/carrion/combat/tactics.py and updated combat/duel.py, combat/skirmish.py, combat/awareness.py and ai/orders.py under src/carrion. Optional rules include six directions, directional blocks, side and rear accuracy, opportunity strikes, overlapping Spearwalls, dynamic links and AI movement choices. No formation stat bonus. Ten additional tactical matches accepted 1,587 commands.
+- Updated main.py, pyproject.toml and src/carrion/ui/title.py for v0.1.0-dev. Updated README.md, ROADMAP.md, docs/ARCHITECTURE.md, docs/COMBAT_RULES.md, docs/FUTURE_FEATURES.md, plans/README.md, plans/UX-01.md and plans/TAC-01.md. Added tests/test_tactics.py. All 154 tests, Ruff and dependency checks passed. Mixed 6v8 replay matched at three speeds. Live input, audio, longer performance runs and tactical tuning remain open. No publication.
+
 ## 2026-12-19 - v0.0.7 Mercenary Commands and Delegated AI source release
 
 - Feature commit 64639bd includes individual orders, controls, documentation and tests described below. Finalised 0.0.7 in pyproject.toml and v0.0.7 in main.py and src/carrion/ui/title.py.

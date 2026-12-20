@@ -5,6 +5,10 @@ Code lives in src/carrion. The package directories reserve ownership. The duel r
 
 Pass a nonempty route from Battle.paths() to combat.awareness.preview(battle, path). MovePreview reports charged steps, spendable AP, stamina, fatigue, per-action blocking reasons (empty means affordable), attack reach, first reacting fighter ID and potential bow lines keyed by visible enemy ID. The projection copies the moving fighter, reuses Fighter.skill_budget and Fighter.wall_budget, and considers only currently known occupants. No combat rolls or commands are issued. Recompute when the active state changes. Actual movement resolves new contact, casualties and pushback.
 
+## Optional skirmish tactics
+
+Battle(tactics=True) enables combat/tactics.py. Replay inputs include this deployment flag and Command(actor, "pivot", cell=adjacent_coordinate). A direction can point beyond a board edge. Fighter.facing is None in standard games and 0 through 5 with tactics enabled. Fighter.reacted resets on activation. Battle.reactions stores the last action's reactor IDs, kinds and damage. Forecast.approach records the incoming arc and its modifiers. Duel retains the impact arc through pushback so wound morale uses the same angle as damage. Fighter.disrupted excludes a rear-wounded defender from formation links until Fighter.activate resets it. Formation links are derived from current state. Filter by visible IDs for presentation. The UI invalidates its fog surface on illumination and camera refresh.
+
 ## One decision cycle
 1. Engine requests a visible snapshot and legal actions from combat.
 2. UI or AI submits a command containing actor ID, action, target and turn number.

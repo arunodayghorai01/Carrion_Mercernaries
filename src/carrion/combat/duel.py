@@ -7,8 +7,11 @@ from carrion.combat.gear import (
     ARMOUR,
     BOSS,
     DEFAULTS,
+    FRONT,
+    REAR,
     SHIELDS,
     WEAPONS,
+    Approach,
     Cover,
     Forecast,
     Impact,
@@ -211,7 +214,13 @@ STAGES = (
 
 
 def attack(
-    source: str, target: str, base: int, guard: bool = False, diff: int | None = None
+    source: str,
+    target: str,
+    base: int,
+    guard: bool = False,
+    diff: int | None = None,
+    *,
+    power_percent: int = 100,
 ) -> tuple[int, int]:
     if diff is None:
         diff = LEVEL[source] - LEVEL[target]
@@ -221,7 +230,8 @@ def attack(
         - {"Mud": 5, "Water": 10}.get(source, 0)
         - 15 * (target == "Woods")
     )
-    damage = (3 * base + 1) // 2 if diff > 0 else base
+    # Round once after combining elevation and incoming angle.
+    damage = (base * power_percent * (3 if diff > 0 else 2) + 100) // 200
     return chance, max(0, damage - (target == "Woods") - 3 * guard)
 
 
@@ -247,6 +257,9 @@ class Fighter:
     base_resolve: int = field(init=False)
     initiative: int = field(init=False, default=0)
     initiative_roll: int = field(init=False, default=0)
+    facing: int | None = field(init=False, default=None)
+    reacted: bool = field(init=False, default=False)
+    disrupted: bool = field(init=False, default=False)
 
     @property
     def fatigue(self) -> Fatigue:
@@ -302,6 +315,7 @@ class Fighter:
         return LOAD[self.suit][1] + LOAD[self.offhand][1]
 
     def activate(self, log: list[str]) -> int:
+        self.disrupted = False
         self.adjust_stamina(10, log)
         return max(
             2,
@@ -453,26 +467,40 @@ def opening_order(fighters: list[Fighter], seed: int) -> list[int]:
 def preview(
     a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> tuple[int, int]:
-    pos = origin or a.pos
+    return _attack_values(a, b, origin or a.pos, skill, tiles)[:2]
+
+
+def _attack_values(
+    a: Fighter, b: Fighter, pos: Cell, skill: bool, tiles: dict[Cell, str]
+) -> tuple[int, int, Approach]:
+    arc = FRONT
+    if b.facing is not None:
+        from carrion.combat.tactics import approach
+
+        arc = approach(pos, b)
     diff = height(tiles, pos) - height(tiles, b.pos)
-    base = a.arm.damage + a.bonus * a.enraged - (a.weapon == "Bow" and distance(pos, b.pos) == 1)
-    if a.weapon == "Bow":
-        _, power = attack(
-            tiles[pos], tiles[b.pos], base + (a.skill.power if skill else 0), b.guard, diff
-        )
-        return (90 if skill else 40), power
-    if not skill:
-        return attack(tiles[pos], tiles[b.pos], base, b.guard, diff)
+    bow = a.weapon == "Bow"
+    base = a.arm.damage + a.bonus * a.enraged - (bow and distance(pos, b.pos) == 1)
+    guard = b.guard and not (skill and a.arm.style == "Swordsman")
     chance, power = attack(
-        tiles[pos], tiles[b.pos], base + a.skill.power, b.guard and a.arm.style != "Swordsman", diff
+        tiles[pos],
+        tiles[b.pos],
+        base + (a.skill.power if skill else 0),
+        guard,
+        diff,
+        power_percent=arc.power_percent,
     )
-    return min(100, chance + a.skill.aim), power
+    if bow:
+        chance = 90 if skill else 40
+    elif skill:
+        chance = min(100, chance + a.skill.aim)
+    return chance, power, arc
 
 
 def forecast(
     a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> Forecast:
-    hit, raw = preview(a, b, origin, skill=skill, tiles=tiles)
+    hit, raw, arc = _attack_values(a, b, origin or a.pos, skill, tiles)
     if a.tactical:
         hit = max(
             0,
@@ -488,6 +516,10 @@ def forecast(
     hit = max(0, hit - stage.aim)
     raw = (raw * (100 - stage.damage) + 50) // 100
     block = SHIELDS[b.offhand].block if b.shield and raw else 0
+    if arc != FRONT:
+        block = 0 if arc == REAR else block // 2
+        if a.weapon != "Bow":
+            hit = min(100, hit + arc.melee_aim)
     normal = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, 0)
     blocked = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, b.shield)
     cover = (
@@ -496,7 +528,7 @@ def forecast(
         else Cover()
     )
     prevented = min(hit, cover.penalty)
-    return Forecast(hit - prevented, block, raw, normal, blocked, cover, prevented)
+    return Forecast(hit - prevented, block, raw, normal, blocked, cover, prevented, arc)
 
 
 @dataclass
@@ -508,6 +540,7 @@ class Duel:
     seed: int = 3
     log: list[str] = field(default_factory=list)
     impact: Impact | None = None
+    impact_arc: Approach = field(init=False, default=FRONT)
     rng: Random = field(init=False, repr=False, compare=False)
 
     tiles: dict[Cell, str] = field(default_factory=lambda: TILES, repr=False)
@@ -562,6 +595,71 @@ class Duel:
         a, b = self.fighters[self.turn], self.fighters[1 - self.turn]
         return routes(a, self.tiles, {b.pos}, self.ap if affordable else 9999)
 
+    def spearwall(self, a: Fighter, b: Fighter, previous: Cell) -> tuple[str, int | None]:
+        q = a.pos
+        self.impact = None
+        hit = self.rng.randint(1, 100) <= 90
+        push = self.rng.randint(1, 100) <= 70
+        damage = None
+        if hit:
+            shot = forecast(b, a, tiles=self.tiles)
+            self.impact_arc = shot.approach
+            self.impact = shot.normal
+            damage = min(a.hp, self.impact.hp)
+            a.hp -= damage
+            a.armour -= self.impact.wear
+            a.guard = False
+        b.adjust_stamina(-b.effort("reaction"), self.log)
+        if b.stamina_block("reaction"):
+            b.wall = False
+        action = "intercepted"
+        if push and a.hp:
+            a.pos = previous
+            action = "repelled"
+        outcome = f"-{damage} HP, -{self.impact.wear} armour" if hit else "miss"
+        result = "killed" if not a.hp else "pushed back" if push else "held ground"
+        self.log.append(f"Spearwall: {a.kind} at {q} / {outcome} / {result} at {a.pos}")
+        return action, damage
+
+    def impact_morale(
+        self, attacker: Fighter, victim: Fighter, blocked: bool, arm_lost: bool, old_log: int
+    ) -> None:
+        assert self.impact is not None
+        messages = self.log[old_log:]
+        del self.log[old_log:]
+        if blocked:
+            victim.spirit(3, "blocked", self.log)
+        if arm_lost:
+            victim.spirit(-20, "arm lost", self.log)
+        if self.impact.hp:
+            attacker.spirit(4, "wounded enemy", self.log)
+            victim.spirit(-8, "wounded", self.log)
+            # Use the angle at impact, even after a Spearwall push.
+            arc = self.impact_arc
+            if arc != FRONT:
+                reason = f"{arc.name} hit"
+                attacker.spirit(arc.morale_gain, reason, self.log)
+                victim.spirit(-arc.morale_loss, reason, self.log)
+                if arc == REAR and victim.hp:
+                    victim.disrupted = True
+                    self.log.append(
+                        f"{victim.callsign or victim.kind} / Formation disrupted until next activation"
+                    )
+            victim.health_check(self.log)
+            if victim.hp and victim.hp * 4 < victim.stats.hp and self.impact.hp >= victim.hp:
+                victim.once(5, "narrow escape", self.log)
+        if self.impact.wear and not victim.armour:
+            victim.spirit(-10, "armour broken", self.log)
+            attacker.spirit(5, "broke armour", self.log)
+        if self.impact.shield and not victim.shield:
+            victim.spirit(-8, "shield broken", self.log)
+            attacker.spirit(4, "broke shield", self.log)
+        if not victim.hp:
+            attacker.spirit(20 if victim.boss else 12, "kill", self.log)
+        if victim.enraged:
+            attacker.once(-8, "boss enraged", self.log)
+        self.log.extend(messages)
+
     def play(self, action: str, target: Cell | None = None):
         if self.over:
             return
@@ -592,27 +690,10 @@ class Duel:
                     and distance(q, b.pos) == 1
                     and (not hasattr(self.tiles, "fences") or b.pos in adjacent(q, self.tiles))
                 ):
-                    hit = self.rng.randint(1, 100) <= 90
-                    push = self.rng.randint(1, 100) <= 70
-                    damage = None
-                    if hit:
-                        self.impact = forecast(b, a, tiles=self.tiles).normal
-                        damage = min(a.hp, self.impact.hp)
-                        a.hp -= damage
-                        a.armour -= self.impact.wear
-                        a.guard = False
-                    b.adjust_stamina(-b.effort("reaction"), self.log)
-                    if b.stamina_block("reaction"):
-                        b.wall = False
+                    action, damage = self.spearwall(a, b, previous)
                     route = route[: idx + 1]
-                    action = "intercepted"
-                    if push and a.hp:
-                        a.pos = previous
+                    if action == "repelled":
                         route.append(previous)
-                        action = "repelled"
-                    outcome = f"-{damage} HP, -{self.impact.wear} armour" if hit else "miss"
-                    result = "killed" if not a.hp else "pushed back" if push else "held ground"
-                    self.log.append(f"Spearwall: {a.kind} at {q} / {outcome} / {result} at {a.pos}")
                     break
         elif action == "wall":
             if self.wall_block():
@@ -630,6 +711,7 @@ class Duel:
             elif distance(a.pos, b.pos) > a.arm.reach or self.ap < 4:
                 return
             shot = forecast(a, b, skill=special, tiles=self.tiles)
+            self.impact_arc = shot.approach
             self.interception = None
             damage = None
             self.impact = None
@@ -688,29 +770,7 @@ class Duel:
                 a.wall = False
         if action in ("strike", "skill", "repelled", "intercepted") and self.impact:
             attacker, victim = (a, b) if action in ("strike", "skill") else (b, a)
-            messages = self.log[old_log:]
-            del self.log[old_log:]
-            if blocked:
-                victim.spirit(3, "blocked", self.log)
-            if b.dismembered and not was_lost:
-                b.spirit(-20, "arm lost", self.log)
-            if self.impact.hp:
-                attacker.spirit(4, "wounded enemy", self.log)
-                victim.spirit(-8, "wounded", self.log)
-                victim.health_check(self.log)
-                if victim.hp and victim.hp * 4 < victim.stats.hp and self.impact.hp >= victim.hp:
-                    victim.once(5, "narrow escape", self.log)
-            if self.impact.wear and not victim.armour:
-                victim.spirit(-10, "armour broken", self.log)
-                attacker.spirit(5, "broke armour", self.log)
-            if self.impact.shield and not victim.shield:
-                victim.spirit(-8, "shield broken", self.log)
-                attacker.spirit(4, "broke shield", self.log)
-            if not victim.hp:
-                attacker.spirit(20 if victim.boss else 12, "kill", self.log)
-            if victim.enraged:
-                attacker.once(-8, "boss enraged", self.log)
-            self.log.extend(messages)
+            self.impact_morale(attacker, victim, blocked, b.dismembered and not was_lost, old_log)
         if self.ap < 2 and not self.over and not self.external_turns:
             self.turn = 1 - i
             self.round += int(self.turn == self.opener)

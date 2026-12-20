@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from carrion.ai.positioning import defensive_move, exposure, firing_lane
 from carrion.combat.awareness import MovePreview, preview
-from carrion.combat.battlefield import Board, ray, vision
 from carrion.combat.duel import Cell, cost, distance, forecast
 from carrion.combat.skirmish import Battle, Command
 
@@ -69,11 +69,16 @@ class Orders:
         if not order or b.active.routed:
             return b.decide()
         command, reason = ordered_action(b, order)
+        choice = b.tactical_choice(command, keep_post=order.job != "advance")
+        if choice != command:
+            reason = "Facing threat" if choice.action == "pivot" else "Flanking enemy"
         self.reasons[i] = reason
-        return command
+        return choice
 
 
 def best_attack(b: Battle, targets: list[int]) -> Command | None:
+    if b.tactics:
+        return b.tactical_attack(targets)
     a = b.active
     choices = []
     for j in targets:
@@ -88,22 +93,6 @@ def best_attack(b: Battle, targets: list[int]) -> Command | None:
     return Command(b.actor, "skill" if special else "strike", -neg)
 
 
-def firing_lane(b: Battle, ward: int, targets: list[int]) -> set[Cell]:
-    """Keep existing clear bow lines open, ignoring the protector's starting tile."""
-    ally = b.units[ward]
-    if ally.weapon != "Bow" or not isinstance(b.tiles, Board):
-        return set()
-    occupied = {b.units[k].pos for k in b.living(0) + targets if k != b.actor}
-    lane = set()
-    for j in targets:
-        pos = b.units[j].pos
-        if distance(ally.pos, pos) <= min(vision(ally), ally.skill.reach) and b.tiles.clear(
-            ally.pos, pos, units=occupied
-        ):
-            lane.update(ray(ally.pos, pos)[1:-1])
-    return lane
-
-
 def ordered_action(b: Battle, order: Assignment) -> tuple[Command, str]:
     a, i = b.active, b.actor
     targets = b.known(0)
@@ -113,6 +102,8 @@ def ordered_action(b: Battle, order: Assignment) -> tuple[Command, str]:
     if a.stamina < max(16, a.effort("strike")) and not attack:
         return Command(i, "rest"), "Low stamina"
     if order.job == "advance":
+        if (post := defensive_move(b, targets, attack)) is not None:
+            return Command(i, "move", cell=post), "Taking a safer position"
         if attack:
             return attack, "Target in reach"
         if not targets:
@@ -135,7 +126,7 @@ def ordered_action(b: Battle, order: Assignment) -> tuple[Command, str]:
     paths = b.paths()
     options: dict[Cell, MovePreview] = {}
     for p, path in paths.items():
-        if path and (plan := preview(b, path)).wall is None:
+        if path and b.safe_approach(path) and (plan := preview(b, path)).wall is None:
             options[p] = plan
 
     def danger(plan: MovePreview) -> int:
@@ -162,16 +153,16 @@ def ordered_action(b: Battle, order: Assignment) -> tuple[Command, str]:
         def screen(p: Cell) -> tuple[int, int, int]:
             gap = distance(p, ward)
             # Leave a clear shot even if the nearest open post is a hex farther away.
-            return (max(0, gap - 2) + int(p in lane), gap, distance(p, enemy) if enemy else 0)
+            return (int(p in lane) + max(0, gap - 2), gap, distance(p, enemy) if enemy else 0)
 
-        better = [p for p in options if screen(p) < screen(a.pos)]
+        better = [p for p in options if p not in lane and screen(p) < screen(a.pos)]
         if better:
             dest = min(
                 better,
                 key=lambda p: (
                     screen(p),
                     not options[p].can_attack,
-                    danger(options[p]),
+                    danger(options[p]) + exposure(b, paths[p], threats),
                     -options[p].ap,
                     p,
                 ),
@@ -187,7 +178,13 @@ def ordered_action(b: Battle, order: Assignment) -> tuple[Command, str]:
 
         def rank(p: Cell) -> tuple[bool, int, int, int, Cell]:
             plan = options[p]
-            return (not plan.can_attack, danger(plan) + gap(p) * 35, -plan.ap, -plan.stamina, p)
+            return (
+                not plan.can_attack,
+                danger(plan) + gap(p) * 35 + exposure(b, paths[p], threats),
+                -plan.ap,
+                -plan.stamina,
+                p,
+            )
 
         return move(min(candidates, key=rank), "Closing on target")
     # Take a detour around an obstacle only along a legal, affordable prefix.
