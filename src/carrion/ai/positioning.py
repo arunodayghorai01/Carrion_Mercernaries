@@ -47,6 +47,31 @@ def exposure(b: Battle, path: list[Cell], threats: list[int]) -> int:
     )
 
 
+def thrust_position(b: Battle, attack: Command) -> Cell | None:
+    """Break a harmless adjacent spear exchange by opening Long Thrust range."""
+    a = b.active
+    if a.weapon != "Spear" or attack.action != "strike" or a.wall or b.visited:
+        return None
+    if not isinstance(b.tiles, Board):
+        return None
+    foe = b.units[attack.target]
+    if distance(a.pos, foe.pos) != 1 or forecast(a, foe, tiles=b.tiles).raw:
+        return None
+    for p, path in b.paths().items():
+        if len(path) != 1 or not a.skill.minimum <= distance(p, foe.pos) <= a.skill.reach:
+            continue
+        if not b.safe_approach(path) or not b.clear_attack(attack.target, p):
+            continue
+        plan = preview(b, path)
+        if plan.wall is not None or plan.actions[a.skill.name]:
+            continue
+        moved = copy(a)
+        moved.stamina = plan.stamina
+        if forecast(moved, foe, p, skill=True, tiles=b.tiles).expected > 0:
+            return p
+    return None
+
+
 def defensive_move(b: Battle, targets: list[int], attack: Command | None) -> Cell | None:
     """Seek protection once per activation. Never trade a ready attack for shelter."""
     a = b.active

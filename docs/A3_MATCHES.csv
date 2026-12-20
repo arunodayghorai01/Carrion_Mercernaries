@@ -1,0 +1,301 @@
+map,seed,left,right,a12_result,a12_rounds,a12_deaths,a12_exits,a12_rest,a12_exhausted_start,a12_exhausted_end,a12_collapsing_end,a12_bow_kills,a3_result,a3_rounds,a3_deaths,a3_exits,a3_rest,a3_exhausted_start,a3_exhausted_end,a3_collapsing_end,a3_bow_kills
+Merchant's Road,0,6,8,right,9,5,3,0,0,0,0,1,right,11,6,2,0,0,3,0,2
+Merchant's Road,0,8,6,left,8,3,3,0,0,2,0,0,left,8,3,3,0,0,0,0,1
+Merchant's Road,0,6,6,left,9,3,3,0,0,0,0,0,left,17,8,2,1,1,5,1,1
+Merchant's Road,1,6,8,right,13,8,3,0,0,2,0,4,right,6,3,3,0,0,0,0,1
+Merchant's Road,1,8,6,left,6,3,3,0,0,0,0,2,right,7,4,5,0,0,0,0,2
+Merchant's Road,1,6,6,left,11,6,3,1,0,2,0,0,right,6,4,3,0,0,0,0,1
+Merchant's Road,2,6,8,right,12,8,2,2,1,4,0,1,right,12,7,2,0,0,7,0,0
+Merchant's Road,2,8,6,left,11,8,0,0,0,4,0,1,left,10,7,1,0,0,0,0,3
+Merchant's Road,2,6,6,right,13,7,3,1,0,3,0,2,left,6,5,2,0,0,0,0,1
+Merchant's Road,3,6,8,right,19,10,3,2,5,7,6,4,right,11,6,2,0,0,3,0,1
+Merchant's Road,3,8,6,left,9,5,3,0,0,0,0,3,left,12,7,3,0,0,0,0,0
+Merchant's Road,3,6,6,right,12,7,2,2,0,1,0,2,left,13,8,2,1,0,0,0,4
+Merchant's Road,4,6,8,right,9,7,2,2,0,1,0,0,right,11,7,3,1,0,3,0,1
+Merchant's Road,4,8,6,left,8,6,1,0,0,0,0,0,left,7,3,3,0,0,0,0,1
+Merchant's Road,4,6,6,left,8,5,2,0,0,1,0,2,left,7,3,3,0,0,0,0,2
+Merchant's Road,5,6,8,right,8,5,2,0,0,1,0,1,right,14,5,4,2,1,3,1,1
+Merchant's Road,5,8,6,right,14,6,5,2,1,6,1,2,left,10,5,3,1,0,0,0,2
+Merchant's Road,5,6,6,right,10,5,3,1,1,1,1,3,left,12,5,2,1,0,3,0,3
+Merchant's Road,6,6,8,right,7,3,3,0,0,0,0,0,right,9,5,2,0,0,0,0,0
+Merchant's Road,6,8,6,left,9,7,2,2,0,0,0,0,left,20,9,4,1,0,2,0,0
+Merchant's Road,6,6,6,right,8,7,2,0,0,1,0,2,right,9,4,3,0,0,0,0,0
+Merchant's Road,7,6,8,right,8,5,2,0,0,0,0,2,right,9,5,2,0,0,0,0,1
+Merchant's Road,7,8,6,left,12,6,2,1,0,5,0,2,left,12,7,4,1,1,9,0,2
+Merchant's Road,7,6,6,right,11,5,3,1,0,3,0,1,right,11,6,2,0,0,0,0,4
+Merchant's Road,8,6,8,left,11,4,4,0,0,3,0,3,right,11,6,3,2,0,2,0,1
+Merchant's Road,8,8,6,left,7,4,3,0,0,0,0,0,left,9,6,2,0,0,1,0,0
+Merchant's Road,8,6,6,left,9,6,1,1,0,1,0,3,left,17,5,3,3,2,8,2,1
+Merchant's Road,9,6,8,left,9,5,4,0,0,1,0,1,right,14,7,3,2,0,1,0,2
+Merchant's Road,9,8,6,left,8,3,3,0,0,0,0,1,left,10,6,2,0,0,0,0,2
+Merchant's Road,9,6,6,right,9,3,3,1,0,0,0,1,left,12,6,2,0,0,5,0,2
+Greenfields,0,6,8,right,13,8,2,2,1,5,0,1,right,11,9,1,0,0,3,0,1
+Greenfields,0,8,6,left,8,6,2,0,0,0,0,2,left,6,4,2,0,0,1,0,1
+Greenfields,0,6,6,right,7,3,3,0,0,0,0,1,left,12,9,1,0,0,2,1,0
+Greenfields,1,6,8,right,9,6,2,0,0,1,0,0,right,17,6,6,1,1,6,0,1
+Greenfields,1,8,6,left,8,6,2,0,0,0,0,1,left,9,7,1,0,0,3,0,1
+Greenfields,1,6,6,left,10,6,2,0,0,0,0,2,left,7,4,3,0,0,0,0,1
+Greenfields,2,6,8,right,11,7,1,0,0,4,0,3,right,7,7,0,0,0,0,0,1
+Greenfields,2,8,6,right,12,10,2,1,0,3,0,5,left,11,7,1,0,0,5,0,1
+Greenfields,2,6,6,right,20,8,3,0,0,2,0,1,right,6,4,2,0,0,0,0,0
+Greenfields,3,6,8,right,17,10,1,3,1,7,0,2,right,7,4,3,0,0,0,0,0
+Greenfields,3,8,6,left,11,5,2,0,0,6,0,2,left,8,4,3,0,0,0,0,2
+Greenfields,3,6,6,right,7,4,3,0,0,0,0,1,left,8,4,2,0,0,0,0,2
+Greenfields,4,6,8,left,9,6,4,0,0,0,0,1,right,7,7,1,0,0,0,0,0
+Greenfields,4,8,6,left,7,5,2,0,0,0,0,1,left,6,5,1,0,0,0,0,2
+Greenfields,4,6,6,left,7,3,3,0,0,0,0,1,left,6,4,2,0,0,0,0,2
+Greenfields,5,6,8,right,9,7,1,0,0,0,0,3,right,6,4,2,0,0,0,0,0
+Greenfields,5,8,6,left,8,6,2,0,0,0,0,2,left,11,8,1,0,0,3,0,1
+Greenfields,5,6,6,left,14,8,2,2,2,3,2,1,right,10,6,2,0,0,0,0,3
+Greenfields,6,6,8,right,7,5,4,0,0,0,0,0,right,8,4,2,0,0,0,0,2
+Greenfields,6,8,6,left,12,6,3,0,0,0,0,0,right,7,5,4,0,0,0,0,3
+Greenfields,6,6,6,right,8,4,2,0,0,0,0,1,right,19,6,5,0,0,1,0,1
+Greenfields,7,6,8,right,8,7,1,1,0,1,0,1,right,9,9,1,1,0,1,0,2
+Greenfields,7,8,6,left,8,4,2,0,0,0,0,0,left,7,3,3,0,0,0,0,1
+Greenfields,7,6,6,left,9,4,3,0,0,2,1,3,left,9,5,2,0,0,2,0,2
+Greenfields,8,6,8,right,6,4,2,0,0,0,0,2,right,7,3,3,0,0,0,0,0
+Greenfields,8,8,6,left,8,4,3,0,0,0,0,1,left,8,6,2,0,0,0,0,1
+Greenfields,8,6,6,right,13,7,3,0,0,3,0,3,right,7,5,1,0,0,0,0,2
+Greenfields,9,6,8,left,12,7,3,0,0,3,0,2,right,6,5,2,0,0,0,0,0
+Greenfields,9,8,6,left,9,8,1,0,0,0,0,2,left,9,6,2,0,0,0,0,0
+Greenfields,9,6,6,right,11,6,3,0,0,0,0,2,right,7,5,1,0,0,0,0,2
+Blackwood Forest,0,6,8,right,7,7,1,0,0,0,0,4,right,8,4,3,0,0,0,0,2
+Blackwood Forest,0,8,6,left,7,8,0,0,0,0,0,0,left,10,5,2,0,0,3,0,2
+Blackwood Forest,0,6,6,right,11,8,1,0,0,4,0,3,right,7,4,3,0,0,1,0,1
+Blackwood Forest,1,6,8,right,13,6,2,2,2,8,0,4,right,10,8,1,1,0,0,0,2
+Blackwood Forest,1,8,6,right,12,4,4,2,0,4,0,1,left,8,4,2,0,0,0,0,0
+Blackwood Forest,1,6,6,left,10,6,3,2,0,2,0,1,left,10,5,3,0,0,1,0,1
+Blackwood Forest,2,6,8,right,12,7,1,0,0,7,0,1,right,10,5,2,0,0,2,0,2
+Blackwood Forest,2,8,6,left,6,4,2,0,0,0,0,2,left,14,8,3,2,0,2,1,3
+Blackwood Forest,2,6,6,right,8,3,3,0,0,0,0,0,right,9,5,2,0,0,0,0,2
+Blackwood Forest,3,6,8,right,6,6,2,0,0,0,0,1,right,9,6,2,0,0,0,0,0
+Blackwood Forest,3,8,6,left,9,7,1,0,0,1,0,3,left,10,7,2,0,0,0,0,2
+Blackwood Forest,3,6,6,left,7,3,3,0,0,0,0,0,left,9,5,3,0,0,0,0,0
+Blackwood Forest,4,6,8,right,7,3,4,0,0,1,0,0,right,12,6,7,2,0,2,0,0
+Blackwood Forest,4,8,6,right,7,6,4,0,0,0,0,1,left,12,9,2,1,0,1,0,2
+Blackwood Forest,4,6,6,right,6,4,2,0,0,0,0,0,right,7,4,3,0,0,0,0,1
+Blackwood Forest,5,6,8,left,12,6,3,1,0,3,0,3,left,9,3,5,1,0,1,0,0
+Blackwood Forest,5,8,6,right,10,4,4,0,0,0,0,2,left,10,4,3,1,0,2,0,1
+Blackwood Forest,5,6,6,left,18,7,3,4,2,8,0,1,right,13,6,2,4,0,9,0,0
+Blackwood Forest,6,6,8,right,9,8,1,0,0,4,0,2,right,10,7,3,0,0,1,0,1
+Blackwood Forest,6,8,6,right,11,6,3,0,0,0,0,2,left,14,9,1,1,0,10,0,3
+Blackwood Forest,6,6,6,left,10,5,2,0,0,0,0,1,right,8,6,2,0,0,1,0,0
+Blackwood Forest,7,6,8,left,8,5,4,0,0,0,0,1,right,8,6,2,0,0,0,0,1
+Blackwood Forest,7,8,6,left,6,7,1,0,0,0,0,0,left,8,7,1,0,0,0,0,2
+Blackwood Forest,7,6,6,right,7,6,2,0,0,0,0,1,right,8,6,2,0,0,2,0,0
+Blackwood Forest,8,6,8,right,11,7,2,0,0,3,0,2,right,10,5,3,1,0,1,0,2
+Blackwood Forest,8,8,6,left,7,5,2,0,0,0,0,0,left,9,6,2,0,0,0,0,1
+Blackwood Forest,8,6,6,left,7,4,3,0,0,0,0,0,right,17,9,1,2,0,6,0,2
+Blackwood Forest,9,6,8,right,8,5,2,1,0,0,0,2,right,5,4,2,0,0,0,0,1
+Blackwood Forest,9,8,6,left,10,7,3,2,0,2,0,2,left,6,4,2,0,0,0,0,0
+Blackwood Forest,9,6,6,left,11,7,2,1,0,0,0,2,right,8,7,1,0,0,0,0,2
+Crow's End Village,0,6,8,left,14,10,2,1,1,4,0,5,right,11,6,3,0,0,4,0,0
+Crow's End Village,0,8,6,left,9,6,4,0,0,0,0,2,left,8,6,2,0,0,0,0,0
+Crow's End Village,0,6,6,right,9,5,2,0,0,1,0,2,left,8,4,3,0,0,0,0,1
+Crow's End Village,1,6,8,right,10,9,2,1,1,3,0,1,right,7,3,3,0,0,0,0,0
+Crow's End Village,1,8,6,right,8,5,4,0,0,0,0,1,right,16,9,3,2,2,4,1,3
+Crow's End Village,1,6,6,right,10,6,1,1,0,1,0,2,right,7,5,2,0,0,0,0,0
+Crow's End Village,2,6,8,right,16,6,4,2,1,9,0,2,right,19,9,4,2,1,5,0,3
+Crow's End Village,2,8,6,left,9,5,2,0,0,0,0,2,left,9,6,1,0,0,0,0,1
+Crow's End Village,2,6,6,right,14,7,1,1,0,4,0,2,right,10,5,2,0,0,2,0,1
+Crow's End Village,3,6,8,right,9,5,2,0,0,0,0,1,right,8,5,2,0,0,1,0,1
+Crow's End Village,3,8,6,right,8,6,4,0,0,0,0,2,right,10,6,3,0,0,0,0,0
+Crow's End Village,3,6,6,right,11,6,3,0,1,4,0,2,right,8,3,3,0,0,0,0,0
+Crow's End Village,4,6,8,right,8,8,1,1,0,0,0,3,right,10,9,1,0,0,2,0,2
+Crow's End Village,4,8,6,left,10,4,2,0,0,1,0,2,left,11,7,1,2,0,2,0,2
+Crow's End Village,4,6,6,right,8,6,2,0,0,0,0,3,right,12,6,2,2,0,1,0,1
+Crow's End Village,5,6,8,right,7,3,3,0,0,0,0,1,right,9,5,2,0,0,1,0,1
+Crow's End Village,5,8,6,left,9,5,2,0,0,1,0,1,right,9,5,4,0,0,0,0,1
+Crow's End Village,5,6,6,left,13,7,1,2,0,1,0,4,right,15,7,3,4,0,7,0,2
+Crow's End Village,6,6,8,right,7,4,3,0,0,0,0,1,right,10,7,3,2,1,2,1,1
+Crow's End Village,6,8,6,left,6,4,2,0,0,0,0,1,right,9,5,4,0,0,0,0,2
+Crow's End Village,6,6,6,left,10,4,4,0,0,2,0,1,right,7,4,3,0,0,0,0,0
+Crow's End Village,7,6,8,right,9,7,2,0,0,0,0,2,right,11,4,4,1,0,0,0,1
+Crow's End Village,7,8,6,left,8,4,3,0,0,0,0,1,left,12,7,2,1,0,0,0,0
+Crow's End Village,7,6,6,left,12,6,2,1,0,1,0,3,left,14,7,2,3,1,6,0,0
+Crow's End Village,8,6,8,left,12,8,4,2,0,2,0,2,right,12,6,3,1,1,2,1,0
+Crow's End Village,8,8,6,right,14,9,2,3,1,5,0,3,left,11,8,2,1,0,2,0,0
+Crow's End Village,8,6,6,right,9,6,2,0,0,0,0,2,left,16,6,4,1,0,2,0,0
+Crow's End Village,9,6,8,right,11,4,3,2,0,2,0,2,right,8,3,3,0,0,0,0,1
+Crow's End Village,9,8,6,left,11,5,4,0,0,1,0,2,left,7,5,3,0,0,0,0,1
+Crow's End Village,9,6,6,right,9,5,2,0,0,2,0,2,right,7,3,3,0,0,0,0,0
+Golden Harvest,0,6,8,right,11,10,1,0,0,0,0,1,right,10,7,3,0,0,0,0,0
+Golden Harvest,0,8,6,left,9,4,2,0,0,0,0,1,left,10,5,2,1,0,1,0,0
+Golden Harvest,0,6,6,left,12,5,3,2,0,1,0,2,left,7,4,3,0,0,0,0,1
+Golden Harvest,1,6,8,right,7,6,1,0,0,0,0,1,right,6,4,2,0,0,0,0,0
+Golden Harvest,1,8,6,right,12,4,5,1,0,0,0,1,right,12,7,4,1,0,1,0,2
+Golden Harvest,1,6,6,right,11,6,2,1,0,0,0,3,right,9,5,2,0,0,0,0,2
+Golden Harvest,2,6,8,right,6,2,4,0,0,0,0,1,right,6,3,3,0,0,0,0,1
+Golden Harvest,2,8,6,left,7,6,2,0,0,0,0,2,left,7,5,2,0,0,1,0,0
+Golden Harvest,2,6,6,right,7,5,4,0,0,0,0,2,left,14,6,5,1,1,1,1,1
+Golden Harvest,3,6,8,right,8,7,2,0,0,0,0,1,right,10,7,2,0,0,0,0,1
+Golden Harvest,3,8,6,left,11,7,2,0,0,1,0,2,left,7,3,3,0,0,0,0,0
+Golden Harvest,3,6,6,left,6,3,3,0,0,0,0,0,left,8,5,2,1,0,1,0,2
+Golden Harvest,4,6,8,right,8,3,3,0,0,1,0,2,right,7,6,2,0,0,0,0,1
+Golden Harvest,4,8,6,left,10,7,3,0,0,1,0,4,left,8,5,3,0,0,1,0,1
+Golden Harvest,4,6,6,left,7,4,2,0,0,0,0,1,left,8,5,1,0,0,1,0,3
+Golden Harvest,5,6,8,left,8,5,4,0,0,0,0,2,right,8,7,2,0,0,0,0,1
+Golden Harvest,5,8,6,left,9,7,2,0,0,1,0,1,left,8,3,4,0,0,0,0,1
+Golden Harvest,5,6,6,left,9,8,1,0,0,1,0,1,left,7,3,3,0,0,1,0,2
+Golden Harvest,6,6,8,right,7,6,2,0,0,0,0,1,right,9,7,1,0,0,0,0,1
+Golden Harvest,6,8,6,left,8,6,1,0,0,2,0,1,right,8,6,3,0,0,0,0,2
+Golden Harvest,6,6,6,right,10,5,2,0,0,0,0,2,right,9,5,1,0,0,0,0,1
+Golden Harvest,7,6,8,right,5,2,4,0,0,0,0,0,right,7,7,1,0,0,0,0,1
+Golden Harvest,7,8,6,right,7,5,3,0,0,0,0,2,left,14,9,2,2,0,1,0,4
+Golden Harvest,7,6,6,right,7,4,2,0,0,0,0,3,right,8,2,4,0,0,0,0,0
+Golden Harvest,8,6,8,right,7,6,1,0,0,0,0,0,right,9,6,3,0,0,1,0,1
+Golden Harvest,8,8,6,left,11,7,2,0,0,0,0,1,right,12,11,2,2,0,3,0,3
+Golden Harvest,8,6,6,left,10,9,1,1,0,1,0,1,right,5,3,3,0,0,0,0,2
+Golden Harvest,9,6,8,right,10,6,1,1,0,1,0,1,right,7,5,1,0,0,0,0,0
+Golden Harvest,9,8,6,right,15,10,2,2,0,1,0,3,left,8,5,2,0,0,0,0,1
+Golden Harvest,9,6,6,right,8,4,3,0,0,1,0,1,right,11,6,2,1,1,4,0,1
+Merchant's Road,10,6,8,right,8,5,2,0,0,0,0,1,right,11,10,0,0,0,1,0,1
+Merchant's Road,10,8,6,right,8,4,4,0,0,0,0,2,right,9,3,5,0,0,1,0,1
+Merchant's Road,10,6,6,right,7,5,2,0,0,0,0,2,right,13,7,4,1,1,2,0,4
+Merchant's Road,11,6,8,right,6,5,1,0,0,0,0,1,right,7,5,2,0,0,0,0,1
+Merchant's Road,11,8,6,left,10,4,3,0,0,0,0,1,left,7,4,2,0,0,0,0,1
+Merchant's Road,11,6,6,right,10,4,3,0,0,0,0,2,right,11,8,2,1,0,2,0,1
+Merchant's Road,12,6,8,right,9,7,2,0,0,1,0,3,right,12,7,2,0,0,5,0,4
+Merchant's Road,12,8,6,left,6,3,3,0,0,0,0,1,left,8,4,3,0,0,1,0,1
+Merchant's Road,12,6,6,left,8,3,3,0,0,0,0,0,left,9,5,2,0,0,0,0,3
+Merchant's Road,13,6,8,right,9,2,4,0,0,0,0,0,right,13,8,2,1,1,2,0,2
+Merchant's Road,13,8,6,left,11,8,3,1,0,1,0,1,right,11,5,4,1,0,1,0,2
+Merchant's Road,13,6,6,right,10,6,3,0,0,0,0,1,right,7,6,2,0,0,0,0,2
+Merchant's Road,14,6,8,right,7,3,3,0,0,0,0,1,right,7,3,3,0,0,0,0,1
+Merchant's Road,14,8,6,left,8,5,3,0,0,3,0,1,left,9,5,2,0,0,4,0,1
+Merchant's Road,14,6,6,right,13,5,4,3,0,5,0,2,left,12,7,2,1,0,4,0,2
+Merchant's Road,15,6,8,right,7,5,1,0,0,0,0,3,right,10,4,4,1,0,3,0,0
+Merchant's Road,15,8,6,left,14,7,4,0,0,0,0,3,left,8,6,2,0,1,2,1,0
+Merchant's Road,15,6,6,right,11,8,1,0,0,1,0,5,left,13,8,1,2,0,3,0,1
+Merchant's Road,16,6,8,left,10,9,2,1,0,0,0,1,right,8,4,3,0,0,0,0,0
+Merchant's Road,16,8,6,left,8,7,1,0,0,0,0,2,left,8,6,2,0,0,0,0,1
+Merchant's Road,16,6,6,right,10,7,2,1,0,0,0,2,right,6,2,4,0,0,0,0,1
+Merchant's Road,17,6,8,right,11,6,1,1,0,5,0,2,right,7,3,3,0,0,0,0,0
+Merchant's Road,17,8,6,left,11,9,2,1,1,6,2,3,left,9,4,3,0,0,1,0,1
+Merchant's Road,17,6,6,left,12,7,2,2,0,3,0,3,left,10,4,3,1,0,1,0,2
+Merchant's Road,18,6,8,left,13,6,4,3,0,5,0,2,right,9,5,3,1,0,0,0,0
+Merchant's Road,18,8,6,right,14,7,4,1,1,4,1,0,left,9,6,2,0,0,0,0,0
+Merchant's Road,18,6,6,right,11,8,3,0,0,0,0,1,right,8,4,3,0,0,0,0,1
+Merchant's Road,19,6,8,right,6,6,1,0,0,0,0,1,right,8,7,3,0,0,0,0,2
+Merchant's Road,19,8,6,left,6,6,1,0,0,0,0,1,left,15,9,1,3,1,6,1,0
+Merchant's Road,19,6,6,left,11,7,2,0,0,4,0,1,left,18,8,3,3,1,1,1,0
+Greenfields,10,6,8,right,8,5,3,0,0,0,0,2,right,14,8,5,1,0,1,0,3
+Greenfields,10,8,6,left,11,7,1,0,0,2,0,2,left,10,8,2,1,0,2,0,2
+Greenfields,10,6,6,right,8,5,2,0,0,0,0,1,right,8,4,2,0,0,1,0,0
+Greenfields,11,6,8,right,10,5,4,1,0,4,0,0,right,9,6,2,1,0,1,0,0
+Greenfields,11,8,6,left,6,3,3,0,0,0,0,1,left,9,6,1,0,0,0,0,0
+Greenfields,11,6,6,right,9,3,3,0,0,2,0,1,left,8,6,2,0,0,2,0,1
+Greenfields,12,6,8,right,8,5,2,0,0,2,0,1,right,6,4,2,0,0,0,0,2
+Greenfields,12,8,6,left,6,5,2,0,0,0,0,0,left,6,4,2,0,0,0,0,1
+Greenfields,12,6,6,right,6,3,3,0,0,0,0,0,right,5,4,2,0,0,0,0,0
+Greenfields,13,6,8,right,10,6,2,0,0,3,0,2,left,18,9,4,1,3,3,2,0
+Greenfields,13,8,6,left,7,5,3,0,0,0,0,1,left,13,6,3,1,0,2,0,1
+Greenfields,13,6,6,right,8,5,2,0,0,0,0,1,right,7,4,2,0,0,0,0,1
+Greenfields,14,6,8,right,8,6,2,0,0,1,0,3,left,13,10,2,0,0,2,1,4
+Greenfields,14,8,6,left,7,5,3,0,0,0,0,1,left,8,5,2,0,0,0,0,2
+Greenfields,14,6,6,left,8,4,3,0,0,0,0,2,right,11,6,3,1,0,1,0,3
+Greenfields,15,6,8,right,6,6,2,0,0,0,0,1,right,8,6,1,0,0,0,0,3
+Greenfields,15,8,6,right,7,3,5,0,0,0,0,0,right,9,7,3,0,0,2,0,2
+Greenfields,15,6,6,right,7,3,3,0,0,0,0,1,right,8,3,3,0,0,0,0,2
+Greenfields,16,6,8,right,7,6,2,0,0,0,0,4,right,6,4,2,0,0,0,0,0
+Greenfields,16,8,6,left,8,4,3,0,0,0,0,1,right,12,9,3,1,1,7,0,1
+Greenfields,16,6,6,left,8,3,3,0,0,0,0,0,right,11,6,2,0,0,2,0,3
+Greenfields,17,6,8,right,8,7,2,0,0,0,0,1,right,7,6,2,0,0,0,0,0
+Greenfields,17,8,6,left,6,3,3,0,0,0,0,2,left,9,4,4,0,0,2,0,1
+Greenfields,17,6,6,left,10,6,2,1,0,2,0,1,left,8,3,3,0,0,0,0,0
+Greenfields,18,6,8,right,5,4,2,0,0,0,0,0,right,6,4,2,0,0,0,0,0
+Greenfields,18,8,6,left,8,6,2,0,0,0,0,1,right,8,5,5,0,0,1,0,0
+Greenfields,18,6,6,right,7,3,3,0,0,0,0,2,left,10,6,2,0,0,1,0,1
+Greenfields,19,6,8,right,6,4,2,0,0,0,0,1,right,6,3,3,0,0,0,0,1
+Greenfields,19,8,6,left,8,6,1,0,0,0,0,1,right,9,7,3,0,0,2,0,3
+Greenfields,19,6,6,right,6,3,3,0,0,0,0,2,right,8,3,3,0,0,0,0,2
+Blackwood Forest,10,6,8,right,9,6,2,1,0,2,0,2,right,10,5,3,0,0,0,0,2
+Blackwood Forest,10,8,6,right,16,8,3,3,1,3,1,1,left,8,6,2,0,0,0,0,0
+Blackwood Forest,10,6,6,right,11,7,2,2,0,2,0,1,right,7,4,2,0,0,0,0,1
+Blackwood Forest,11,6,8,right,8,4,3,0,0,0,0,1,right,12,7,2,0,0,4,0,3
+Blackwood Forest,11,8,6,right,12,7,4,0,0,3,0,2,right,12,7,3,1,2,5,0,1
+Blackwood Forest,11,6,6,right,9,4,3,0,0,1,0,1,left,10,6,2,0,0,1,0,0
+Blackwood Forest,12,6,8,right,11,8,1,2,0,4,0,1,right,9,7,1,0,0,0,0,2
+Blackwood Forest,12,8,6,left,9,6,2,1,0,3,0,0,right,16,11,2,2,1,5,0,1
+Blackwood Forest,12,6,6,right,7,4,2,0,0,0,0,0,left,8,3,3,0,0,0,0,1
+Blackwood Forest,13,6,8,right,11,8,4,0,0,0,0,2,left,12,6,4,1,1,5,0,1
+Blackwood Forest,13,8,6,left,16,8,2,1,1,9,1,2,left,10,4,2,0,0,2,0,1
+Blackwood Forest,13,6,6,left,9,5,2,1,0,1,0,2,left,13,3,3,4,0,4,0,0
+Blackwood Forest,14,6,8,right,7,4,2,0,0,0,0,1,right,8,4,2,0,0,0,0,1
+Blackwood Forest,14,8,6,left,7,4,2,0,0,0,0,1,right,8,4,4,0,0,0,0,1
+Blackwood Forest,14,6,6,right,12,6,2,2,0,2,0,3,right,8,5,2,0,0,0,0,2
+Blackwood Forest,15,6,8,right,9,3,3,0,0,1,0,0,right,8,2,4,0,0,0,0,0
+Blackwood Forest,15,8,6,left,8,6,3,0,0,1,0,1,right,8,6,3,0,0,0,0,1
+Blackwood Forest,15,6,6,left,12,8,1,1,0,1,0,2,left,6,4,3,0,0,0,0,0
+Blackwood Forest,16,6,8,left,14,10,2,1,0,0,0,4,right,8,7,1,0,0,0,0,0
+Blackwood Forest,16,8,6,right,9,5,3,0,0,4,0,1,left,13,10,2,2,0,7,0,3
+Blackwood Forest,16,6,6,right,7,4,2,0,0,1,0,1,right,7,4,2,0,0,0,0,0
+Blackwood Forest,17,6,8,right,12,8,2,4,1,5,0,1,right,11,6,2,1,0,4,0,1
+Blackwood Forest,17,8,6,left,11,8,1,3,0,2,0,0,left,12,5,2,0,0,5,0,0
+Blackwood Forest,17,6,6,left,15,7,2,4,2,7,0,1,left,8,4,3,0,0,0,0,0
+Blackwood Forest,18,6,8,right,15,8,1,5,2,9,1,3,right,7,3,3,0,0,0,0,1
+Blackwood Forest,18,8,6,left,6,3,3,0,0,0,0,1,left,7,6,2,0,0,0,0,0
+Blackwood Forest,18,6,6,right,15,6,3,2,1,6,0,1,left,9,3,3,0,0,3,0,1
+Blackwood Forest,19,6,8,left,10,5,5,0,0,1,0,2,right,6,4,2,0,0,0,0,2
+Blackwood Forest,19,8,6,left,10,9,2,0,0,3,1,2,left,10,4,3,0,0,2,0,1
+Blackwood Forest,19,6,6,left,10,5,4,0,0,3,0,2,left,11,6,2,1,0,1,0,3
+Crow's End Village,10,6,8,right,7,6,2,0,0,0,0,0,right,10,9,1,0,0,0,0,2
+Crow's End Village,10,8,6,right,10,5,4,0,0,1,0,2,left,10,7,3,2,0,2,0,1
+Crow's End Village,10,6,6,left,8,3,6,0,0,1,0,1,right,8,4,2,0,0,0,0,1
+Crow's End Village,11,6,8,right,10,7,1,0,0,2,0,0,right,9,7,2,0,0,0,0,0
+Crow's End Village,11,8,6,left,5,3,3,0,0,0,0,1,left,9,6,2,0,0,0,0,0
+Crow's End Village,11,6,6,right,11,8,1,0,0,2,0,1,right,9,6,2,0,0,1,0,0
+Crow's End Village,12,6,8,left,14,7,3,2,0,2,0,0,left,9,5,4,0,0,0,0,1
+Crow's End Village,12,8,6,left,7,2,4,0,0,0,0,0,left,8,4,3,0,0,1,0,0
+Crow's End Village,12,6,6,left,11,6,2,0,0,1,0,2,right,11,7,1,1,0,2,0,1
+Crow's End Village,13,6,8,right,7,3,3,0,0,0,0,0,left,13,8,3,1,0,2,0,0
+Crow's End Village,13,8,6,left,13,7,2,2,0,5,0,1,right,8,5,4,0,0,0,0,3
+Crow's End Village,13,6,6,right,7,3,3,0,0,0,0,1,right,9,5,3,0,0,0,0,1
+Crow's End Village,14,6,8,right,8,4,2,0,0,0,0,3,right,8,3,3,0,0,0,0,0
+Crow's End Village,14,8,6,right,15,8,2,1,0,0,0,4,right,12,4,4,1,0,3,0,0
+Crow's End Village,14,6,6,right,12,4,3,2,0,2,0,2,right,8,4,2,0,0,0,0,2
+Crow's End Village,15,6,8,right,10,8,1,1,0,1,0,0,right,13,7,2,1,0,3,0,3
+Crow's End Village,15,8,6,left,16,8,4,4,2,10,2,0,left,9,5,3,0,0,0,0,1
+Crow's End Village,15,6,6,left,14,7,3,3,1,1,1,1,right,9,3,3,0,0,0,0,1
+Crow's End Village,16,6,8,right,8,6,1,0,0,0,0,3,right,7,6,2,0,0,0,0,1
+Crow's End Village,16,8,6,right,11,6,3,0,0,0,0,1,left,13,8,1,1,1,5,0,4
+Crow's End Village,16,6,6,right,19,8,3,0,0,2,0,2,left,14,7,2,0,0,1,0,3
+Crow's End Village,17,6,8,right,14,9,2,2,0,3,0,3,left,14,5,4,2,2,9,0,1
+Crow's End Village,17,8,6,right,8,3,5,0,0,0,0,1,right,8,4,4,1,0,2,0,2
+Crow's End Village,17,6,6,right,8,4,2,0,0,0,0,1,right,11,7,2,3,1,4,0,1
+Crow's End Village,18,6,8,right,11,8,1,0,0,8,0,0,right,11,8,1,2,1,3,0,0
+Crow's End Village,18,8,6,left,7,5,1,0,0,0,0,1,left,9,3,3,0,0,2,0,0
+Crow's End Village,18,6,6,right,11,6,2,0,0,0,0,2,right,17,9,2,1,1,2,1,3
+Crow's End Village,19,6,8,left,8,6,4,1,0,1,0,2,left,7,4,5,0,0,0,0,2
+Crow's End Village,19,8,6,left,7,2,4,0,0,0,0,2,left,8,6,3,0,0,0,0,3
+Crow's End Village,19,6,6,left,6,3,3,0,0,0,0,3,right,11,5,4,1,0,1,0,2
+Golden Harvest,10,6,8,left,13,6,4,1,0,6,1,3,right,8,3,3,0,0,1,0,0
+Golden Harvest,10,8,6,left,9,6,2,0,0,1,0,1,left,8,7,1,0,0,2,0,1
+Golden Harvest,10,6,6,right,9,3,3,0,0,0,0,1,left,6,3,3,0,0,0,0,1
+Golden Harvest,11,6,8,right,7,4,3,0,0,0,0,1,right,9,4,3,1,0,1,0,1
+Golden Harvest,11,8,6,left,9,6,3,0,0,0,0,2,left,12,8,3,1,0,3,0,2
+Golden Harvest,11,6,6,right,7,5,2,0,0,0,0,1,right,7,5,2,0,0,0,0,1
+Golden Harvest,12,6,8,right,13,8,2,2,0,2,0,3,right,11,9,1,0,0,5,0,5
+Golden Harvest,12,8,6,left,7,4,2,0,0,0,0,0,left,7,3,3,0,0,0,0,0
+Golden Harvest,12,6,6,left,9,2,4,0,0,0,0,1,left,9,3,3,0,0,0,0,2
+Golden Harvest,13,6,8,right,8,5,2,0,0,1,0,1,right,8,4,3,0,0,0,0,1
+Golden Harvest,13,8,6,left,8,3,3,0,0,0,0,1,left,11,6,4,0,0,2,0,3
+Golden Harvest,13,6,6,left,7,4,2,0,0,0,0,0,right,9,5,2,0,0,0,0,0
+Golden Harvest,14,6,8,right,5,4,3,0,0,0,0,1,left,17,10,3,2,2,5,1,4
+Golden Harvest,14,8,6,right,7,6,3,0,0,0,0,2,left,8,4,2,0,0,0,0,0
+Golden Harvest,14,6,6,left,13,9,1,1,0,2,0,3,left,10,5,3,1,0,0,0,2
+Golden Harvest,15,6,8,right,11,8,2,1,0,2,0,1,left,6,4,4,0,0,0,0,1
+Golden Harvest,15,8,6,left,10,8,1,0,0,4,0,2,left,6,3,3,0,0,0,0,1
+Golden Harvest,15,6,6,right,8,7,2,0,0,0,0,4,left,6,4,2,0,0,0,0,2
+Golden Harvest,16,6,8,right,8,5,2,0,0,0,0,0,right,13,8,3,3,0,2,0,0
+Golden Harvest,16,8,6,right,11,6,3,0,0,0,0,1,left,9,4,3,0,0,0,0,3
+Golden Harvest,16,6,6,left,12,7,2,0,0,2,0,3,left,7,4,2,0,0,0,0,0
+Golden Harvest,17,6,8,right,7,4,3,0,0,0,0,1,right,11,5,3,1,0,0,0,1
+Golden Harvest,17,8,6,left,7,5,3,0,0,0,0,1,left,13,8,2,2,1,2,0,2
+Golden Harvest,17,6,6,right,8,6,2,0,0,0,0,1,left,10,7,2,0,0,1,0,3
+Golden Harvest,18,6,8,right,9,6,2,1,0,1,0,0,right,8,4,3,0,0,0,0,0
+Golden Harvest,18,8,6,left,7,6,2,0,0,0,0,1,left,10,5,3,0,0,0,0,1
+Golden Harvest,18,6,6,right,17,7,4,4,1,7,1,1,left,7,3,3,0,0,0,0,0
+Golden Harvest,19,6,8,right,10,5,2,0,0,0,0,3,right,8,5,2,0,0,0,0,0
+Golden Harvest,19,8,6,left,13,7,3,4,0,4,0,0,left,12,6,2,3,0,3,0,2
+Golden Harvest,19,6,6,right,11,8,1,1,0,2,0,0,left,8,4,3,0,0,0,0,0

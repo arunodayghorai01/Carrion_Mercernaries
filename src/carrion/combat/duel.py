@@ -190,7 +190,7 @@ SKILL_STA = {
     "Feint": 10,
     "Long Thrust": 14,
     "Spearwall": 18,
-    "Cleave": 22,
+    "Cleave": 21,
     "Long Shot": 12,
     "Crush": 24,
 }

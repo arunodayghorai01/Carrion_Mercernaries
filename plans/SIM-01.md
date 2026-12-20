@@ -53,7 +53,7 @@ Choose when to spend energy, rest or press an attack. See which fighter acts fir
 | Movement per hex | Road 2, grass 4, woods 6, mud 8, shallow water 10 |
 | Elevation | Uphill ×2, downhill ×0.75 |
 | Basic attacks | Sword 8, spear 10, axe 14, mace 15, bow 6 |
-| Skills | Shield Bash 12, Feint 10, Long Thrust 14, Cleave 22, Long Shot 12, Crush 24 |
+| Skills | Shield Bash 12, Feint 10, Long Thrust 14, Cleave 21 (A3), Long Shot 12, Crush 24 |
 | Defence | Guard 4, Spearwall 18 plus 5 per reaction |
 
 | Remaining stamina | Condition | Accuracy penalty | Damage penalty | AP before injuries |

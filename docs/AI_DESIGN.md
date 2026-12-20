@@ -11,6 +11,12 @@ If a strike or skill is ready, require the same attack against the same target w
 
 Hold stays put. Protect prioritises its ward and filters out destinations blocking the ward's clear shots. Ordinary approaches discourage blocking allied fire. Battle.visited tracks movement origins until activation changes. Battle.last_origin discourages a return on a later shelter move. Forced movement and previously unseen threats can still interrupt a route. These preferences grant no extra armour, cover or actions.
 
+## Stamina pacing (UX-01 A3)
+
+After selecting a melee skill, Auto and delegated skirmish orders prefer a legal basic strike on the same target when the skill would reach 23% or 8% stamina and the strike would stay above that boundary. Preserve the skill when a normal unblocked hit could finish the target. Bow attacks retain their own accuracy and range trade-offs. This decision does not change manual commands.
+
+On named maps, autonomous scouts without a visible enemy shorten a march that would leave them Exhausted. If no safe step fits that reserve, they can Wait to recover unused AP as stamina. Ordinary approaches use allied bow lanes only to break ties after positioning, travel cost and exposure. Protect and deliberate shelter still filter firing lanes. An autonomous spearman facing a zero-power adjacent strike can step back for a damaging Long Thrust if the preview confirms range, sight, budget and no known reaction. Re-evaluate after each command.
+
 ## Directional targeting in Tactics mode
 
 Enemy and delegated attacks use the same legal target and skill checks. Battle.tactical_attack compares the hit and block outcomes of each visible option. The score rewards expected HP loss, armour wear and finishing blows. Surviving targets also contribute the directional morale swing and a bonus for disrupting a visible formation. Stamina cost reduces the score. A rear target can be preferable even without a shield.

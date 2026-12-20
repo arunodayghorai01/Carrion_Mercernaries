@@ -2,7 +2,7 @@
 
 ## Phase A and B planning update - 20 December 2026
 
-**UX-01 A1/A2 in development.** Auto and Advance now compare cover and attack retention. Protect checks firing lanes. [150 matched battles](BATTLE_BASELINE.md#a1-and-a2-comparison) improved partial cover selection but recorded 52 more deaths. Keep balance acceptance open until isolated trials explain the trade-off.
+**UX-01 A1/A2 in development.** Auto and Advance now compare cover and attack retention. Protect checks firing lanes. [150 matched battles](BATTLE_BASELINE.md#a1-and-a2-comparison) improved partial cover selection but recorded 52 more deaths. The [A3 investigation](BATTLE_BASELINE.md#a3-stamina-and-casualties) identified sensitivity to allied firing lanes and attack retention. A3 adds melee stamina reserves, shorter scouting marches, a 21 STA Cleave trial and a response to zero-power spear exchanges. Validate other kits and delegated battles before balance sign-off.
 
 [UX-01](../plans/UX-01.md) prioritises cover and defensive positioning before stamina tuning and release checks. [TAC-01](../plans/TAC-01.md) proposes frontal shield protection, coordinated spear reactions, cohesion, hostile break penalties, AI coordination and tactical playback. Compare 150 final tactical battles with the standard and pre-bonus controls. Keep F2 opt-in pending review. No numerical formation bonus has shipped.
 

@@ -4,12 +4,13 @@ from copy import copy
 from dataclasses import dataclass
 from random import Random
 
-from carrion.ai.positioning import defensive_move, exposure, firing_lane
+from carrion.ai.positioning import defensive_move, exposure, firing_lane, thrust_position
 from carrion.combat import battlefield
 from carrion.combat import tactics as tactical
 from carrion.combat.battlefield import Board, generate_field, vision
 from carrion.combat.duel import (
     BOARD,
+    STAGES,
     Cell,
     Duel,
     Fighter,
@@ -597,8 +598,24 @@ class Battle:
                 best, choice = score, pos
         return choice
 
+    def paced_attack(self, target: int, special: bool) -> Command:
+        """Keep a melee reserve if a cheaper strike avoids a severe fatigue stage."""
+        a = self.active
+        if special and a.weapon != "Bow":
+            remaining = a.stamina - a.effort("skill")
+            basic = a.stamina - a.effort("strike")
+            if any(
+                remaining * 100 <= limit * a.max_stamina < basic * 100
+                for limit, _ in STAGES[:2]
+            ) and self.allowed(target, False):
+                foe = self.units[target]
+                hit = forecast(a, foe, skill=True, tiles=self.tiles)
+                if hit.normal.hp < foe.hp:
+                    special = False
+        return Command(self.actor, "skill" if special else "strike", target)
+
     def standard_attack(self, targets: list[int]) -> Command | None:
-        i, a = self.actor, self.active
+        a = self.active
         for j in targets:
             options = [special for special in (False, True) if self.allowed(j, special)]
             if options:
@@ -611,7 +628,7 @@ class Battle:
                     )
 
                 special = max(options, key=score)
-                return Command(i, "skill" if special else "strike", j)
+                return self.paced_attack(j, special)
         return None
 
     def tactical_attack(self, targets: list[int]) -> Command | None:
@@ -631,7 +648,7 @@ class Battle:
         if not choices:
             return None
         _, neg, special = max(choices)
-        return Command(self.actor, "skill" if special else "strike", -neg)
+        return self.paced_attack(-neg, special)
 
     def decide(self) -> Command:
         command = self.autonomous()
@@ -738,14 +755,20 @@ class Battle:
                     cost(a.pos, paths[p], self.tiles),
                 ),
             )
+            shortened = False
             for p in reversed(paths[goal]):
                 if (
                     cost(a.pos, paths[p], self.tiles) <= self.ap[i]
                     and self.paths().get(p) == paths[p]
                     and self.safe_approach(paths[p])
                 ):
+                    # Shorten scouting marches before exhaustion while out of contact.
+                    left = a.stamina - exertion(a.pos, paths[p], self.tiles)
+                    if left * 100 <= STAGES[1][0] * a.max_stamina:
+                        shortened = True
+                        continue
                     return Command(i, "move", cell=p)
-            return Command(i, "guard" if self.ap[i] >= 2 else "wait")
+            return Command(i, "wait" if shortened or self.ap[i] < 2 else "guard")
         choice = self.tactical_attack(targets) if self.tactics else self.standard_attack(targets)
         if (post := defensive_move(self, targets, choice)) is not None:
             return Command(i, "move", cell=post)
@@ -771,6 +794,8 @@ class Battle:
             if candidates and gap(dest := max(candidates, key=gap)) > 1:
                 return Command(i, "move", cell=dest)
         if choice is not None:
+            if (post := thrust_position(self, choice)) is not None:
+                return Command(i, "move", cell=post)
             if not self.visited and a.weapon == "Bow" and isinstance(self.tiles, Board):
                 dest = self.better_angle(choice.target, choice.action == "skill")
                 if dest is not None:
@@ -799,7 +824,7 @@ class Battle:
             paths = self.paths(True, True)
             lane = firing_lane(self, ally_id, targets) if ally_id is not None else set()
 
-            def rank(p: Cell) -> tuple[int, int, int]:
+            def rank(p: Cell) -> tuple[int, int, int, bool]:
                 d = distance(p, target.pos)
                 penalty = 0
                 if (
@@ -813,11 +838,12 @@ class Battle:
                 elif ally is not None and distance(ally.pos, target.pos) <= 5:
                     penalty += distance(ally.pos, p)
                 return (
-                    max(0, d - a.arm.reach) * 8 + penalty + 5 * (p in lane),
+                    max(0, d - a.arm.reach) * 8 + penalty,
                     cost(a.pos, paths[p], self.tiles) * 4 + exertion(a.pos, paths[p], self.tiles),
                     exposure(self, paths[p], targets)
                     if self.tactics and d <= a.arm.reach + 1
                     else 0,
+                    p in lane,
                 )
 
             goal = min(paths, key=rank)

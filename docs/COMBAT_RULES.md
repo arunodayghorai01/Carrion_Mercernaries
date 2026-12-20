@@ -72,6 +72,8 @@ Both modes use the [SIM-01 unit, equipment, action and fatigue tables](../plans/
 - A strike or skill uses pre-action fatigue and costs stamina even on a miss. Subtract the stage accuracy penalty after morale, including bow shots. Reduce damage after terrain and guard, before armour and shield mitigation. Round halves up. Low single-digit damage can stay unchanged after rounding. Spearwall keeps its separate 90% hit and 70% push rolls. It requires 23 STA to start, spends 18 and consumes 5 per reaction, including misses. The stance ends when another reaction is unaffordable.
 - At activation recover 10 STA, then calculate AP from fatigue, injuries and morale with a floor of 2. Mid-turn fatigue affects the next attack immediately and AP on the next activation. Guard costs 4 STA and restores 5. Wait restores twice the unused AP. Rest (T) consumes the remaining turn for 30 STA. Recovery cannot exceed maximum stamina. Guard and Rest receive no unused-AP bonus.
 
+In the A3 trial, Cleave costs 21 STA (previously 22) for both manual and automated attacks, including duels. Its AP cost, damage and injury rolls are unchanged. Fatigue thresholds and activation recovery remain unchanged.
+
 ## Morale and squad turns
 
 The duel tracks morale for display only. In First Skirmish each fighter starts at 75, capped at 0–100. The white flag is rolled at 90 and fully extended at 10. Morale changes are logged. Multiple effects can stack on one event.

@@ -1,5 +1,11 @@
 # The Carrion Company — project log
 
+## 2026-12-20 - UX-01 A3 fatigue and casualty review
+
+- Preserved the tactical prototype and A1/A2 baseline in ce3ff59. Updated src/carrion/combat/{duel,skirmish}.py and src/carrion/ai/{orders,positioning}.py. Cleave costs 21 STA, AI considers melee reserves and scouting fatigue, and ordinary approaches use firing lanes to break ties. Added a Long Thrust escape from the Merchant's Road seed 13 guard deadlock.
+- Extended tools/simulation/check_awareness.py with seed ranges and per-kit pacing. Added tests/test_pacing.py. Replayed both earlier 150-battle baselines, isolated AI choices and tested recovery and Cleave separately. Scratch runners and simulation JSON remain under ignored reports/. Added docs/A3_MATCHES.csv and updated docs/{BATTLE_BASELINE,AI_DESIGN,COMBAT_RULES,FUTURE_FEATURES}.md, README.md, ROADMAP.md and plans/{README,UX-01,SIM-01}.md.
+- Editable install, dependency check, Ruff and 178 tests passed. In 300 paired battles deaths fell from 1692 to 1653 and severe fatigue ends fell from 419 to 395. No final caps, stalls or rejected commands. Original seeds remain 4.0% above pre-A1/A2 deaths. Monitor larger squad wins and sword/spear fatigue. Live input, audio, hardware and release checks remain open. Development build only.
+
 ## 2026-12-20 - UX-01 A1 and A2 defensive AI trial
 
 - Added src/carrion/ai/positioning.py and updated src/carrion/ai/orders.py, src/carrion/combat/awareness.py and src/carrion/combat/skirmish.py. Share bow sight checks, preserve attacks when seeking shelter, screen archers, avoid known reactions, protect firing lanes and track movement origins. Combat values unchanged.

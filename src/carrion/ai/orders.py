@@ -90,7 +90,7 @@ def best_attack(b: Battle, targets: list[int]) -> Command | None:
     if not choices:
         return None
     _, neg, special = max(choices)
-    return Command(b.actor, "skill" if special else "strike", -neg)
+    return b.paced_attack(-neg, special)
 
 
 def ordered_action(b: Battle, order: Assignment) -> tuple[Command, str]:

@@ -70,3 +70,50 @@ Count destinations reached during an activation, even if the fighter later moves
 All candidate battles finished with zero stalls or rejected commands. Ten additional Tactics matches with Hold, Protect and Advance completed on seeds 3 and 7 across the five maps. These are smoke checks only.
 
 Cover on actual shots stayed near 4.6%. Deaths rose 6.4% and combined deaths and exits rose from 1,193 to 1,222. The combined trial cannot isolate the cause. Compare attack retention and defensive movement separately before accepting balance or changing stamina costs.
+
+## A3 stamina and casualties
+
+20 December 2026. [Per-match results](A3_MATCHES.csv) compare A1/A2 (ce3ff59) with A3 on identical starting conditions. Both blocks use the original five maps, three squad sizes, default repeating kits, autonomous play and Tactics off. The second block exposed a deadlock, so both blocks now serve as regression tests.
+
+| Measure | A1/A2 seeds 0-9 | A3 seeds 0-9 | A1/A2 seeds 10-19 | A3 seeds 10-19 |
+|---|---:|---:|---:|---:|
+| Deaths | 860 | 840 | 832 | 813 |
+| Routed exits | 362 | 367 | 376 | 387 |
+| Bow kills | 237 | 174 | 207 | 183 |
+| Larger side wins / 100 | 79 | 90 | 81 | 78 |
+| Rounds | 1431 | 1439 | 1412 | 1420 |
+| Rest actions | 68 | 65 | 82 | 66 |
+| Activations | 13900 | 14102 | 13738 | 14047 |
+| Exhausted starts | 21 | 14 | 14 | 22 |
+| Exhausted ends | 192 | 187 | 204 | 190 |
+| Collapsing ends | 11 | 10 | 12 | 8 |
+| Improved partial cover | 160/1051 | 158/977 | 209/1185 | 175/1060 |
+| Lost all known bow lines | 920/3194 | 761/2834 | 816/3034 | 790/2849 |
+
+### Investigating the original 52 extra deaths
+
+Replays matched all 150 earlier digests for each original build. Before A1/A2, archers scored 165 kills and everyone else 643. A1/A2 yielded 237 and 623 respectively. Archer deaths also rose from 311 to 366. More bow kills do not imply all extra deaths were caused by archers. Identical seeds diverge once commands change.
+
+One change per 150-match trial on seeds 0-9, relative to A1/A2 unless indicated otherwise.
+
+- Suppressing defensive moves produced 864 deaths. Removing only the ordinary firing-lane penalty produced 825. Keeping it as a tiebreaker produced 824 with zero forfeited ready attacks. Retain stricter lane checks for Protect and shelter.
+- Relaxing attack retention on shelter moves produced 828 deaths, but 291 attack-ready activations passed without attacking. Rejected.
+- With lane ties, melee reserves and scouting, 830 died. Raising activation recovery from 10 to 11 produced 851 deaths and 32 Rests. Retain 10. Separately, reducing Cleave from 22 to 21 STA produced 835 deaths but reduced exhausted starts from 21 to 16 and exhausted ends from 227 to 205. Keep this small cost trial under review.
+- Merchant's Road, seed 13, 6v8 reached the round limit with and without cheaper Cleave. An archer and a spearman exchanged zero-power attacks against Guard. Opening Long Thrust range resolved this replay in round 13. Reran both blocks after the fix.
+
+### What remains uncertain
+
+A3 had fewer deaths in 130 matched battles, more in 115 and the same number in 55. Across 300 battles, deaths fell 1692 to 1653 while exits rose 738 to 754. Combined losses fell 2430 to 2407. The original 150 still exceed the pre-A1/A2 baseline by 32 deaths (4.0%). Larger squads won 168/200 versus 160/200. Verify other rosters, orders and fresh seeds before drawing broader conclusions. No stalls, rejected commands, caps or missed ready attacks occurred in the final 300.
+
+Recovery hides much of the fatigue during turns. Starts in Exhausted rose from 35 to 36, with no Collapsing starts. Exhausted or Collapsing ends fell from 419 to 395. Axemen in brigandine accounted for 147 of those ends (previously 210), swordsmen 126 (100), spearmen 117 (103) and archers 5 (7). Check the additional pressure on swordsmen and spearmen. No consecutive Rest activations occurred. Of 131 Rests, 21 came without moving, attacking or bracing that activation.
+
+### Reproduce
+
+Run these commands on A3. To measure the control, use this same runner with the simulation from ce3ff59. Match rows by map, seed and squad sizes. Timing samples depend on hardware.
+
+```powershell
+./.venv/Scripts/python.exe tools/simulation/check_awareness.py --balance reports/a3-first.json
+./.venv/Scripts/python.exe tools/simulation/check_awareness.py --balance --seed-start 10 reports/a3-second.json
+```
+
+Each JSON row includes pacing by weapon, armour and shield. Action counts record active fighter fatigue before and after the command and summed net STA, excluding other fighters' reactions. End counts sample the actor after the final command. Start counts include activation recovery. Kit totals include credited kills, deaths and exits. Consecutive Rest means the same fighter rested on successive activations.

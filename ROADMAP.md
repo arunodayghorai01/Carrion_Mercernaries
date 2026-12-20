@@ -4,7 +4,7 @@
 
 ## Priorities
 
-A1 and A2 are playable in development. [Matched battles](docs/BATTLE_BASELINE.md#a1-and-a2-comparison) show better positioning but more deaths. Review casualties and Rest use before accepting the balance changes.
+A1 through A3 are playable in development. See the [stamina and casualty trials](docs/BATTLE_BASELINE.md#a3-stamina-and-casualties). Next is A4, validating battle restarts and casualty reports. Balance remains provisional.
 
 The [Phase A plan](plans/UX-01.md) covers standard battle AI, stamina and release checks. The [Phase B plan](plans/TAC-01.md) uses those results to evaluate formation bonuses, coordinated reactions and whether Tactics should become the default. The proposed bonuses remain unimplemented.
 
