@@ -2,6 +2,8 @@
 
 ## Phase A and B planning update - 20 December 2026
 
+**MAP-01 / MAP-02 visual trial.** [Original textured models](../assets/environment/models/README.md) are baked into the five named battlefield previews and battles. Roads follow existing connections. Peak and hill details reuse current rock and elevation rules. Review readability and foreground overlap across zoom levels before final art approval.
+
 **UX-01 A4 implemented.** Reports, replay checks, restart isolation and saved battle shortcuts are available. [Automated results](BATTLE_BASELINE.md#a4-battle-lifecycle) cover standard and tactical cases. A5 live device checks and release approval remain open.
 
 **UX-01 A1/A2 in development.** Auto and Advance now compare cover and attack retention. Protect checks firing lanes. [150 matched battles](BATTLE_BASELINE.md#a1-and-a2-comparison) improved partial cover selection but recorded 52 more deaths. The [A3 investigation](BATTLE_BASELINE.md#a3-stamina-and-casualties) identified sensitivity to allied firing lanes and attack retention. A3 adds melee stamina reserves, shorter scouting marches, a 21 STA Cleave trial and a response to zero-power spear exchanges. Validate other kits and delegated battles before balance sign-off.

@@ -1,5 +1,10 @@
 # The Carrion Company — project log
 
+## 2026-12-20 - MAP-01 and MAP-02 battlefield scenery prototype
+
+- Added assets/environment/models/ with bake.py, seven baked PNGs, anchors.json and README.md. Updated src/carrion/rendering/terrain.py to use original procedural trees, burnt ruins, carts, rocky peaks, hillside relief and textured road connections on named boards. Added optional art dependencies in pyproject.toml. Updated assets/README.md, README.md and docs/FUTURE_FEATURES.md.
+- Added tests/test_environment_models.py. Checked padding, anchors, repeat rendering and unchanged board data on all five named presets. Inspected Merchant's Road seed 3 at native scale and 800x450. Ruff and 185 tests passed. No simulation changes. Fixed-camera sprites, with zoom and occlusion review still pending. Local concept collections excluded from publication.
+
 ## 2026-12-20 - UX-01 A4 lifecycle, reports and saved controls
 
 - Updated main.py, src/carrion/combat/{duel,results,skirmish,tactics}.py and src/carrion/ui/{action_bar,controls,skirmish,title}.py. Added hit records and grouped casualty reports, capped overkill, prevented post-cap bleed, exposed the full post-battle journal and isolated rematches. Added clickable Menu and Esc controls, seven editable battle shortcuts and explicit local preference saves.

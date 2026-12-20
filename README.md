@@ -5,6 +5,8 @@
 
 On named battlefields, automated fighters and allies under Advance can take cover while keeping a useful attack. Archers try to disengage behind allies and Protect keeps clear shooting lanes open. See the [AI comparison](docs/BATTLE_BASELINE.md#a1-and-a2-comparison).
 
+**Environment preview.** Try Merchant's Road with seed 3 for textured trees, wagon tracks, a covered wagon, a wreck and a burned house. The [model source and rebuild instructions](assets/environment/models/README.md) are included.
+
 **A3 stamina trial** adds fatigue-aware melee attacks and scouting. Cleave now costs 21 STA. See the [paired battle results](docs/BATTLE_BASELINE.md#a3-stamina-and-casualties) for the casualty investigation.
 
 Press **Q**, then click a direction or press **1-6** clockwise from east to pivot for 1 AP. Right-click cancels. Facing arrows show each fighter's front. Hover an attack to see the approach angle, hit chance and shield protection. Watch for opportunity warnings when moving away from melee. Adjacent matching allies form blue Shield Wall or gold Spear Line links. Side attacks deal 1.15x power and rear attacks deal 1.5x before mitigation. Both cause extra morale changes on HP damage. A rear wound also disrupts formation links until the defender's next activation. See [experimental rules](docs/COMBAT_RULES.md#experimental-skirmish-tactics).

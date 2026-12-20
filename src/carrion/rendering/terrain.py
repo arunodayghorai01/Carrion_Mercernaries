@@ -1,5 +1,8 @@
 """Orthographic hex columns. World Z is the combat elevation."""
 
+import json
+from functools import cache
+from pathlib import Path
 from random import Random
 
 import pygame as pg
@@ -144,7 +147,7 @@ def surface(s: pg.Surface, p: Cell, tiles: dict[Cell, str], r: Random) -> None:
             a, b = x + r.randint(-40, 26), y + r.randint(-18, 18)
             D.line(s, (106, 167, 163), (a, b), (a + r.randint(5, 16), b), 2)
         D.lines(s, (161, 191, 164), False, cap[2:5], 2)
-    elif kind == "Rock":
+    elif kind == "Rock" and not isinstance(tiles, Board):
         for dx, dy, w, h in [(-17, -6, 18, 25), (11, 1, 23, 34), (-7, 12, 16, 15), (25, 13, 9, 10)]:
             stone(s, x + dx, y + dy, w, h, (147, 145, 120))
     elif kind == "Woods":
@@ -167,7 +170,7 @@ def surface(s: pg.Surface, p: Cell, tiles: dict[Cell, str], r: Random) -> None:
                     (v + r.randint(-5, 5), b - r.randint(4, 14)),
                     2,
                 )
-        if kind == "Ridge":
+        if kind == "Ridge" and not isinstance(tiles, Board):
             for dx in (-30, -16, 22):
                 stone(s, x + dx, y + 13, 7, 6, (181, 161, 115))
 
@@ -181,18 +184,65 @@ def paint(s: pg.Surface, tiles: dict[Cell, str], seed: int) -> None:
         details(s, tiles, r)
 
 
+MODELS = Path(__file__).resolve().parents[3] / "assets/environment/models"
+
+
+@cache
+def models() -> dict[str, tuple[pg.Surface, tuple[int, int]]]:
+    anchors = json.loads((MODELS / "anchors.json").read_text(encoding="utf8"))
+    return {
+        name: (pg.image.load(MODELS / (name + ".png")), tuple(anchor))
+        for name, anchor in anchors.items()
+    }
+
+
+def prop(s: pg.Surface, name: str, x: int, y: int, scale: float = 1.0) -> None:
+    sprite, (u, v) = models()[name]
+    if scale != 1:
+        sprite = pg.transform.smoothscale_by(sprite, scale)
+    if name == "hill":
+        if scale == 1:
+            sprite = sprite.copy()
+        sprite.set_alpha(145)
+        s.blit(sprite, (x - round(u * scale), y - round(v * scale)))
+        return
+    width = round(sprite.get_width() * 0.82)
+    shadow = pg.Surface((width, 26), pg.SRCALPHA)
+    D.ellipse(shadow, (34, 25, 15, 100), shadow.get_rect())
+    s.blit(shadow, (x - width // 2 + 6, y - 9))
+    s.blit(sprite, (x - round(u * scale), y - round(v * scale)))
+
+
+def road_texture(s: pg.Surface, b: Board, r: Random) -> None:
+    links = [
+        (pg.Vector2(point(p, b)), pg.Vector2(point(q, b)))
+        for p in sorted(b.roads)
+        for q in adjacent(p, b)
+        if q in b.roads and p < q
+    ]
+    for width, col in [(47, (105, 88, 54)), (42, (153, 125, 80)), (35, (180, 149, 99))]:
+        for a, z in links:
+            D.line(s, col, a, z, width)
+            for end in (a, z):
+                D.circle(s, col, end, width // 2)
+    for a, z in links:
+        normal = (z - a).normalize().rotate(90)
+        for off in (-10, 10):
+            for delta, col, width in [(1, (206, 168, 111), 4), (0, (124, 94, 60), 3)]:
+                offset = normal * (off + delta)
+                D.line(s, col, a + offset, z + offset, width)
+        for _ in range(170):
+            p = a.lerp(z, r.random()) + normal * r.uniform(-23, 23)
+            col = r.choice([(206, 171, 111), (136, 105, 68), (169, 134, 89), (99, 80, 56)])
+            D.line(s, col, p, p + (r.randint(1, 4), 0), r.choice([1, 1, 2]))
+
+
 def details(s: pg.Surface, b: Board, r: Random) -> None:
-    for width, col in [(49, (111, 93, 58)), (43, (178, 145, 91)), (29, (198, 164, 110))]:
-        for p in sorted(b.roads):
-            for q in adjacent(p, b):
-                if q in b.roads and p < q:
-                    D.line(s, col, point(p, b), point(q, b), width)
-    for p in sorted(b.roads):
-        x, y = point(p, b)
-        for _ in range(35):
-            a = x + r.randint(-46, 46)
-            v = y + r.randint(-16, 16)
-            D.line(s, (151, 118, 74), (a, v), (a + r.randint(2, 8), v), 1)
+    road_texture(s, b, r)
+    for p in sorted(b):
+        if b.heights[p] > 0 and p not in b.objects and p not in b.roads:
+            x, y = point(p, b)
+            prop(s, "hill", x + r.randrange(-9, 10), y - 9, r.choice((0.51, 0.65, 0.82)))
     for a, c in sorted(b.fences):
         x, y = point(a, b)
         u, v = point(c, b)
@@ -205,83 +255,37 @@ def details(s: pg.Surface, b: Board, r: Random) -> None:
             xx, yy = x + m * dx, y + m * dy
             D.rect(s, (76, 48, 31), (xx - 3, yy - 22, 7, 26))
             D.rect(s, (214, 175, 102), (xx - 3, yy - 22, 7, 3))
+    footprints: dict[Cell, list[Cell]] = {}
+    for p, anchor in b.anchors.items():
+        footprints.setdefault(anchor, []).append(p)
     for p in sorted(b.objects, key=lambda q: (q[1], q[0])):
         kind = b.objects[p]
         x, y = point(p, b)
         if kind == "Tree":
-            D.ellipse(s, (54, 70, 40), (x - 34, y - 9, 79, 24))
-            D.rect(s, (67, 43, 26), (x - 8, y - 53, 16, 59))
-            D.line(s, (151, 104, 56), (x - 5, y - 47), (x - 5, y), 4)
-            for dx, dy in [(-21, -42), (21, -42), (0, -62), (0, -36)]:
-                for h, col in [(0, (32, 53, 34)), (-7, (53, 83, 40)), (-14, (83, 111, 47))]:
-                    D.ellipse(s, col, (x + dx - 23, y + dy - 13 + h, 45, 32))
-                for _ in range(9):
-                    D.circle(
-                        s,
-                        r.choice([(110, 136, 60), (68, 99, 43)]),
-                        (x + dx + r.randint(-16, 9), y + dy - r.randint(9, 24)),
-                        r.randint(3, 7),
-                    )
+            prop(s, r.choice(("oak", "pine")), x, y, r.choice((0.85, 0.93, 1.0)))
+        if kind == "Rock":
+            prop(s, "peak", x, y, r.choice((0.75, 0.88)))
         if kind == "Shrub":
             for dx, dy in [(-13, 0), (12, 1), (0, -6)]:
                 D.circle(s, (55, 76, 32), (x + dx, y + dy), 11)
                 D.circle(s, (148, 159, 63), (x + dx - 3, y + dy - 5), 8)
                 D.circle(s, (201, 171, 63), (x + dx - 6, y + dy - 7), 3)
-        if kind in ("Cart", "Wreck"):
-            if b.anchors[p] != p:
-                continue
-            x += 54
-            intact = kind == "Cart"
-            D.ellipse(s, (72, 59, 37), (x - 95, y - 12, 190, 30))
-            for h in range(4):
-                D.line(
-                    s,
-                    (84, 45, 24),
-                    (x - 82, y - h * 7),
-                    (x + 81, y - h * 7 if intact else y + h * 3),
-                    7,
-                )
-                D.line(
-                    s,
-                    (161, 100, 56),
-                    (x - 82, y - h * 7),
-                    (x + 81, y - h * 7 if intact else y + h * 3),
-                    2,
-                )
-            if intact:
-                D.rect(
-                    s,
-                    (222, 191, 140),
-                    (x - 80, y - 59, 160, 36),
-                    border_top_left_radius=19,
-                    border_top_right_radius=19,
-                )
-                for dx in (-68, -34, 0, 34, 68):
-                    D.line(s, (116, 76, 42), (x + dx, y - 56), (x + dx, y - 21), 5)
+        if kind in ("House", "Cart", "Wreck") and b.anchors[p] == p:
+            cells = footprints[p]
+            points = [point(q, b) for q in cells]
+            cx = sum(q[0] for q in points) // len(points)
+            cy = sum(q[1] for q in points) // len(points)
+            if kind == "House":
+                for a, c in points:
+                    for _ in range(6):
+                        stone(
+                            s,
+                            a + r.randint(-32, 32),
+                            c + r.randint(-15, 15),
+                            r.randint(6, 13),
+                            9,
+                            (119, 105, 87),
+                        )
+                prop(s, "ruin", cx, cy, 1.28 if len(cells) > 4 else 1.03)
             else:
-                for dx in (-74, 22, 54):
-                    D.line(s, (103, 62, 37), (x + dx, y + 7), (x + dx + 18, y - 18), 7)
-            for dx in (-54, 54):
-                v = y + 10 if not intact and dx > 0 else y
-                D.circle(s, (47, 30, 19), (x + dx, v), 17)
-                for j in (-10, 0, 10):
-                    D.line(s, (179, 122, 70), (x + dx - j, v - 11), (x + dx + j, v + 11), 3)
-                D.circle(s, (198, 153, 81), (x + dx, v), 5)
-        if kind == "House":
-            D.ellipse(s, (75, 65, 47), (x - 49, y - 16, 98, 43))
-            if b.anchors[p][1] != p[1]:
-                for dx in (-39, -21, 1, 20, 37):
-                    stone(s, x + dx, y, 14, 12, (150, 138, 114))
-                continue
-            for dy in range(3):
-                for ix in range(5):
-                    if dy == 2 and ix in (1, 2):
-                        continue
-                    block = pg.Rect(x - 46 + ix * 18 + (dy % 2) * 6, y - 10 - dy * 14, 18, 15)
-                    D.rect(s, (60, 50, 43), block)
-                    D.rect(s, shade((137, 121, 99), r.randint(-20, 16)), block.inflate(-2, -2))
-                    D.line(s, (195, 170, 136), block.topleft, block.topright, 2)
-            D.line(s, (64, 39, 21), (x - 42, y - 35), (x - 15, y - 62), 7)
-            D.line(s, (88, 50, 29), (x - 15, y - 62), (x + 28, y - 17), 7)
-            for dx in (-28, 12, 30):
-                stone(s, x + dx, y + 12, 9, 9, (150, 138, 114))
+                prop(s, "wagon" if kind == "Cart" else "wreck", cx, cy)
