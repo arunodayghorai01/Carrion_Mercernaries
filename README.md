@@ -139,3 +139,24 @@ Install the development extras in the same environment. Run these commands from 
 - [Art direction](docs/ART_DIRECTION.md) and [asset register](assets/README.md)
 - [Roadmap](ROADMAP.md), [world design](docs/WORLD_SIMULATION.md) and [development log](log.md)
 - [Contributor instructions](AGENTS.md) and [agent directory](docs/TEAM.md)
+
+## Browser preview (experimental)
+
+Double-click PlayBrowser.cmd with Python 3.12 installed. It installs Pygbag if missing.
+Keep the terminal open, visit http://localhost:8000 and click the canvas. Stop with Ctrl+C.
+Package installation and initial browser runtime downloads require internet access.
+Play.cmd still runs the desktop game.
+
+For a static hosting package, run from the project root in PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[web]"
+.\.venv\Scripts\python.exe tools\build_web.py
+```
+
+The builder stages Python sources, battle data, menu art, skill icons and baked models
+in a temporary directory. Local concept art is omitted. Serve the extracted contents
+of dist/carrion-web.zip over HTTP, keeping index.html at the site root.
+Browser settings are saved explicitly per origin. Clearing site data removes them.
+Leaving a battle through the pause menu discards it. No campaign saves are included.
+Browser acceptance is pending (WEB-01).

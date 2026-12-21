@@ -18,6 +18,7 @@ from carrion.ui import action_bar
 from carrion.ui.battlefields import Selection
 from carrion.ui.controls import SKIRMISH_MENU, menu_icon
 from carrion.ui.morale import gauge
+from carrion.ui.runtime import WEB, frame
 from carrion.ui.squads import Setup
 from carrion.ui.title import Settings, pause_game
 
@@ -628,7 +629,7 @@ class View:
         elif not self.b.over and self.automatic and not self.offer_end:
             while not self.b.over and self.automatic and not self.offer_end:
                 self.issue(self.orders.choose(self.b))
-                if self.delay or self.shown(self.b.actor):
+                if WEB or self.delay or self.shown(self.b.actor):
                     break
 
     def fence_marker(self, origin: Cell, target: Cell) -> pg.Vector2:
@@ -1317,7 +1318,7 @@ class View:
         )
 
 
-def run(
+async def run(
     window: pg.Surface,
     leader: Fighter,
     seed: int,
@@ -1339,7 +1340,7 @@ def run(
 
     view = setup
     while True:
-        dt = clock.tick(60) / 1000
+        dt = await frame(clock)
         area = view.screen.get_rect().fit(window.get_rect())
 
         def local(pos, area=area):
@@ -1355,7 +1356,7 @@ def run(
             if isinstance(view, View):
                 settings.speed, settings.muted = view.speed, view.muted
             if result == "pause":
-                if not pause_game(window, settings):
+                if not await pause_game(window, settings):
                     return False
                 view.speed, view.muted = settings.speed, settings.muted
                 view.paused = False

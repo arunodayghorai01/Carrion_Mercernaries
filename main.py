@@ -1,8 +1,14 @@
+import asyncio
 import math
+import sys
 from copy import deepcopy
+from pathlib import Path
 from secrets import randbits
 
 import pygame as pg
+
+if sys.platform == "emscripten":
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from carrion.ai.duelist import decide
 from carrion.animation.attacks import (
@@ -43,6 +49,7 @@ from carrion.rendering.field import (
 from carrion.rendering.terrain import pick
 from carrion.ui import action_bar, armoury, morale, skirmish
 from carrion.ui.controls import DUEL_MENU, Settings, menu_icon
+from carrion.ui.runtime import WEB, frame
 from carrion.ui.title import Title, pause_game
 
 WHITE = (238, 228, 199)
@@ -77,7 +84,11 @@ def duel_report(screen: pg.Surface, g: Duel, label) -> None:
     label("R   Fight again       L   Combat log       Tab   Armoury", 640, 467, 18, GOLD, True)
 
 
-def run():
+def run() -> None:
+    asyncio.run(play())
+
+
+async def play() -> None:
     pg.init()
     window = pg.display.set_mode((1152, 648), pg.RESIZABLE)
     pg.display.set_caption("The Carrion Company  |  v0.1.0-dev")
@@ -117,7 +128,7 @@ def run():
     note = "Close the distance. Click the raider to strike."
     t = 0.0
     while True:
-        elapsed = clock.tick(60) / 1000
+        elapsed = await frame(clock)
         if not journal:
             t += elapsed * (1 if home or menu else main_menu.settings.speed)
         area = hud.get_rect().fit(window.get_rect())
@@ -139,9 +150,12 @@ def run():
                     menu = True
                     break
                 if result == "skirmish":
-                    if not skirmish.run(
+                    if not await skirmish.run(
                         window, team[0], randbits(24), settings=main_menu.settings, from_title=True
                     ):
+                        if WEB:
+                            home = True
+                            break
                         pg.quit()
                         return
                     break
@@ -180,7 +194,12 @@ def run():
                     and DUEL_MENU.collidepoint(local(e.pos))
                 )
             ):
-                if not pause_game(window, main_menu.settings):
+                if not await pause_game(window, main_menu.settings):
+                    if WEB:
+                        home = menu = True
+                        journal = False
+                        anim = None
+                        break
                     pg.quit()
                     return
                 clock.tick()
@@ -204,7 +223,12 @@ def run():
                     and e.button == 1
                     and squad_button.collidepoint(local(e.pos))
                 ):
-                    if not skirmish.run(window, team[0], randbits(24), settings=main_menu.settings):
+                    if not await skirmish.run(
+                        window, team[0], randbits(24), settings=main_menu.settings
+                    ):
+                        if WEB:
+                            home = True
+                            break
                         pg.quit()
                         return
                     break
@@ -657,4 +681,4 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    asyncio.run(play())

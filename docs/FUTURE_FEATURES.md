@@ -425,3 +425,12 @@ Last updated and project log entry —
 ~~~
 
 Before implementation, record the scope and unresolved decisions. During development, update the entry and [log every change](../log.md). When verified, move the live rules into the relevant design or controls document and link the evidence. Leave unfinished options here.
+
+## WEB-01 - Browser preview, 20 December 2026
+
+Implemented for local testing. Share the desktop simulation and use Pygbag for the web build.
+Preserve explicit settings saves per site and use Main Menu for confirmed battle exits.
+Stage only runtime assets. Desktop tests cover staged navigation and simulated storage.
+Acceptance remains open until the generated site loads in Chrome, Edge and Firefox,
+a complete battle returns to the title, settings survive reload, and mouse mapping,
+keyboard focus, zoom, audio and frame pacing pass at 1280x720 and 800x450.

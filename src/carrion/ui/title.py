@@ -1,4 +1,4 @@
-"""Title, field manual and saved preferences for the desktop game."""
+"""Title, field manual and saved preferences for desktop and browser."""
 
 from math import sin
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 import pygame as pg
 
 from carrion.ui.controls import ALLOWED, BACK, DEFAULTS, LABELS, Settings, key_name, menu_icon
+from carrion.ui.runtime import WEB, frame
 
 GOLD = (234, 186, 107)
 IVORY = (248, 231, 199)
@@ -19,6 +20,10 @@ PAGES = {
     "quit": ("Stay", "Quit Game"),
     "manual": ("Combat", "Commands", "Morale", "Back"),
 }
+if WEB:
+    PAGES["home"] = PAGES["home"][:-1]
+    PAGES["pause"] = ("Continue Game", "Settings", "Main Menu")
+    PAGES["quit"] = ("Stay", "Main Menu")
 GUIDE = (
     (
         ("1", "Move to a highlighted hex"),
@@ -118,6 +123,8 @@ class Title:
             if self.page == "pause":
                 return "continue"
             if self.page == "home":
+                if WEB:
+                    return ""
                 self.page, self.index = "quit", 0
             else:
                 self.back()
@@ -158,7 +165,7 @@ class Title:
         elif self.page in ("settings", "keys") and self.index == len(PAGES[self.page]) - 2:
             try:
                 self.settings.save()
-                self.notice = "Saved on this computer."
+                self.notice = "Saved in this browser." if WEB else "Saved on this computer."
             except OSError:
                 self.notice = "Save failed. Changes apply this session only."
         elif self.page == "keys":
@@ -265,7 +272,9 @@ class Title:
                 )
             if self.page == "quit":
                 text(
-                    "Exit to desktop? This battle will be lost."
+                    "Return to main menu? This battle will be lost."
+                    if WEB
+                    else "Exit to desktop? This battle will be lost."
                     if self.in_game
                     else "Close The Carrion Company and return to desktop?",
                     68,
@@ -328,7 +337,9 @@ class Title:
                 )[i]
                 text(value, 394, box.centery, 18, GOLD, bold=True)
         text(
-            "Arrows   Navigate       Enter   Select       Esc   "
+            "Arrows   Navigate       Enter   Select"
+            if WEB and self.page == "home"
+            else "Arrows   Navigate       Enter   Select       Esc   "
             + ("Quit" if self.page == "home" else "Continue" if self.page == "pause" else "Back"),
             72,
             682,
@@ -339,13 +350,13 @@ class Title:
         text("v0.1.0-dev", 1160, 682, 15, IVORY)
 
 
-def pause_game(window: pg.Surface, settings: Settings) -> bool:
-    """Suspend the caller's battle loop until resume or confirmed desktop exit."""
+async def pause_game(window: pg.Surface, settings: Settings) -> bool:
+    """Suspend the caller's battle loop until resume or confirmed exit."""
     menu = Title(paused=settings)
     screen = pg.Surface((1280, 720))
     clock = pg.time.Clock()
     while True:
-        clock.tick(60)
+        await frame(clock)
         area = screen.get_rect().fit(window.get_rect())
         for event in pg.event.get():
             x, y = getattr(event, "pos", (0, 0))

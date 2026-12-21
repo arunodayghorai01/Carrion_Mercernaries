@@ -286,3 +286,10 @@ The entries below summarise available project history and prior work. Exact edit
 9. **Animation** — Added animation/attacks.py with distinct attack and skill motion, weapon trails, independent body layers, timed arrows, impact and HP transitions. Tested both sides and six directions in tests/test_animations.py.
 10. **Original sprites** — Replaced the supplied image at runtime with rendering/tithebreaker.py and original character layers. Added the crown shield, low-health colours and defeat alignment fixes. Created tools/export_sprites.py and transparent sheets under assets/sprites/original. Preserved the unused reference and documented provenance in assets/README.md.
 11. **Fen Warden** — Added data/fen_warden.json, combat/warden.py, validated F5 reload, configurable colours, antlers, crest, gear, health and Fen Fury. Shared boss animation and armoury support, fixed exported defeat clipping, generated the eighth sheet and added tests/test_warden.py. Verified 28 tests before the weapon update.
+
+## 2026-12-20 - WEB-01 browser preview
+
+- main.py, src/carrion/ui/{runtime,controls,title,skirmish}.py add cooperative frames, browser preferences and confirmed battle return. Desktop run remains synchronous.
+- PlayBrowser.cmd, tools/build_web.py, pyproject.toml stage a Pygbag preview or ZIP. README.md, docs/ARCHITECTURE.md and docs/FUTURE_FEATURES.md describe usage and acceptance. tests/test_web.py checks isolated staged navigation and storage with simulated web mode.
+- 186 tests passed. Inspected desktop-rendered web home at 1280x720 and pause at 800x450. Removed stale Esc Quit hint, then reran six title/web tests successfully. Changed-file Ruff passed. Repository Ruff reports an existing unsorted import in concurrently edited terrain.py. Graphify refreshed.
+- Package server DNS failure prevented installing Pygbag. No WebAssembly ZIP, live browser, browser audio, font or performance verification. Local concepts excluded. No deployment.

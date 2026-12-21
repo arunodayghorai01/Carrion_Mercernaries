@@ -45,3 +45,11 @@ Fighter.effort(), Fighter.activate(), exertion() and forecast() share cost, reco
 Battle(seed, rosters=..., preset=...) defaults to Classic. The skirmish selector initially highlights Merchant's Road. Random resolves before generation. Replay identity in memory consists of preset, generator_version (1 for new fields, 0 for Classic), seed, starting_kits in team order and commands. No persistent save format changed.
 
 combat/battlefield.py owns Board, a terrain mapping with separate heights, anchored footprints, roads, canonical fence edges and cached sight by origin and radius. Treat boards as immutable after generation. Occupancy comes from Battle.units. Battle.visible(side) returns cells and known(side) returns opposing field IDs. Rendering has separate randomness. UI spectator visibility is independent of simulation knowledge.
+
+## Browser runtime
+
+main.run() remains the synchronous desktop entry. main.play(), ui.skirmish.run()
+and ui.title.pause_game() are coroutines. Await ui.runtime.frame once per loop.
+Desktop uses the 60 Hz clock. Web yields to the browser and caps elapsed playback
+at 100 ms after a stall. Explicit Settings saves share the existing JSON validation
+and use localStorage key carrion.settings.v1 on web. No simulation state is stored.

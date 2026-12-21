@@ -9,6 +9,8 @@ from tempfile import NamedTemporaryFile
 
 import pygame as pg
 
+from carrion.ui.runtime import WEB, preferences
+
 DEFAULTS = {
     "move_mode": pg.K_x,
     "strike": pg.K_a,
@@ -55,7 +57,7 @@ class Settings:
     @classmethod
     def load(cls) -> "Settings":
         try:
-            data = json.loads(settings_path().read_text(encoding="utf8"))
+            data = json.loads(preferences() if WEB else settings_path().read_text(encoding="utf8"))
             if not isinstance(data, dict):
                 return cls()
             s = cls(**data)
@@ -75,6 +77,9 @@ class Settings:
         return cls()
 
     def save(self) -> None:
+        if WEB:
+            preferences(json.dumps(asdict(self)))
+            return
         path = settings_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
