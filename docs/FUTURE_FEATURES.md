@@ -434,3 +434,11 @@ Stage only runtime assets. Desktop tests cover staged navigation and simulated s
 Acceptance remains open until the generated site loads in Chrome, Edge and Firefox,
 a complete battle returns to the title, settings survive reload, and mouse mapping,
 keyboard focus, zoom, audio and frame pacing pass at 1280x720 and 800x450.
+
+## RUST-01 — battlefield migration in progress (2026-12-22)
+
+Keep Python as the default until differential, native play and live browser acceptance pass. The optional desktop worker supports map generation and deployment, routes and sight, initiative, combat calculations, target ranking, reports, audio synthesis, settings encoding, terrain projection and picking.
+
+Verified on Windows with 200 matching maps and 12 paired 6v8 battles including reports. The desktop smoke test uses dummy SDL drivers. It verifies both battle menus, settings compatibility in both directions, 12 PCM buffers, 320 projections and 1,600 mouse picks.
+
+Open work includes the Python-owned simulation loop, action effects, AI movement and orders, random stream ownership, rendering, device and storage adapters, and a Rust web build. Run interactive native and live browser checks before changing the default. No save schema changes.

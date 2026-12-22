@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from random import Random
 
 from carrion.ai.positioning import defensive_move, exposure, firing_lane, thrust_position
-from carrion.combat import battlefield
+from carrion.combat import battlefield, native
 from carrion.combat import tactics as tactical
 from carrion.combat.battlefield import Board, generate_field, vision
 from carrion.combat.duel import (
@@ -37,6 +37,8 @@ Rosters = tuple[list[Fighter], list[Fighter]]
 
 def generate(seed: int) -> tuple[dict[Cell, str], list[Cell], list[Cell]]:
     rng = Random(f"map:{seed}")
+    if native.enabled:
+        return native.classic(rng)
     cells = sorted(BOARD)
     for _ in range(12):
         tiles = dict(
@@ -746,11 +748,27 @@ class Battle:
                 - 4 * (b.weapon == "Bow")
             )
 
-        targets = sorted(self.known(self.side[i]), key=priority)
-        if isinstance(self.tiles, Board) and a.weapon == "Bow":
-            targets.sort(
-                key=lambda j: priority(j) + self.tiles.cover(a.pos, self.units[j].pos).penalty // 5
-            )
+        if native.enabled:
+            known = self.known(self.side[i])
+            values = [len(known)]
+            for j in known:
+                foe = self.units[j]
+                penalty = (
+                    self.tiles.cover(a.pos, foe.pos).penalty
+                    if isinstance(self.tiles, Board) and a.weapon == "Bow" else 0
+                )
+                values.extend((
+                    j, foe.hp, foe.armour, distance(a.pos, foe.pos), foe.morale,
+                    int(foe.fatigue.ap <= 6), int(j == self.focus.get(self.side[i])),
+                    int(foe.weapon == "Bow"), penalty,
+                ))
+            targets = native.targets(values)
+        else:
+            targets = sorted(self.known(self.side[i]), key=priority)
+            if isinstance(self.tiles, Board) and a.weapon == "Bow":
+                targets.sort(
+                    key=lambda j: priority(j) + self.tiles.cover(a.pos, self.units[j].pos).penalty // 5
+                )
         if isinstance(self.tiles, Board) and not targets:
             if a.wall:
                 return Command(i, "wait")

@@ -160,3 +160,18 @@ of dist/carrion-web.zip over HTTP, keeping index.html at the site root.
 Browser settings are saved explicitly per origin. Clearing site data removes them.
 Leaving a battle through the pause menu discards it. No campaign saves are included.
 Browser acceptance is pending (WEB-01).
+
+## Experimental Rust backend on desktop
+
+From the checkout in PowerShell, run
+
+~~~powershell
+& ~/.cargo/bin/cargo.exe build --release --offline --manifest-path rust/Cargo.toml
+$env:CARRION_RUST = "1"
+.\.venv\Scripts\python.exe main.py
+Remove-Item Env:CARRION_RUST
+~~~
+
+Run the desktop smoke check with `.venv/Scripts/python.exe rust/desktop_check.py`. It uses temporary settings and dummy SDL drivers.
+
+Rebuild after changing Rust or its Python adapter. The setting applies to the current shell. Python remains the default and runs the browser build. See docs/ARCHITECTURE.md for differential tests.

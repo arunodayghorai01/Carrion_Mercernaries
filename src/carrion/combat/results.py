@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from carrion.combat import native
+
 if TYPE_CHECKING:
     from carrion.combat.duel import Fighter
 
@@ -46,6 +48,33 @@ class Report:
 def report(
     units: Sequence["Fighter"], sides: Sequence[int], hits: Sequence[Hit], turn: int, seed: int
 ) -> Report:
+    if native.enabled:
+        data = [turn, len(units)]
+        for i, f in enumerate(units):
+            data.extend((sides[i], f.hp, int(f.lost), int(f.allowed_to_flee), int(f.routed)))
+        data.append(len(hits))
+        for hit in hits:
+            data.extend(
+                (-1 if hit.source is None else hit.source, hit.victim, hit.damage, int(hit.fatal))
+            )
+        outcome, rounds, *records = native.report(data)
+        results = []
+        for i, (f, record) in enumerate(zip(units, records, strict=True)):
+            state, condition, total, kills_count, fatal = map(int, record.split(","))
+            results.append(
+                Result(
+                    i,
+                    sides[i],
+                    f.callsign or f.kind,
+                    ("Survived", "Fallen", "Lost")[state],
+                    f.hp,
+                    total,
+                    kills_count,
+                    (f.status, "Allowed to flee", "Routed off map", "Routed")[condition],
+                    hits[fatal] if fatal >= 0 else None,
+                )
+            )
+        return Report(outcome, int(rounds), seed, tuple(results))
     damage = [0] * len(units)
     kills = [0] * len(units)
     deaths = {}

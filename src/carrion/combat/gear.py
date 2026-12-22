@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from carrion.combat import native
+
 
 @dataclass(frozen=True)
 class Armour:
@@ -125,6 +127,18 @@ class Forecast:
 
 
 def mitigate(raw: int, weapon: Weapon, armour: Armour, remaining: int, shield: int) -> Impact:
+    if native.enabled:
+        return Impact(
+            *native.mitigate(
+                raw,
+                getattr(armour, weapon.family),
+                weapon.penetration,
+                armour.durability,
+                remaining,
+                shield,
+                weapon.family == "blunt",
+            )
+        )
     stopped = min(raw, shield)
     force = raw - stopped
     if not force or not remaining:

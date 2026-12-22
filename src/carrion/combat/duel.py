@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from heapq import heappop, heappush
 from random import Random
 
-from carrion.combat import warden
+from carrion.combat import native, warden
 from carrion.combat.gear import (
     ARMOUR,
     BOSS,
@@ -225,6 +225,8 @@ def attack(
 ) -> tuple[int, int]:
     if diff is None:
         diff = LEVEL[source] - LEVEL[target]
+    if native.enabled:
+        return native.attack(source, target, base, guard, diff, power_percent)
     chance = (
         85
         + 10 * ((diff > 0) - (diff < 0))
@@ -460,8 +462,19 @@ def opening_order(fighters: list[Fighter], seed: int) -> list[int]:
     ids = list(range(len(fighters)))
     for f in fighters:
         f.initiative_roll = rng.randint(0, 10)
+        if native.enabled:
+            continue
         f.initiative = f.base_resolve - f.load_penalty + (f.morale - 75) // 5 + f.initiative_roll
     rng.shuffle(ids)
+    if native.enabled:
+        values = [len(ids)]
+        for i in ids:
+            f = fighters[i]
+            values.extend((i, f.base_resolve, f.load_penalty, f.morale, f.initiative_roll, f.stamina))
+        order = native.initiative(values)
+        for i, score in order:
+            fighters[i].initiative = score
+        return [i for i, _ in order]
     return sorted(ids, key=lambda i: (fighters[i].initiative, fighters[i].stamina), reverse=True)
 
 
@@ -502,34 +515,39 @@ def forecast(
     a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> Forecast:
     hit, raw, arc = _attack_values(a, b, origin or a.pos, skill, tiles)
-    if a.tactical:
-        hit = max(
-            0,
-            min(
-                100,
-                hit
-                + {"Confident": 5, "Concerned": -3, "Shaken": -5, "Wavering": -10}.get(
-                    a.resolve, 0
-                ),
-            ),
-        )
-    stage = a.fatigue
-    hit = max(0, hit - stage.aim)
-    raw = (raw * (100 - stage.damage) + 50) // 100
-    block = SHIELDS[b.offhand].block if b.shield and raw else 0
-    if arc != FRONT:
-        block = 0 if arc == REAR else block // 2
-        if a.weapon != "Bow":
-            hit = min(100, hit + arc.melee_aim)
-    normal = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, 0)
-    blocked = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, b.shield)
     cover = (
         tiles.cover(origin or a.pos, b.pos)
         if a.weapon == "Bow" and hasattr(tiles, "cover")
         else Cover()
     )
-    prevented = min(hit, cover.penalty)
-    return Forecast(hit - prevented, block, raw, normal, blocked, cover, prevented, arc)
+    morale = (
+        {"Confident": 5, "Concerned": -3, "Shaken": -5, "Wavering": -10}.get(a.resolve, 0)
+        if a.tactical
+        else 0
+    )
+    stage = a.fatigue
+    block = SHIELDS[b.offhand].block if b.shield else 0
+    melee = arc.melee_aim if arc != FRONT and a.weapon != "Bow" else 0
+    if native.enabled:
+        angle = 0 if arc == FRONT else 2 if arc == REAR else 1
+        hit, block, raw, prevented = native.forecast(
+            hit, raw, morale, stage.aim, stage.damage, block, angle, melee, cover.penalty
+        )
+    else:
+        if a.tactical:
+            hit = max(0, min(100, hit + morale))
+        hit = max(0, hit - stage.aim)
+        raw = (raw * (100 - stage.damage) + 50) // 100
+        if not raw:
+            block = 0
+        if arc != FRONT:
+            block = 0 if arc == REAR else block // 2
+            hit = min(100, hit + melee)
+        prevented = min(hit, cover.penalty)
+        hit -= prevented
+    normal = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, 0)
+    blocked = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, b.shield)
+    return Forecast(hit, block, raw, normal, blocked, cover, prevented, arc)
 
 
 @dataclass
@@ -815,6 +833,8 @@ def routes(
     budget: int = 9999,
     danger: set[Cell] | None = None,
 ) -> dict[Cell, list[Cell]]:
+    if native.enabled and len(tiles) == len(BOARD):
+        return native.routes(tiles, a.pos, budget, a.stamina, a.wall, occupied | (danger or set()))
     paths = {a.pos: []}
     if a.wall:
         return paths

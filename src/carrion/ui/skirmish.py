@@ -7,7 +7,7 @@ from math import pi, sin
 import pygame as pg
 
 from carrion.ai.orders import Job, Orders
-from carrion.combat import tactics
+from carrion.combat import native, tactics
 from carrion.combat.awareness import MovePreview, preview, wall_zones
 from carrion.combat.battlefield import Board, edge, ray, vision
 from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion, forecast
@@ -57,6 +57,8 @@ def tone(hz: int) -> pg.mixer.Sound | None:
     if not spec or spec[1] != -16:
         return None
     rate, _, channels = spec
+    if native.enabled:
+        return pg.mixer.Sound(buffer=native.tone(hz, rate, channels))
     frames = rate // 7
     return pg.mixer.Sound(
         buffer=array(

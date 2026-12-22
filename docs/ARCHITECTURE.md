@@ -53,3 +53,24 @@ and ui.title.pause_game() are coroutines. Await ui.runtime.frame once per loop.
 Desktop uses the 60 Hz clock. Web yields to the browser and caps elapsed playback
 at 100 ms after a stall. Explicit Settings saves share the existing JSON validation
 and use localStorage key carrion.settings.v1 on web. No simulation state is stored.
+
+## RUST-01 experimental core
+
+rust/src/lib.rs is a standalone Rust 2021 library with no runtime dependencies. Board uses 20 by 16 odd-row offset coordinates. Callers supply valid board endpoints, explicit elevations, objects, roads and fences. Board::routes takes combined occupancy and danger exclusions, omits the starting cell from each path and retains Python's 9999 full-search sentinel. Save data is unchanged.
+
+From the repository root with Cargo and the Python development environment installed, run
+
+~~~powershell
+$env:CARRION_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+& ~/.cargo/bin/cargo.exe test --offline --manifest-path rust/Cargo.toml
+~~~
+
+The integration test runs rust/reference.py against the current Python rules. It compares rays, visible cells and routes in sorted coordinate order for four origins on a hand-built board.
+
+The desktop adapter in src/carrion/combat/native.py starts one local rust/src/main.rs worker on demand. A lock serializes ASCII request and response lines. The first board query and each changed board send a snapshot in column-major order (16*x+y). Each query compares terrain, heights, objects, roads and fences with independent copies. Routing preserves first discovery order for AI tie breaks. Rebuild the worker after changing either side. The private protocol is coupled to this checkout.
+
+- terrain.rs builds Classic and version 1 battlefields and deployment zones. Python supplies words from the original named random streams. Rust consumes high bits for bounded draws and constructs 53-bit Classic rolls. If a stream runs short the adapter resends its prefix plus new words.
+- combat.rs computes initiative, attack modifiers, shield and armour mitigation, forecasting, target priority, tactical attack value and end-of-battle totals. Python still drives actions, consumes combat rolls, applies effects and runs AI movement and orders.
+- desktop.rs generates mono signed 16-bit little-endian samples, validates and serializes settings, projects hex centers and picks terrain. Python expands audio channels, parses JSON, performs atomic saves and owns Pygame rendering, device I/O and input. The browser build runs the Python reference implementation.
+
+rust/battles.py compares 100 Classic and 100 preset maps, deployment, board mutation and paired 6v8 matches with tactics both enabled and disabled. Comparisons include commands, units, log, AP, RNG state and reports. The Cargo test uses its own binary. After building the release executable, run .venv/Scripts/python.exe rust/desktop_check.py for isolated settings, PCM, projection, picking and dummy SDL navigation checks.

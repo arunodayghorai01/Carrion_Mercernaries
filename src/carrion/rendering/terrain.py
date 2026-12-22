@@ -7,6 +7,7 @@ from random import Random
 
 import pygame as pg
 
+from carrion.combat import native
 from carrion.combat.battlefield import Board
 from carrion.combat.duel import TILES, Cell, adjacent, height
 
@@ -25,6 +26,8 @@ RISE = 19
 
 def point(p: Cell, tiles: dict[Cell, str] = TILES) -> tuple[int, int]:
     x, y = p
+    if native.enabled and 0 <= x < 20 and 0 <= y < 16:
+        return native.points(height(tiles, p))[16 * x + y]
     return 173 + 108 * x + 54 * (y % 2), 270 + 60 * y - RISE * height(tiles, p)
 
 
@@ -47,6 +50,8 @@ def hexagon(p: Cell, k: float = 1, tiles: dict[Cell, str] = TILES) -> list[tuple
 
 
 def pick(mouse: tuple[float, float], tiles: dict[Cell, str] = TILES) -> Cell | None:
+    if native.enabled and len(tiles) == 320:
+        return native.pick(tiles, mouse)
     x, y = mouse
     # Test visible caps in reverse paint order. The two forward faces
     # extend to the common foundation, hidden by nearer cells.

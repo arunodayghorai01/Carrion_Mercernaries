@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 
 import pygame as pg
 
+from carrion.combat import native
 from carrion.ui.runtime import WEB, preferences
 
 DEFAULTS = {
@@ -61,6 +62,8 @@ class Settings:
             if not isinstance(data, dict):
                 return cls()
             s = cls(**data)
+            if native.enabled and not WEB:
+                return s if s.native_json() else cls()
             if (
                 type(s.speed) is int
                 and s.speed in (1, 2, 4)
@@ -76,15 +79,30 @@ class Settings:
             pass
         return cls()
 
+    def native_json(self) -> str | None:
+        if (
+            type(self.muted) is not bool or type(self.embers) is not bool
+            or type(self.speed) is not int or not isinstance(self.keys, dict)
+            or self.keys.keys() != DEFAULTS.keys()
+            or not all(type(key) is int for key in self.keys.values())
+        ):
+            return None
+        return native.settings(
+            self.muted, self.speed, self.embers, [self.keys[name] for name in DEFAULTS]
+        )
+
     def save(self) -> None:
         if WEB:
             preferences(json.dumps(asdict(self)))
             return
+        payload = self.native_json() if native.enabled else json.dumps(asdict(self), indent=2)
+        if payload is None:
+            raise ValueError("Invalid settings")
         path = settings_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             tmp_path = Path(tmp.name)
-            tmp.write(json.dumps(asdict(self), indent=2).encode())
+            tmp.write(payload.encode())
         try:
             tmp_path.replace(path)
         finally:

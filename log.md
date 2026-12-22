@@ -293,3 +293,24 @@ The entries below summarise available project history and prior work. Exact edit
 - PlayBrowser.cmd, tools/build_web.py, pyproject.toml stage a Pygbag preview or ZIP. README.md, docs/ARCHITECTURE.md and docs/FUTURE_FEATURES.md describe usage and acceptance. tests/test_web.py checks isolated staged navigation and storage with simulated web mode.
 - 186 tests passed. Inspected desktop-rendered web home at 1280x720 and pause at 800x450. Removed stale Esc Quit hint, then reran six title/web tests successfully. Changed-file Ruff passed. Repository Ruff reports an existing unsorted import in concurrently edited terrain.py. Graphify refreshed.
 - Package server DNS failure prevented installing Pygbag. No WebAssembly ZIP, live browser, browser audio, font or performance verification. Local concepts excluded. No deployment.
+
+## 2026-12-22 — RUST-01 initial battlefield port
+
+- rust/{Cargo.toml,.gitignore,src/lib.rs,reference.py,tests/parity.rs}, docs/{ARCHITECTURE,FUTURE_FEATURES}.md and log.md. Added standalone Rust hex movement, sight, cover and Python comparison harness. Python remains the playable runtime.
+- 186 Python tests passed. Reference emitted 2,644 lines. Graphify refreshed. Ruff flagged pre-existing terrain.py import order. Cargo unavailable and static.rust-lang.org DNS failed, so compilation and differential checks remain unverified. No visual changes or device checks. Remaining systems listed in FUTURE_FEATURES.
+
+## 2026-12-22 — RUST-01 overnight verification
+
+Cargo generated rust/Cargo.lock. Offline Windows build succeeded via ~/.cargo/bin/cargo.exe. Both integration tests passed including Python parity for the fixture. No gameplay edits or visual checks. Full game remains Python.
+
+## 2026-12-22 - RUST-01 optional desktop battlefield
+
+- rust/src/{lib,main}.rs, rust/tests/parity.rs, rust/battles.py and src/carrion/combat/{native,battlefield,duel}.py add an opt-in worker, Python-compatible route order and seeded report comparisons. Fixed staged browser smoke failure by excluding builds without the Rust workspace. README.md, docs/ARCHITECTURE.md, docs/FUTURE_FEATURES.md and log.md updated. Graphify refreshed locally.
+- Offline release build and three Cargo integration tests passed, including five paired battles (889 commands per backend). Cargo warned about denied incremental cache cleanup. Python default 186 passed in 35.58s, Rust enabled 186 passed in 78.74s (overlapping runs, not a controlled benchmark). Scoped Ruff passed. Repository Ruff still flags terrain.py I001. Native interactive and live browser checks skipped. Python remains default pending acceptance and performance work.
+
+## 2026-12-22 - RUST-01 expanded desktop integration
+
+- rust/src/{lib,main,terrain,combat,desktop}.rs, rust/tests/parity.rs, rust/{battles,desktop_check}.py and src/carrion/combat/{native,battlefield,duel,gear,results,skirmish,tactics}.py. Reuse snapshots until board data changes. Ported Classic and preset generation and deployment, Classic routes, initiative, damage and forecast rules, AI scoring and report calculations. The host retains seed streams and turn control.
+- src/carrion/rendering/terrain.py and src/carrion/ui/{controls,skirmish}.py connect Rust settings validation and serialization, tone synthesis, projection and picking. Preserved settings schema and atomic file replacement. Corrected terrain import spacing. Updated README.md, docs/ARCHITECTURE.md, docs/FUTURE_FEATURES.md and log.md. Refreshed Graphify.
+- Offline Cargo passed 3 unit and 3 integration tests including snapshot mutations, 200 maps and 12 paired 6v8 battles. Both pytest runs passed 186 tests (28.93s default and 34.18s Rust, concurrent with other checks). Ruff and strict Clippy passed. Disabled incremental compilation for the final Cargo check following Windows cache cleanup warnings. Dummy desktop check passed 12 PCM comparisons, 320 projections, 1600 picks, cross-backend settings and both desktop modes.
+- Rustup failed twice while preparing the wasm32-unknown-unknown standard library download (Windows error 2). No Rust browser build or live browser acceptance. Interactive hardware play and audio remain unverified. Python remains the default. Turn execution, effects, AI planning, rendering and I/O still require Python.

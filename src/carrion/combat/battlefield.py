@@ -4,6 +4,7 @@ import itertools
 from functools import lru_cache
 from random import Random
 
+from carrion.combat import native
 from carrion.combat.duel import BOARD, COST, Cell, Fighter, adjacent, distance
 from carrion.combat.gear import Cover
 
@@ -22,6 +23,8 @@ ARMOUR_SIGHT = {"Unarmoured": 1, "Chainmail": -1, "Brigandine": -1, "Plate": -2}
 
 
 def vision(f: Fighter) -> int:
+    if native.enabled:
+        return native.vision(f.kind, f.suit, bool(f.design))
     return SIGHT.get(f.kind, 8 if f.design else 7) + ARMOUR_SIGHT.get(f.suit, 0)
 
 
@@ -32,6 +35,8 @@ def edge(a: Cell, b: Cell) -> tuple[Cell, Cell]:
 @lru_cache(maxsize=100000)
 def ray(a: Cell, b: Cell) -> tuple[Cell, ...]:
     """Integer cube interpolation with a canonical direction for tied edges."""
+    if native.enabled:
+        return native.ray(a, b)
     if b < a:
         return ray(b, a)[::-1]
     n = distance(a, b)
@@ -85,6 +90,13 @@ class Board(dict[Cell, str]):
 
     def cover(self, origin: Cell, target: Cell) -> Cover:
         """Partial protection on a legal bow shot. Obstruction is checked separately."""
+        if native.enabled:
+            source, penalty = native.cover(self, origin, target)
+            return (
+                Cover(source, penalty, self.heights[origin] > self.heights[target])
+                if source
+                else Cover()
+            )
         if origin == target:
             return Cover()
         if self.objects.get(target) == "Wreck":
@@ -99,6 +111,8 @@ class Board(dict[Cell, str]):
     def clear(
         self, a: Cell, b: Cell, *, units: set[Cell] | None = None, melee: bool = False
     ) -> bool:
+        if native.enabled and a in self and b in self:
+            return native.clear(self, a, b, units, melee)
         line = ray(a, b)
         n = len(line) - 1
         if melee and any(edge(p, q) in self.fences for p, q in itertools.pairwise(line)):
@@ -115,6 +129,8 @@ class Board(dict[Cell, str]):
 
     def sight(self, p: Cell, radius: int) -> frozenset[Cell]:
         key = (p, radius)
+        if native.enabled and key not in self.views:
+            self.views[key] = native.sight(self, p, radius)
         if key not in self.views:
             self.views[key] = frozenset(
                 q for q in self if distance(p, q) <= radius and self.clear(p, q)
@@ -158,6 +174,12 @@ def generate_field(seed: int, preset: str) -> tuple[Board, list[Cell], list[Cell
         )
         b = Board(preset)
         index = PRESETS.index(preset)
+        if native.enabled:
+            deployment = Random(f"deploy:{VERSION}:{preset}:{seed}")
+            result = native.generate(b, index, attempt == 12, rng, deployment)
+            if result is None:
+                continue
+            return b, *result
         y = rng.randint(6, 9)
         if index != 1:
             b.roads.update((x, y) for x in range(20))

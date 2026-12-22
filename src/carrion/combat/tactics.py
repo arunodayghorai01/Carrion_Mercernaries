@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING
 
+from carrion.combat import native
 from carrion.combat.battlefield import ray
 from carrion.combat.duel import Cell, Duel, Fighter, adjacent, distance, exertion, step_cost
 from carrion.combat.gear import FRONT, REAR, SIDE, Approach, Forecast
@@ -36,6 +37,18 @@ def approach(source: Cell, defender: Fighter) -> Approach:
 def attack_value(shot: Forecast, target: Fighter, linked: bool = False) -> float:
     """Evaluate hit, block, kill and morale outcomes before committing a roll."""
     arc = shot.approach
+    if native.enabled:
+        return native.attack_value(
+            shot.hit,
+            shot.block,
+            shot.normal.hp,
+            shot.normal.wear,
+            shot.blocked.hp,
+            shot.blocked.wear,
+            target.hp,
+            arc.morale_loss + arc.morale_gain,
+            int(linked and arc == REAR),
+        )
     value = 0.0
     for impact, chance in ((shot.normal, 100 - shot.block), (shot.blocked, shot.block)):
         outcome = 0.2 * impact.wear
