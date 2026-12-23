@@ -7,13 +7,18 @@ from math import pi, sin
 import pygame as pg
 
 from carrion.ai.orders import Job, Orders
+from carrion.animation.attacks import STEP, scaled_attack, spearwall_thrust, track
+from carrion.animation.playback import movement, mover_pose, sample
+from carrion.animation.poses import defence, draw_pose, gait
 from carrion.combat import native, tactics
 from carrion.combat.awareness import MovePreview, preview, wall_zones
 from carrion.combat.battlefield import Board, edge, ray, vision
 from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion, forecast
+from carrion.combat.gear import ARMOUR, SHIELDS
 from carrion.combat.skirmish import DISENGAGE_DISTANCE, Battle, Command
 from carrion.rendering import terrain
-from carrion.rendering.field import BLUE, GOLD, INK, RED, equipped
+from carrion.rendering.field import BLUE, GOLD, INK, RED
+from carrion.rendering.miniatures import model, portrait
 from carrion.ui import action_bar
 from carrion.ui.battlefields import Selection
 from carrion.ui.controls import SKIRMISH_MENU, menu_icon
@@ -21,6 +26,7 @@ from carrion.ui.morale import gauge
 from carrion.ui.runtime import WEB, frame
 from carrion.ui.squads import Setup
 from carrion.ui.title import Settings, pause_game
+from carrion.ui.trim import leather
 
 PAPER = (241, 230, 207)
 DIM = (175, 177, 159)
@@ -130,8 +136,12 @@ class View:
         self.delay = 0.0
         self.breath_time = 0.0
         self.duration = 0.0
+        self.contact = 0.0
+        self.attack_visible = False
+        self.segments = []
         self.before = deepcopy(b.units)
         self.message = "Select Move, Strike or a skill. Right-click cancels."
+        self.contact_sound = None
         self.sounds = [tone(hz) for hz in (165, 350, 82)]
         self.paths = b.paths()
 
@@ -157,8 +167,11 @@ class View:
         b = self.b
         escape = b.escape_path() if b.active.routed else []
         seen = self.shown(c.actor)
+        target_seen = c.target is not None and self.shown(c.target)
         old = deepcopy(b.units)
-        old_links = tactics.links(b, {k for k in range(len(b.units)) if self.shown(k)})
+        light_before = self.light
+        visible_before = {k for k in range(len(b.units)) if self.shown(k)}
+        old_links = tactics.links(b, visible_before)
         log_start = len(b.log)
         if not b.play(c):
             self.message = "Invalid action. Select a highlighted target."
@@ -189,9 +202,46 @@ class View:
             self.focus(b.active.pos)
         self.paths = b.paths() if not b.over else {}
         fallen = any(f.hp and not g.hp for f, g in zip(old, b.units, strict=True))
-        self.delay = self.duration = 0.7 if fallen else 0.42
+        self.attack_visible = bool(
+            seen
+            and target_seen
+            and self.shown(c.actor)
+            and c.target is not None
+            and self.shown(c.target)
+        )
+        self.segments = []
+        if c.action == "move" and self.route and b.counter_contacts:
+            contacts = [
+                event
+                for event in b.counter_contacts
+                if event[0] in visible_before
+                and (self.spectator or event[1] in light_before or event[1] in self.light)
+            ]
+            if contacts:
+                self.segments = movement(
+                    old[c.actor].pos, path, b.units[c.actor].pos, old, contacts
+                )
+        self.contact = 0.0
+        duration = 0.7 if fallen else 0.42
+        if self.attack_visible:
+            clip = track(old[c.actor], c.action == "skill")
+            self.contact = clip.contact
+            duration = clip.seconds
+        elif self.segments:
+            duration = sum(segment.seconds for segment in self.segments)
+        elif len(self.route) > 1:
+            duration = max(duration, STEP * (len(self.route) - 1))
+        self.delay = self.duration = duration
         sound = self.sounds[2 if fallen else int(c.action in ("strike", "skill"))]
-        if seen and self.shown(c.actor) and sound and not self.muted:
+        self.contact_sound = sound if self.attack_visible else None
+        if (
+            not self.segments
+            and not self.attack_visible
+            and seen
+            and self.shown(c.actor)
+            and sound
+            and not self.muted
+        ):
             sound.play()
         losses = [f.callsign for i, f in enumerate(b.units) if f.lost and not old[i].lost]
         self.message = ", ".join(losses) + " lost / fled the field" if losses else b.log[-1][:125]
@@ -313,10 +363,10 @@ class View:
             pg.draw.rect(s, edge, box, 2 if current or highlight else 1, border_radius=5)
             pg.draw.rect(s, (22, 22, 20), box.inflate(-7, -7), 1, border_radius=3)
             x = box.x
-            sprite = equipped(b.side[i], f, 0)
+            sprite = portrait(model(f), b.side[i], 70 if current else 50)
             morale = round(self.before[i].morale * (1 - phase) + f.morale * phase)
             if current:
-                s.blit(pg.transform.scale(sprite, (74, 74)), (x + 2, 7))
+                s.blit(sprite, (x + 2, 7))
                 text(
                     "NOW   /   "
                     + ("ROUTED" if f.routed else "AI" if self.automatic else "YOUR TURN"),
@@ -332,7 +382,7 @@ class View:
                 continue
             rank = n + self.portrait_offset
             tag = "NEXT" if rank == 1 else f"+{rank}"
-            s.blit(pg.transform.scale(sprite, (50, 50)), (x + box.w - 54, 8))
+            s.blit(sprite, (x + box.w - 54, 8))
             text(tag, x + 7, 7, 12, GOLD if rank == 1 else DIM)
             text(f"I {f.initiative}", x + 7, 20, 11, PAPER)
             if i in self.auto:
@@ -421,7 +471,14 @@ class View:
             return "pause"
         if self.offer_end:
             if key == pg.K_RETURN or click and END_BUTTON.collidepoint(pos):
+                self.before = deepcopy(b.units)
                 b.play(Command(b.actor, "end_battle"))
+                self.segments = []
+                self.route = []
+                self.contact = 0
+                self.attack_visible = False
+                self.contact_sound = None
+                self.delay = self.duration = 1.15
                 self.paths.clear()
                 self.orders.reconcile(b)
                 self.illuminate()
@@ -627,7 +684,21 @@ class View:
             return
         self.breath_time += dt * self.speed
         if self.delay:
+            previous = self.duration - self.delay
             self.delay = max(0, self.delay - dt * self.speed)
+            if self.segments and not self.muted:
+                offset = 0.0
+                for part in self.segments:
+                    at = offset + part.contact * part.seconds
+                    if part.source is not None and previous < at <= self.duration - self.delay:
+                        sound = self.sounds[1]
+                        if sound:
+                            sound.play()
+                    offset += part.seconds
+            if self.contact_sound and self.delay <= self.duration * (1 - self.contact):
+                if not self.muted:
+                    self.contact_sound.play()
+                self.contact_sound = None
         elif not self.b.over and self.automatic and not self.offer_end:
             while not self.b.over and self.automatic and not self.offer_end:
                 self.issue(self.orders.choose(self.b))
@@ -697,16 +768,17 @@ class View:
             if cover.source == "Fence"
             else pg.Vector2(self.point(target)) - pg.Vector2(0, 6)
         )
-        tip = start.lerp(dest, min(1, phase * 2))
+        if phase < self.contact:
+            return
+        tip = dest
         direction = (dest - start).normalize()
         pg.draw.line(s, INK, tip - direction * 19, tip, 5)
         pg.draw.line(s, PAPER, tip - direction * 19, tip, 2)
-        if phase >= 0.5:
-            t = (phase - 0.5) * 2
-            for angle in range(0, 360, 60):
-                v = direction.rotate(angle)
-                pg.draw.line(s, GOLD, dest + v * (3 + 13 * t), dest + v * (10 + 6 * t), 2)
-            self.label("COVER", dest.x, dest.y - 27 - 14 * t, 15, GOLD, True)
+        t = (phase - self.contact) / (1 - self.contact)
+        for angle in range(0, 360, 60):
+            v = direction.rotate(angle)
+            pg.draw.line(s, GOLD, dest + v * (3 + 13 * t), dest + v * (10 + 6 * t), 2)
+        self.label("COVER", dest.x, dest.y - 27 - 14 * t, 15, GOLD, True)
 
     def draw(self, mouse: tuple[int, int]) -> None:
         s, b, text = self.screen, self.b, self.label
@@ -724,6 +796,15 @@ class View:
                     )
             s.blit(self.shade, (0, 0))
         phase = 1 - self.delay / self.duration if self.duration else 1
+        attack = b.commands[-1] if self.delay and self.attack_visible else None
+        segment, progress = (
+            sample(self.segments, phase * self.duration)
+            if self.delay and self.segments
+            else (None, 0.0)
+        )
+        counter = segment.source if segment else None
+        mover = b.commands[-1].actor if segment else None
+        reaction = max(0.0, (phase - self.contact) / (1 - self.contact))
         hover = self.target(mouse)
         cell = self.pick(mouse)
         special = self.mode == "skill"
@@ -733,6 +814,12 @@ class View:
             if b.active.routed
             else self.message
         )
+        if counter is not None:
+            kind = "Spearwall" if segment.wall else "Opportunity attack"
+            hint = f"{self.before[counter].callsign} / {kind}"
+        if attack and phase < self.contact:
+            striker = self.before[attack.actor]
+            hint = striker.skill.name if attack.action == "skill" else striker.weapon
         plan = None
         if (
             ready
@@ -822,6 +909,7 @@ class View:
         if cell:
             pg.draw.polygon(s, PAPER, self.hexagon(cell), 1)
         s.set_clip(None)
+        s.blit(leather(888, 90), (0, 0))
         self.draw_queue(mouse, phase)
         s.set_clip(FIELD)
         scale = self.zoom**0.76
@@ -833,76 +921,176 @@ class View:
                 pg.draw.line(s, INK, start, end, 7)
                 pg.draw.line(s, GOLD if kind == "Spear Line" else BLUE, start, end, 4)
         for i in sorted(
-            range(len(b.units)), key=lambda k: (bool(b.units[k].hp), b.units[k].pos[1])
+            range(len(b.units)),
+            key=lambda k: (
+                bool((attack and k == attack.actor) or k == counter),
+                bool(b.units[k].hp),
+                b.units[k].pos[1],
+            ),
         ):
             f = b.units[i]
+            # A fatal departure can remove the mover's vision immediately. Replay
+            # only the previously visible striker, and only during its own swing.
             if not self.shown(i):
-                continue
+                if i != counter:
+                    continue
+                f = self.before[i]
             old = self.before[i]
             if f.lost and (old.lost or not self.delay):
                 continue
             x, y = self.point(f.pos)
             ox, oy = self.point(old.pos)
             x, y = round(ox + (x - ox) * phase), round(oy + (y - oy) * phase)
-            if self.delay and b.commands[-1].actor == i and len(self.route) > 1:
+            if i == mover:
+                x, y = pg.Vector2(self.point(segment.start)).lerp(self.point(segment.end), progress)
+                x, y = round(x), round(y)
+                f = mover_pose(old, self.segments, segment, progress)
+                if segment.hit and progress >= segment.contact:
+                    recoil = (progress - segment.contact) / (1 - segment.contact)
+                    away = pg.Vector2(x, y) - self.point(self.before[counter].pos)
+                    if away.length_squared():
+                        x, y = pg.Vector2(x, y) + away.normalize() * (7 * scale * sin(pi * recoil))
+                        x, y = round(x), round(y)
+            elif self.delay and b.commands[-1].actor == i and len(self.route) > 1:
                 t = phase * (len(self.route) - 1)
                 k = min(int(t), len(self.route) - 2)
                 x, y = pg.Vector2(self.point(self.route[k])).lerp(
                     self.point(self.route[k + 1]), t - k
                 )
                 x, y = round(x), round(y)
-            if self.delay and b.commands[-1].actor == i and b.commands[-1].target is not None:
-                dest = pg.Vector2(self.point(b.units[b.commands[-1].target].pos))
-                start = pg.Vector2(x, y)
-                delta = dest - start
-                if delta.length():
-                    if f.weapon == "Bow":
-                        shot = start.lerp(dest, min(1, phase * 2))
-                        if phase < 0.5 and not b.interception and self.shown(b.commands[-1].target):
-                            pg.draw.line(s, GOLD, shot, shot - delta.normalize() * 15, 3)
-                    else:
-                        x, y = start + delta.normalize() * 12 * sin(phase * pi)
-                        x, y = round(x), round(y)
-            dying = old.hp and not f.hp and phase < 1
+            action = b.commands[-1].action if self.delay and i == b.commands[-1].actor else ""
+            facing = f.facing
+            if action == "pivot" and b.tactics:
+                turn = (facing - old.facing + 3) % 6 - 3
+                facing = old.facing + turn * phase * phase * (3 - 2 * phase)
+            if action in ("rest", "wait") and phase > 0.2:
+                gain = f.stamina - old.stamina
+                label = action.upper() + (f" +{gain} STA" if gain > 0 else "")
+                text(label, x, y - (40 + 14 * phase) * scale, 14, PAPER, True)
+            victim = attack is not None and i == attack.target
+            if victim and phase < self.contact:
+                f = old
+            fall = reaction if victim else phase
+            if i == mover:
+                fall = max(0, (progress - segment.contact) / (1 - segment.contact))
+            dying = old.hp and not f.hp and fall < 1
+            if victim and b.last_impact and reaction:
+                away = pg.Vector2(x, y) - self.point(self.before[attack.actor].pos)
+                if away.length_squared():
+                    x, y = pg.Vector2(x, y) + away.normalize() * (7 * scale * sin(pi * reaction))
+                    x, y = round(x), round(y)
             if f.hp:
                 col = (BLUE, RED)[b.side[i]]
-                pg.draw.ellipse(s, INK, (x - 20, y - 7, 40, 16))
-                pg.draw.ellipse(s, col, (x - 20, y - 7, 40, 16), 3)
                 if i == b.actor:
-                    pg.draw.polygon(s, GOLD, self.hexagon(f.pos), 3)
+                    pg.draw.polygon(
+                        s, GOLD, self.hexagon(segment.start if i == mover else f.pos), 3
+                    )
                 elif i == self.inspect or i == hover:
                     pg.draw.polygon(s, PAPER, self.hexagon(f.pos), 2)
                 if ready and self.mode in ("strike", "skill") and b.allowed(i, special):
                     pg.draw.polygon(s, RED, self.hexagon(f.pos), 3)
-            sprite = pg.transform.scale(
-                equipped(
+            if i == counter and not segment.wall:
+                scaled_attack(
+                    s,
                     b.side[i],
-                    old if dying else f,
-                    self.breath_time if f.fatigue.ap <= 6 else phase,
-                    old.pos != f.pos and phase < 1,
-                    heading=pg.Vector2(1, 0).rotate(60 * f.facing) if b.tactics else None,
-                ),
-                (round(49 * scale),) * 2,
-            )
-            if f.lost:
-                sprite.set_alpha(round(255 * (1 - phase)))
-            if dying:
-                sprite = pg.transform.rotate(sprite, phase * 90)
-            s.blit(
-                sprite,
-                sprite.get_rect(
-                    center=(
-                        x,
-                        y - round(14 * (1 - phase))
-                        if dying
-                        else y - round(14 * scale)
-                        if f.hp
-                        else y,
+                    old,
+                    pg.Vector2(x, y),
+                    pg.Vector2(self.point(segment.end)),
+                    progress,
+                    False,
+                    segment.hit,
+                    scale,
+                )
+            elif attack and i == attack.actor:
+                goal = pg.Vector2(self.point(self.before[attack.target].pos))
+                if b.interception:
+                    if b.interception.source == "Fence":
+                        goal = self.fence_marker(old.pos, self.before[attack.target].pos)
+                    else:
+                        goal.y -= 6
+                    goal.y += 38 * scale * 49 / 96
+                scaled_attack(
+                    s,
+                    b.side[i],
+                    old,
+                    pg.Vector2(x, y),
+                    goal,
+                    phase,
+                    attack.action == "skill",
+                    bool(b.last_impact or b.interception),
+                    scale,
+                )
+            else:
+                heading = pg.Vector2(1, 0).rotate(60 * facing) if b.tactics else None
+                pose, at = "", phase
+                if action in ("rest", "wait", "guard", "wall"):
+                    pose = "slump" if action == "rest" and old.fatigue.ap <= 6 else action
+                if i == mover and segment.start != segment.end:
+                    heading = pg.Vector2(self.point(segment.end)) - self.point(segment.start)
+                    pose = gait(old, len(self.route) - 1)
+                elif action == "move" and i != mover and len(self.route) > 1:
+                    heading = pg.Vector2(self.point(self.route[k + 1])) - self.point(self.route[k])
+                    pose = gait(old, len(self.route) - 1)
+                if victim and not b.interception:
+                    heading = pg.Vector2(self.point(self.before[attack.actor].pos)) - (x, y)
+                    ranged = self.before[attack.actor].weapon == "Bow"
+                    pose = defence(old, b.last_impact, ranged)
+                    at = (phase - self.contact) / (1 - self.contact)
+                elif i == mover and counter is not None:
+                    heading = pg.Vector2(self.point(self.before[counter].pos)) - (x, y)
+                    pose = defence(old, segment.impact, False)
+                    at = (progress - segment.contact) / (1 - segment.contact)
+                if dying:
+                    pose, at = "fall", fall
+                elif f.lost and old.routed and not f.allowed_to_flee:
+                    pose, at = "panic", phase
+                elif f.lost and f.allowed_to_flee:
+                    pose, at = "yield", phase
+                elif (
+                    f.hp
+                    and self.delay
+                    and at >= 0
+                    and (
+                        (f.dismembered and not old.dismembered)
+                        or (f.bleeding > old.bleeding and at > 0.4)
                     )
-                ),
-            )
+                ):
+                    pose = "injury"
+                if pose in ("walk", "run", "panic", "limp") and self.delay:
+                    # Keep strides tied to the playback clock, including at 4x speed.
+                    clock = phase * self.duration
+                else:
+                    clock = self.breath_time
+                draw_pose(
+                    s,
+                    b.side[i],
+                    f,
+                    old,
+                    pg.Vector2(x, y),
+                    heading,
+                    clock,
+                    pose,
+                    at,
+                    scale=scale * 49 / (174 if f.boss else 96),
+                    hide_weapon=i == counter and segment.wall,
+                )
+            if i == counter and segment.wall:
+                ratio = scale * 49 / 96
+                layer = pg.Surface((360, 360), pg.SRCALPHA)
+                centre = pg.Vector2(180, 180)
+                goal = centre + (pg.Vector2(self.point(segment.end)) - (x, y)) / ratio
+                spearwall_thrust(
+                    layer,
+                    centre,
+                    goal - (0, 38),
+                    (progress - segment.contact) * segment.seconds,
+                    segment.hit,
+                )
+                size = round(360 * ratio)
+                s.blit(
+                    pg.transform.smoothscale(layer, (size, size)), (x - size // 2, y - size // 2)
+                )
             if f.on_field and b.tactics:
-                facing = f.facing
                 choosing = i == b.actor and self.mode == "pivot" and ready
                 if choosing and cell and cell != f.pos:
                     facing = tactics.direction(f.pos, cell)
@@ -929,11 +1117,56 @@ class View:
         if plan:
             self.incoming_arrows(stop, plan)
         if self.delay:
-            self.arrow_impact(phase, b.commands[-1])
+            if attack:
+                self.arrow_impact(phase, attack)
             for i, f in enumerate(b.units):
+                if not self.shown(i):
+                    continue
                 loss = self.before[i].hp - f.hp
-                if loss and self.shown(i):
-                    x, y = self.point(f.pos)
+                x, y = self.point(f.pos)
+                if i == mover:
+                    if counter is not None and progress >= segment.contact:
+                        x, y = self.point(segment.end)
+                        outcome = segment.outcome
+                        if segment.impact and (segment.impact.wear or segment.impact.shield):
+                            t = (progress - segment.contact) / (1 - segment.contact)
+                            if t < 0.5:
+                                centre = pg.Vector2(x, y - 21 * scale)
+                                for angle in range(0, 360, 45):
+                                    d = pg.Vector2(1, 0).rotate(angle)
+                                    a = centre + d * (5 + 40 * t) * scale
+                                    pg.draw.line(s, GOLD, a, a + d * 6 * scale, 2)
+                        text(outcome, x, y - 46 * scale - 10 * progress, 17, PAPER, True)
+                    continue
+                if attack and i == attack.target:
+                    if phase < self.contact or b.interception:
+                        continue
+                    impact = b.last_impact
+                    label = "MISS" if not impact else "BLOCK" if impact.shield else "0 HP"
+                    if loss:
+                        label = ("BLOCK " if impact and impact.shield else "") + f"-{loss} HP"
+                    text(label, x, y - 44 * scale - int(reaction * 22), 17, PAPER, True)
+                    if impact and reaction > 0.2:
+                        effects = []
+                        if impact.shield and not f.shield:
+                            effects.append("Shield broken")
+                        if impact.wear and not f.armour:
+                            effects.append("Armour broken")
+                        if f.bleeding > self.before[i].bleeding:
+                            effects.append("Bleeding")
+                        if f.dismembered and not self.before[i].dismembered:
+                            effects.append("Arm lost")
+                        if f.staggered and not self.before[i].staggered:
+                            effects.append("Stagger")
+                        if effects:
+                            text(" / ".join(effects), x, y - 38 * scale, 14, GOLD, True)
+                    if impact and (impact.wear or impact.shield) and reaction < 0.55:
+                        centre = pg.Vector2(x, y - 21 * scale)
+                        for angle in range(0, 360, 45):
+                            ray_dir = pg.Vector2(1, 0).rotate(angle)
+                            a = centre + ray_dir * (5 + 40 * reaction) * scale
+                            pg.draw.line(s, GOLD, a, a + ray_dir * 6 * scale, 2)
+                elif loss:
                     text(f"-{loss} HP", x, y - 35 - int(phase * 18), 17, PAPER, True)
         s.set_clip(None)
         self.sidebar(cell, plan)
@@ -1122,7 +1355,9 @@ class View:
         b, text = self.b, self.label
         f = b.units[self.inspect]
         x = 906
-        text("First Skirmish", x, 11, 25, GOLD, False, True)
+        s = self.screen
+        s.blit(leather(392, 618), (888, 0))
+        text("The Carrion Company", x, 13, 20, GOLD, False, True)
         text(
             f"Seed {b.seed}   /   Round {b.round}   /   {'Paused' if self.paused else str(self.speed) + 'x'}",
             x,
@@ -1131,17 +1366,31 @@ class View:
         if plan:
             self.move_panel(plan)
             return
-        text(
-            f"{b.units[self.inspect].callsign}   /   {f.kind}",
-            x,
-            100,
-            21,
-            (BLUE, RED)[b.side[self.inspect]],
-        )
-        text(f"{f.hp}/{f.stats.hp} HP    {f.armour} armour    {f.shield} shield", x, 134)
-        text(f"{f.weapon}   /   {f.suit}", x, 161, 15, DIM)
-        gauge(self.screen, x, 198, f.morale, 130)
-        text(f"{f.resolve}  {f.morale}", x + 143, 194, 16)
+        s.blit(leather(370, 178), (899, 80))
+        s.blit(portrait(model(f), b.side[self.inspect], 104), (x + 4, 92))
+        text(f.callsign, x + 120, 88, 20, GOLD, False, True)
+        text(f.kind, x + 120, 113, 14, PAPER)
+        for j, (title, value, maximum, color) in enumerate(
+            (
+                ("HP", f.hp, f.stats.hp, (172, 56, 39)),
+                ("Armour", f.armour, ARMOUR[f.suit].durability, (194, 146, 66)),
+                ("Shield", f.shield, SHIELDS[f.offhand].durability, (94, 136, 162)),
+            )
+        ):
+            y = 137 + j * 20
+            text(f"{title}  {value}/{maximum}" if maximum else f"{title}  -", x + 120, y, 13, PAPER)
+            pg.draw.rect(s, (109, 87, 61), (x + 220, y + 3, 126, 11), border_radius=3)
+            pg.draw.rect(s, (19, 15, 14), (x + 221, y + 4, 124, 9))
+            if value and maximum:
+                w = round(122 * min(1, value / maximum))
+                pg.draw.rect(s, color, (x + 222, y + 5, w, 7))
+                pg.draw.line(
+                    s, tuple(c + 49 for c in color), (x + 222, y + 5), (x + 221 + w, y + 5)
+                )
+        text(f"{f.weapon} / {f.suit}", x + 5, 204, 14, DIM)
+        gauge(s, x + 161, 209, f.morale, 76)
+        text(f"{f.resolve}  {f.morale}", x + 245, 204, 13)
+        s.blit(leather(370, 58), (899, 261))
         text(
             (f.status or "No wounds")
             + ("  Guard" if f.guard else "")

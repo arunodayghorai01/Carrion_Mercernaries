@@ -78,7 +78,7 @@ Use this document to decide what to build and to keep design questions beside th
 | Animated pixel-art soldiers | Built | Original layered fighters, directional movement and distinct boss designs. |
 | Camera movement and zoom | Built | Pan, scroll zoom, full-field view and refocus. |
 | Blood and particles | Partial | Impact sparks and floating damage are visible. Blood spray, stains and persistent debris remain. UX-01 |
-| Attack and death animations | Partial | Weapon and skill tracks animate through contact. Death switches to a fallen pose. Add a timed collapse and verify the final frame. UX-01 |
+| Attack and death animations | Partial | [UX-01 animation audit](BATTLE_ANIMATIONS.md) covers weapon tracks, reactions and skirmish collapse. Duel and skirmish collapse now settle into the fallen pose. Live device approval remains open. |
 | Grimdark interface | Built | Dark armoury, equipment previews, tactical HUD and action icons. |
 
 | Combat | State | Evidence and remaining work |
@@ -122,7 +122,7 @@ Use this document to decide what to build and to keep design questions beside th
 | Weapon skills | Shield Bash, Feint, Long Thrust, Spearwall, Cleave, Crush and Long Shot. Shoot costs 4 AP at 40% accuracy. Long Shot costs 6 AP at 90%. | Dedicated shield splitting, mace stun, parry, dodge, riposte, formation bonuses and multi-target attacks. |
 | Conditions | Bleeding, off-hand loss, stagger, guard, Spearwall and boss rage. Off-hand loss removes the shield and costs 2 AP each activation. | Stun, unconsciousness, treatment, timed effect icons, detailed injuries and persistence. See [status notes](STATUS_EFFECTS.md). |
 | Terrain | Grass, woods, mud, water, ridges and rocks. Uphill entry costs double and downhill damage is multiplied by 1.5. | Separate elevation from terrain. Add sight, fog of war, friendly fire, cover and weather. |
-| Animation | Idle, walk, turns, weapon swings, bow draw and release, shield bash, hit feedback, guard, equipment changes and fallen poses. | Running, dedicated block and parry motions, dodge, reload, stagger, limp, bleed, surrender, unconsciousness and death transitions. Add independent faces, hair, gloves, boots and accessories. |
+| Animation | Idle, walk, turns, weapon swings, bow draw and release, shield bash, hit feedback, guard, equipment changes and fallen poses. | See UX-01 for the new reactions and movement. A separate unconscious gameplay state remains a proposal. Independent faces, hair, gloves, boots and accessories remain art work. |
 | Environment | Ground shadows, arrow flight, impact sparks and fallen duel sprites. | Dynamic lighting and shadows, rain, fog, snow, dust, smoke, torches, banners, burning structures and persistent battlefield remains. |
 
 ### Full game delivery status
@@ -442,3 +442,12 @@ Keep Python as the default until differential, native play and live browser acce
 Verified on Windows with 200 matching maps and 12 paired 6v8 battles including reports. The desktop smoke test uses dummy SDL drivers. It verifies both battle menus, settings compatibility in both directions, 12 PCM buffers, 320 projections and 1,600 mouse picks.
 
 Open work includes the Python-owned simulation loop, action effects, AI movement and orders, random stream ownership, rendering, device and storage adapters, and a Rust web build. Run interactive native and live browser checks before changing the default. No save schema changes.
+
+
+### UX-01 battle motion follow-up, 22 December 2026
+
+Both battle views use the [shared poses and reference sheet](BATTLE_ANIMATIONS.md). New visual cues include sprint, limp, panic, block, parry, dodge, stagger, bow recovery, bleeding, equipment breakage, yield, exhausted rest and collapse. The combat rules, action costs, RNG and battle results are unchanged. Hardware and browser review remain open.
+
+### UX-01 tabletop battle figures, 23 December 2026
+
+The desktop renderer now uses eight waist-up designs, separate animated equipment and team bases. See [overview](tabletop-battle.png), [zoom](tabletop-close.png) and [16 clips](battle-motion.gif). Automated coverage checks all eight cells and six seeded skirmishes. Unique faces per recruit, armour variants, custom Warden artwork and live browser review remain open.

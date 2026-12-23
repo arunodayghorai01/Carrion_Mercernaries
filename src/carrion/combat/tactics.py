@@ -147,6 +147,7 @@ def move_step(b: "Battle", end: Cell) -> int | None:
             b.bleeder[b.actor] = k
         b.record_hit(k, b.actor, before - a.hp, "Opportunity")
         b.log.extend(duel.log)
+        b.counter_contacts.append((k, start, False, duel.impact, before - a.hp))
         b.reactions.append((k, "Opportunity", before - a.hp))
         b.log.append(f"{f.callsign} / Opportunity / {a.callsign} -{before - a.hp} HP")
         if not a.hp or a.routed:
@@ -175,6 +176,7 @@ def move_step(b: "Battle", end: Cell) -> int | None:
             duel.impact_morale(f, a, False, False, 0)
         b.log.extend(duel.log)
         b.record_hit(k, b.actor, before - a.hp, "Spearwall")
+        b.counter_contacts.append((k, end, True, duel.impact, before - a.hp))
         b.reactions.append((k, "Spearwall", before - a.hp))
         last = k
         if not a.hp or a.pos != end or a.routed:

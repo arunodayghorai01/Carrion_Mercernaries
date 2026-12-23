@@ -74,3 +74,10 @@ The desktop adapter in src/carrion/combat/native.py starts one local rust/src/ma
 - desktop.rs generates mono signed 16-bit little-endian samples, validates and serializes settings, projects hex centers and picks terrain. Python expands audio channels, parses JSON, performs atomic saves and owns Pygame rendering, device I/O and input. The browser build runs the Python reference implementation.
 
 rust/battles.py compares 100 Classic and 100 preset maps, deployment, board mutation and paired 6v8 matches with tactics both enabled and disabled. Comparisons include commands, units, log, AP, RNG state and reports. The Cargo test uses its own binary. After building the release executable, run .venv/Scripts/python.exe rust/desktop_check.py for isolated settings, PCM, projection, picking and dummy SDL navigation checks.
+
+## UX-01 reaction playback
+
+Battle.last_impact stores the most recent targeted command outcome. Battle.counter_contacts records the source ID, contact cell, wall flag, optional Impact and actual HP loss in resolution order. These transient observations inform presentation only. They do not change the command stream or RNG. The skirmish view filters visible contacts before building movement segments in src/carrion/animation/playback.py. The view samples the segments using elapsed playback time and applies intermediate losses to a copy of the mover. See [animation audit](BATTLE_ANIMATIONS.md).
+
+
+The duel in main.py and skirmish view both call src/carrion/animation/poses.py with the prior and current fighter, screen-space feet, heading, clock and action phase. Only rendering selects a gait or interprets a miss as a parry or dodge. Attack recovery owns the bow reload. Terminal poses reuse the existing fallen sprite. Pygame surfaces and drawing operations stay outside the simulation.

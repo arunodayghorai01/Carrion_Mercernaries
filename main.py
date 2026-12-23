@@ -20,6 +20,7 @@ from carrion.animation.attacks import (
     track,
     wall_timing,
 )
+from carrion.animation.poses import defence, draw_pose, gait
 from carrion.combat import warden
 from carrion.combat.duel import (
     EFFECT,
@@ -40,7 +41,6 @@ from carrion.rendering.field import (
     INK,
     RED,
     D,
-    equipped,
     hexagon,
     landscape,
     point,
@@ -352,8 +352,7 @@ async def play() -> None:
         if not journal and not anim and not g.over and (g.turn or action):
             if g.turn:
                 action, target = decide(g)
-            if action in ("strike", "skill", "move"):
-                before = deepcopy(g.fighters)
+            before = deepcopy(g.fighters)
             if action in ("strike", "skill"):
                 motion = track(g.fighters[g.turn], action == "skill")
             braced = [unit.wall for unit in g.fighters]
@@ -504,13 +503,26 @@ async def play() -> None:
                 if f.boss:
                     D.ellipse(screen, GOLD, (x - 47, y - 11, 94, 30), 2)
                 continue
-            sprite = equipped(
-                j, f, t, walk, 0, headings[j], braced=walls[j], hide_weapon=thrust and j != i
-            )
-            anchor = (137 if f.boss else 86) if f.hp else (100 if f.boss else 53)
+            old = before[j] if anim else f
+            mode, at = "", u
+            if walk:
+                mode = gait(old, len(path) - 1)
+            elif anim and j == i and act in ("rest", "guard", "wait", "wall"):
+                mode = "slump" if act == "rest" and old.fatigue.ap <= 6 else act
+            if striking and j != i:
+                mode = defence(old, g.impact, before[i].weapon == "Bow")
+                at = (u - motion.contact) / (1 - motion.contact)
+            elif counter and j == i and phase >= 0:
+                mode, at = defence(old, g.impact, False), phase / WALL_RECOVERY
+            if old.hp and not f.hp:
+                mode = "fall"
+            elif at >= 0 and ((f.dismembered and not old.dismembered)
+                              or (f.bleeding > old.bleeding and at > .4)):
+                mode = "injury"
             if f.boss and f.hp:
                 D.ellipse(screen, RED if f.enraged else GOLD, (x - 47, y - 11, 94, 30), 2)
-            screen.blit(sprite, (x - sprite.get_width() // 2, y - anchor))
+            draw_pose(screen,j,f,old,pg.Vector2(x,y),headings[j],t,mode,at,
+                      braced=walls[j],hide_weapon=thrust and j != i)
             if f.hp:
                 D.rect(screen, INK, (x - 32, y + 20, 64, 8))
                 D.rect(screen, c, (x - 30, y + 22, 60 * f.hp / f.stats.hp, 4))

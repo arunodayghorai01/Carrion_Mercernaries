@@ -6,8 +6,9 @@ from pathlib import Path
 import pygame as pg
 
 from carrion.combat.duel import Duel, distance, forecast
-from carrion.rendering.field import BLUE, GOLD, INK, RED
+from carrion.rendering.field import BLUE, GOLD, RED
 from carrion.ui.controls import Settings
+from carrion.ui.trim import leather
 
 ACTIONS = ("move_mode", "strike", "skill", "guard", "wait")
 COST_ACTIONS = {1: "strike", 2: "skill", 3: "guard", 5: "wall"}
@@ -156,14 +157,17 @@ def draw(
     settings=None,
 ):
     settings = settings or Settings()
-    pg.draw.rect(s, INK, (0, 646, 1280, 74))
+    s.blit(leather(1280, 74), (0, 646))
     pg.draw.line(s, (84, 73, 56), (0, 646), (1280, 646))
     enemy = game.turn if side is None else side
     c = RED if enemy else BLUE
     title = "Duel over" if game.over else "Enemy turn" if enemy else "Your turn"
     label(f"ROUND {game.round:02}    /    {title.upper()}", 24, 649, 15, PAPER)
     for i in range(8):
-        pg.draw.rect(s, c if i < game.ap else (59, 64, 65), (25 + i * 20, 674, 16, 10))
+        x = 33 + i * 20
+        gem = [(x, 672), (x + 7, 679), (x, 686), (x - 7, 679)]
+        pg.draw.polygon(s, GOLD if i < game.ap else (48, 39, 29), gem)
+        pg.draw.polygon(s, PAPER if i < game.ap else (117, 92, 58), gem, 1)
     label(f"{game.ap} AP", 194, 668, 16, c)
     label("R   Restart", 24, 687, 14, DIM)
     a = game.fighters[0]
@@ -193,7 +197,7 @@ def draw(
         selected = active and ((moving and j == 0) or (a.wall and j == 5) or j == selected_action)
         accent = BLUE if selected else GOLD if hover or lit else DIM
         frame = r.inflate(-4, 0)
-        pg.draw.rect(s, (34, 31, 27), frame, border_radius=4)
+        s.blit(leather(frame.w, frame.h, bool(selected or hover)), frame)
         pg.draw.rect(s, accent if hover or selected else (68, 60, 49), frame, 1, border_radius=4)
         icon = icons()[name]
         box = icon.get_rect(midtop=(r.centerx + 5, r.top + 2))

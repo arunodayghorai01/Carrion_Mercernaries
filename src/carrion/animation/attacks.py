@@ -1,4 +1,4 @@
-from carrion.rendering.tithebreaker import badge
+from carrion.rendering.miniatures import base, shield
 
 """Weapon-specific attack tracks. All coordinates are relative to world-space feet."""
 
@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import pygame as pg
 
 from carrion.combat.duel import Fighter
-from carrion.rendering.field import BLUE, GOLD, INK, RED, equipped
+from carrion.rendering.field import GOLD, INK, RED, equipped
 
 V = pg.Vector2
 D = pg.draw
@@ -185,6 +185,18 @@ def bow(s, hand, direction, goal, t, special, hit):
         )
         for k in (-1, 1):
             D.line(s, RED, tail, tail - direction * 6 + side * k * 4, 3)
+    if t >= h:
+        # Reach behind the shoulder, draw a fresh shaft and seat it on the string.
+        reload = ramp(t, h, 1)
+        grip = nock - direction * (52 * math.sin(reload * math.pi))
+        grip.y -= 30 * math.sin(reload * math.pi)
+        if reload > 0.26:
+            axis = direction.rotate(
+                -62 * (1 - ramp(reload, 0.26, 1)) * (1 if direction.x >= 0 else -1)
+            )
+            D.line(s, EDGE, grip, grip + axis * 46, 3)
+            D.line(s, RED, grip, grip - axis * 7, 4)
+        return grip
     return nock
 
 
@@ -218,17 +230,12 @@ def animate(
     foot = feet + step
     body = equipped(i, f, 0, heading=ground, body_only=True)
     anchor = 137 if boss else 86
-    pivot = foot - V(0, anchor)
-    # Split the stance at the belt to keep the rear boot planted during the lunge.
-    cut = anchor - (34 if boss else 21)
-    legs = body.subsurface((0, cut, body.get_width(), body.get_height() - cut))
-    if drive > 0.08 and not arch:
-        shaft(s, foot - V(0, 18), foot - advance * min(28, step.length() * 0.58), INK, 10)
-    s.blit(legs, (pivot.x - body.get_width() / 2, pivot.y + cut))
+    # A tabletop piece pivots over its brass rim, then slides into contact.
     lean = facing * (9 * drive - 6 * wind)
-    chest = body.subsurface((0, 0, body.get_width(), cut))
-    chest = pg.transform.rotate(chest, -lean)
-    s.blit(chest, chest.get_rect(midbottom=(foot.x + lean * 0.55, foot.y - anchor + cut + 3)))
+    base(s, foot, i, 132 if boss else 88)
+    chest = pg.transform.rotate(body, -lean)
+    offset = V(0, body.get_height() / 2 - anchor).rotate(lean)
+    s.blit(chest, chest.get_rect(center=foot + offset))
     shoulder = foot + V(lean, -52 if boss else -40)
     aim = (target - shoulder).normalize()
     forward = V(abs(aim.x), aim.y)
@@ -301,16 +308,36 @@ def animate(
             shaft(s, shoulder, loc, skin, 12)
             if h - 0.08 < t < h + 0.13:
                 D.circle(s, GOLD, loc, int(24 + 105 * (t - h + 0.08)), 2)
-        if boss:
-            shield = badge(f.enraged, f.design)
-            s.blit(shield, shield.get_rect(center=loc))
-            return
-        radius = 22 if bash else 17
-        for inset, col in [
-            (0, INK),
-            (2, GOLD),
-            (5, STEEL if f.offhand == "Iron" else WOOD),
-        ]:
-            D.circle(s, col, loc, radius - inset)
-        D.line(s, RED if i else BLUE, loc - V(0, radius - 5), loc + V(0, radius - 5), 5)
-        D.circle(s, EDGE, loc, 4)
+        disc = shield(i, f.offhand == "Iron", 56 if boss else 44 if bash else 38)
+        s.blit(disc, disc.get_rect(center=loc))
+
+
+def scaled_attack(
+    surface: pg.Surface,
+    side: int,
+    fighter: Fighter,
+    feet: V,
+    goal: V,
+    phase: float,
+    special: bool,
+    hit: bool,
+    scale: float,
+) -> None:
+    """Render the duel rig in local coordinates, including long-range projectile travel."""
+    ratio = scale * (68 / 174 if fighter.boss else 49 / 96)
+    delta = (goal - feet) / ratio
+    if not delta.length_squared():
+        return
+    margin = 180
+    origin = V(margin - min(0, delta.x), margin - min(0, delta.y))
+    size = (2 * margin + math.ceil(abs(delta.x)), 2 * margin + math.ceil(abs(delta.y)))
+    layer = pg.Surface(size, pg.SRCALPHA)
+    animate(layer, side, fighter, origin, origin + delta - V(0, 38), phase, special, hit)
+    bounds = layer.get_bounding_rect()
+    if not bounds:
+        return
+    scaled = pg.transform.smoothscale(
+        layer.subsurface(bounds),
+        (max(1, round(bounds.w * ratio)), max(1, round(bounds.h * ratio))),
+    )
+    surface.blit(scaled, feet + (V(bounds.topleft) - origin) * ratio)

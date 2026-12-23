@@ -41,7 +41,7 @@ def badge(rage: bool, design=None) -> pg.Surface:
     return pg.transform.scale(s, (51, 51))
 
 
-def boss_sprite(f, t, walking, left, slope, body_only):
+def boss_sprite(f, t, walking, left, slope, body_only, gait=""):
     s = pg.Surface((58, 53), pg.SRCALPHA)
 
     def box(x, y, w, h, color):
@@ -53,8 +53,9 @@ def boss_sprite(f, t, walking, left, slope, body_only):
     rage = f.enraged
     if not f.hp:
         t = 0
-    phase = math.sin(t * 17) if walking else 0
-    step = round(4 * phase)
+    fast = gait in ("run", "panic")
+    phase = math.sin(t * (25 if fast else 17)) if walking else 0
+    step = round((6 if fast else 4) * phase)
     y = round(math.sin(t * 3)) - round(abs(phase) * 2) + (2 if f.guard else 0)
     gust = round(math.sin(t * 5) * 2) - (3 if walking else 0)
     # Torn standard worn as a cloak, with three uneven tails.
@@ -83,7 +84,9 @@ def boss_sprite(f, t, walking, left, slope, body_only):
     )
     poly(RED, (21, 22 + y), (24, 29), (13 + gust, 36), (17, 29), (10 + gust, 33))
     for x, d in [(21, -step), (30, step)]:
-        lift = 2 if d > 1 else 0
+        if gait == "limp" and x == 21:
+            d = round(d * 0.3)
+        lift = (4 if fast else 2) if d > 1 else 0
         box(x + d, 32, 8, 13 - lift, INK)
         box(x + d + 1, 34, 6, 6, BLACK)
         box(x + d + 1, 37 - lift, 6, 2, SHADE)

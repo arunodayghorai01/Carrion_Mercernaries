@@ -22,7 +22,7 @@ from carrion.combat.duel import (
     opening_order,
     routes,
 )
-from carrion.combat.gear import Cover
+from carrion.combat.gear import Cover, Impact
 from carrion.combat.results import Hit, Report, report
 
 LIMIT = 8
@@ -98,6 +98,7 @@ class Battle:
         tactics: bool = False,
     ):
         self.tactics = tactics
+        self.counter_contacts: list[tuple[int, Cell, bool, Impact | None, int]] = []
         self.reactions: list[tuple[int, str, int]] = []
         self.seed = seed
         self.tiles, left, right = (
@@ -107,6 +108,7 @@ class Battle:
         self.preset = getattr(self.tiles, "preset", "Classic")
         self.last_seen: list[dict[int, Cell]] = [{}, {}]
         self.contact = False
+        self.last_impact: Impact | None = None
         self.interception: Cover | None = None
         self.rng = Random(f"combat:{seed}")
         if rosters is None:
@@ -405,6 +407,8 @@ class Battle:
             if not self.can_end_battle:
                 return False
             self.commands.append(c)
+            self.counter_contacts = []
+            self.last_impact = None
             self.interception = None
             for j in self.living(1):
                 self.units[j].allowed_to_flee = True
@@ -441,6 +445,7 @@ class Battle:
             if not path:
                 return False
             self.reactions = []
+            self.counter_contacts = []
             for step in path:
                 if any(f.on_field and f.pos == step for f in self.units):
                     if step == path[0]:
@@ -468,6 +473,10 @@ class Battle:
                 g = self.pair(j)
                 result = g.play("move", step)
                 assert result
+                if result[1] in ("repelled", "intercepted"):
+                    self.counter_contacts.append(
+                        (j, step, True, g.impact, previous[i] - a.hp)
+                    )
                 if result[1] == "move":
                     self.log.extend(line for line in g.log if " STA " in line)
                     g.log.clear()
@@ -502,6 +511,9 @@ class Battle:
                 self.bleeder[j] = i
             if action in ("strike", "skill"):
                 self.focus[self.side[i]] = j
+        if action != "move":
+            self.counter_contacts = []
+        self.last_impact = g.impact if c.target is not None else None
         self.interception = g.interception
         self.contact = action == "move" and bool(set(self.known(self.side[i])) - known_before)
         if isinstance(self.tiles, Board):

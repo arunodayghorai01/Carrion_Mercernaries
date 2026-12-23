@@ -5,8 +5,8 @@ import pygame as pg
 
 from carrion.combat.duel import TILES
 from carrion.combat.gear import ARMOUR
+from carrion.rendering.miniatures import armed
 from carrion.rendering.terrain import hexagon, paint, point
-from carrion.rendering.tithebreaker import boss_sprite
 
 __all__ = [
     "BLUE",
@@ -77,35 +77,10 @@ def equipped(
     body_only=False,
     braced=None,
     hide_weapon=False,
+    gait="",
+    hide_shield=False,
 ):
-    if not f.hp:
-        t = 0
-    elif not walking and not body_only and f.fatigue.ap<=6:
-        t *= 2
-    left = bool(i) if heading is None else heading.x < 0 or (heading.x == 0 and bool(i))
-    slope = 0 if heading is None else (1 if heading.y > 0 else -1 if heading.y < 0 else 0)
-    if f.boss:
-        return boss_sprite(f, t, walking, left, slope, body_only)
-    style = "Short sword" if f.arm.style == "Peasant" else f.arm.style
-    suit = f.suit if f.armour else "Unarmoured"
-    shield = f.offhand if f.shield else "None"
-    sprite = knight(
-        i,
-        t,
-        walking,
-        swing,
-        f.guard,
-        not f.hp,
-        style,
-        suit,
-        shield,
-        f.armour,
-        slope,
-        body_only,
-        f.wall if braced is None else braced,
-        hide_weapon,
-    )
-    return pg.transform.flip(sprite, left, False)
+    return armed(i,f,t,walking,heading,body_only,braced,hide_weapon,hide_shield,gait)
 
 
 def knight(
@@ -123,6 +98,7 @@ def knight(
     body_only=False,
     braced=False,
     hide_weapon=False,
+    gait="",
 ):
     s = pg.Surface((48, 48), pg.SRCALPHA)
     c = [BLUE, RED][i]
@@ -133,11 +109,16 @@ def knight(
     def box(x, y, w, h, col):
         D.rect(s, col, (x, y, w, h))
 
-    step = round(math.sin(t * 23) * 3) if walking else 0
+    fast = gait in ("run", "panic")
+    stride = math.sin(t * (31 if fast else 17 if gait == "limp" else 23)) if walking else 0
+    step = round(stride * (6 if fast else 3))
     for x, d in [(17, step), (24, -step)]:
-        box(x + d, 32, 6, 10, INK)
-        box(x + d, 35, 5, 3, steel)
-        box(x + d, 40, 8, 3, INK)
+        if gait == "limp" and x==17:
+            d = round(d * 0.3)
+        lift = max(0, d) if fast else (2 if gait == "limp" and x==17 else 0)
+        box(x + d, 32, 6, 10 - lift, INK)
+        box(x + d, 35 - lift // 2, 5, 3, steel)
+        box(x + d, 40 - lift, 8, 3, INK)
     y = round(math.sin(t * 3)) + abs(step) // 2
     D.polygon(s, dark, [(17, 20 + y), (25, 22), (20, 37), (6, 36), (12, 30)])
     box(15, 18 + y, 16, 17, INK)
