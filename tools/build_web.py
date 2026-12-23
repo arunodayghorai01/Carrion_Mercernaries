@@ -16,6 +16,8 @@ def stage(target: Path) -> None:
         "data/fen_warden.json",
         "assets/ui/raven.png",
         "assets/characters/company-busts.png",
+        "assets/characters/recruits.png",
+        "assets/environment/battlefield.png",
         "assets/icons/skills.png",
         "assets/environment/models/anchors.json",
     ]

@@ -12,6 +12,12 @@ def test_browser_flow(tmp_path: Path) -> None:
     stage(tmp_path)
     assert not (tmp_path / "assets/environment/concepts").exists()
     assert (tmp_path / "assets/environment/models/oak.png").is_file()
+    for asset in (
+        "characters/recruits.png",
+        "characters/company-busts.png",
+        "environment/battlefield.png",
+    ):
+        assert (tmp_path / "assets" / asset).is_file()
     script = """
 import sys, platform, pygame as pg
 from types import SimpleNamespace

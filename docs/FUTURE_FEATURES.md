@@ -451,3 +451,7 @@ Both battle views use the [shared poses and reference sheet](BATTLE_ANIMATIONS.m
 ### UX-01 tabletop battle figures, 23 December 2026
 
 The desktop renderer now uses eight waist-up designs, separate animated equipment and team bases. See [overview](tabletop-battle.png), [zoom](tabletop-close.png) and [16 clips](battle-motion.gif). Automated coverage checks all eight cells and six seeded skirmishes. Unique faces per recruit, armour variants, custom Warden artwork and live browser review remain open.
+
+### UX-01 recruit identities and scenery, 23 December 2026
+
+[Sixteen recruits and six armour states](recruit-armour.png) now have desktop render and regression coverage. Weapon swaps retain named faces. The shared terrain sheet is packaged for WEB-01. Browser gameplay remains unverified because the external Pygbag runtime was blocked. Custom Warden variants and custom recruit portraits remain proposals.

@@ -8,6 +8,7 @@ import pygame as pg
 
 from carrion.combat.duel import Fighter
 from carrion.combat.gear import BOSS
+from carrion.combat.skirmish import NAMES
 
 D = pg.draw
 V = pg.Vector2
@@ -18,25 +19,31 @@ SIDES = ((55, 139, 178), (177, 53, 38))
 ATLAS = Path(__file__).resolve().parents[3] / "assets/characters/company-busts.png"
 
 
+RECRUITS = {name: 8 + i for i, name in enumerate(NAMES[0] + NAMES[1])}
+
+
 def model(f: Fighter) -> int:
     if f.design:
         return 7
     if f.kind == BOSS:
         return 6
+    if f.callsign in RECRUITS:
+        return RECRUITS[f.callsign]
     return {"Sword": 0, "Spear": 1, "Bow": 2, "Axe": 3, "Short sword": 4, "Mace": 5}[f.weapon]
 
 
-@lru_cache(maxsize=1)
-def atlas() -> pg.Surface:
-    return pg.image.load(str(ATLAS))
+@lru_cache(maxsize=2)
+def atlas(recruits: bool = False) -> pg.Surface:
+    return pg.image.load(str(ATLAS.with_name("recruits.png") if recruits else ATLAS))
 
 
 @lru_cache(maxsize=96)
 def art(index: int, left: bool, size: int, close: bool = False) -> pg.Surface:
-    sheet = atlas()
+    sheet = atlas(index >= 8)
+    rows = 4 if index >= 8 else 2
     w, h = sheet.get_size()
-    col, row = index % 4, index // 4
-    rect = pg.Rect(col * w // 4, row * h // 2, w // 4, h // 2)
+    col, row = index % 4, (index - 8 if index >= 8 else index) // 4
+    rect = pg.Rect(col * w // 4, row * h // rows, w // 4, h // rows)
     cell = sheet.subsurface(rect)
     bounds = cell.get_bounding_rect(min_alpha=120)
     if close:
@@ -140,6 +147,52 @@ def shield(side: int, iron: bool, size: int) -> pg.Surface:
     return pg.transform.smoothscale(s, (size, size))
 
 
+@lru_cache(maxsize=224)
+def outfitted(index: int, left: bool, size: int, suit: str) -> pg.Surface:
+    """Shade the existing folds and clip the material pattern to the body."""
+    bust = art(index, left, size)
+    if index in (6, 7) or suit == "Unarmoured":
+        return bust
+    cloth = bust.copy()
+    tint = {
+        "Gambeson": (182, 149, 95),
+        "Leather": (154, 98, 62),
+        "Chainmail": (133, 149, 166),
+        "Brigandine": (126, 61, 42),
+        "Plate": (169, 182, 189),
+    }[suit]
+    for y in range(size * 3 // 5, size):
+        for x in range(size):
+            r, g, b, a = cloth.get_at((x, y))
+            if not a:
+                continue
+            depth = y - size * 0.61 - abs(x - size * 0.35) * 0.09
+            if depth < 0:
+                continue
+            seam = int(depth + abs(x - size * 0.35) * 0.17)
+            if suit == "Plate":
+                relief = (38 if seam % 9 == 1 else -36 if seam % 9 == 0 else 0) + max(
+                    0, 44 - abs(x - size * 0.28) * 4
+                )
+            elif suit == "Chainmail":
+                relief = 35 if (x + seam // 2 * 2) % 4 < 2 and seam % 2 else -12
+            elif suit == "Brigandine":
+                relief = (
+                    102
+                    if seam % 6 == 1 and (x + seam // 6 * 4) % 8 == 0
+                    else -16
+                    if seam % 6 == 0
+                    else 0
+                )
+            elif suit == "Gambeson":
+                relief = -21 if (x + seam) % 9 == 0 or (x - seam) % 9 == 0 else 0
+            else:
+                relief = 35 if (x + seam) % 17 == 1 else -24 if (x + seam) % 17 == 0 else 0
+            light = (r + g + b) / 330
+            cloth.set_at((x, y), (*[max(0, min(255, round(light * c + relief))) for c in tint], a))
+    return cloth
+
+
 def armed(
     side: int,
     f: Fighter,
@@ -163,7 +216,7 @@ def armed(
     lift = round(abs(wave) * (4 if gait in ("run", "panic") else 2)) if walking else 0
     bottom = anchor - 4 - lift
     centre = size // 2
-    cut = art(model(f), left, width)
+    cut = outfitted(model(f), left, width, f.suit if f.armour else "Unarmoured")
     breath = round(sin(t * (4 if f.fatigue.ap <= 6 else 2)) * 1.2) if f.hp else 0
     if breath:
         cut = pg.transform.smoothscale(cut, (width, width + breath))

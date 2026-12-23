@@ -11,3 +11,7 @@ See [character decisions](../../docs/CHARACTER_CONCEPTS.md) and [armour decision
 ## Runtime exception, 23 December 2026
 
 company-busts.png is an original AI-generated transparent 4 by 2 atlas created for this project from character briefs and the user reference. The source concept sheets remain unchanged. No external game sprites were imported. Treat the atlas as provisional pending release rights review. Row order is sword, spear, bow, axe, then short sword, mace, Tithebreaker and Warden. The renderer crops the same cells for the queue and unit inspector.
+
+## Recruit portraits, 23 December 2026
+
+recruits.png is an original AI-generated 4 by 4 transparent sheet for this project. The first eight cells follow the company callsigns in combat.skirmish.NAMES and the last eight follow their opponents. The renderer adds material patterns while keeping faces stable through weapon changes. Unknown callsigns retain class portraits. Review rights before release.

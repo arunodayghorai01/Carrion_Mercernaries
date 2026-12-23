@@ -330,3 +330,24 @@ def test_painted_roster_has_eight_distinct_transparent_busts() -> None:
         for side in (0, 1):
             assert portrait(i, side, 104).get_size() == (104, 104)
     assert len(images) == 8
+
+
+def test_recruit_identity_and_armour_layers() -> None:
+    from carrion.combat.gear import ARMOUR
+    from carrion.combat.skirmish import NAMES
+    from carrion.rendering.miniatures import model, outfitted, portrait
+
+    unit = Fighter((1, 1), "Swordsman")
+    faces = set()
+    for name in NAMES[0] + NAMES[1]:
+        unit.callsign = name
+        identity = model(unit)
+        unit.weapon = "Bow"
+        assert model(unit) == identity
+        faces.add(pg.image.tobytes(portrait(identity, 0, 70), "RGB"))
+    assert len(faces) == 16
+    layers = [outfitted(model(unit), False, 74, suit) for suit in ARMOUR]
+    assert len({pg.image.tobytes(layer, "RGBA") for layer in layers}) == len(ARMOUR)
+    assert (
+        len({pg.image.tobytes(layer.subsurface((0, 0, 74, 40)), "RGBA") for layer in layers}) == 1
+    )

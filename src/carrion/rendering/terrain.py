@@ -128,14 +128,29 @@ def surface(s: pg.Surface, p: Cell, tiles: dict[Cell, str], r: Random) -> None:
                     2,
                 )
     if isinstance(tiles, Board):
-        ground = {"Mud":"mud", "Water":"river","Rock":"rocky-ground"}.get(kind,"grass-meadow")
+        ground = {"Mud": "mud", "Water": "river", "Rock": "rocky-ground"}.get(kind, "grass-meadow")
         if tiles.objects.get(p) == "Tree":
-            ground="forest-floor"
-        texture=scenery.ground(ground,r.randrange(16))
+            ground = "forest-floor"
+        texture = scenery.ground(ground, r.randrange(16))
         if texture is not None:
-            s.blit(texture,(x-54,y-40))
-            if kind=="Water" and r.random()<.6:
-                scenery.draw(s,"vegetation/reeds",x-27,y+10,23,25)
+            s.blit(texture, (x - 54, y - 40))
+            if ground == "grass-meadow" and p not in tiles.roads and p not in tiles.objects:
+                patch = Random((x << 16) + y)
+                if patch.random() < 0.32:
+                    dx, dy = patch.randint(-29, 29), patch.randint(-12, 12)
+                    scenery.draw(s, "vegetation/ferns", x + dx, y + dy, 24, 15, mirror=dx < 0)
+                    for _ in range(9):
+                        xx = x + dx + patch.randint(-14, 14)
+                        yy = y + dy + patch.randint(-6, 6)
+                        D.line(s, (98, 109, 49), (xx, yy), (xx + 2, yy - 5), 2)
+                        D.circle(
+                            s,
+                            patch.choice(((224, 186, 70), (206, 194, 158), (144, 115, 165))),
+                            (xx + 2, yy - 5),
+                            1,
+                        )
+            if kind == "Water" and r.random() < 0.6:
+                scenery.draw(s, "vegetation/reeds", x - 27, y + 10, 23, 25)
             return
     base = shade(SOIL[kind], r.randint(-6, 6))
     D.polygon(s, base, cap)
@@ -198,6 +213,7 @@ def paint(s: pg.Surface, tiles: dict[Cell, str], seed: int) -> None:
 
     if isinstance(tiles, Board):
         details(s, tiles, r)
+        scenery.sunlight(s, seed)
 
 
 MODELS = Path(__file__).resolve().parents[3] / "assets/environment/models"
@@ -236,10 +252,10 @@ def road_texture(s: pg.Surface, b: Board, r: Random) -> None:
         for q in adjacent(p, b)
         if q in b.roads and p < q
     ]
-    if links and scenery.road(108,0) is not None:
-        for a,z in links:
-            segment=scenery.road(int(z.x-a.x),int(z.y-a.y))
-            s.blit(segment,segment.get_rect(center=a.lerp(z,.5)))
+    if links and scenery.road(108, 0) is not None:
+        for a, z in links:
+            segment = scenery.road(int(z.x - a.x), int(z.y - a.y))
+            s.blit(segment, segment.get_rect(center=a.lerp(z, 0.5)))
         return
     for width, col in [(47, (105, 88, 54)), (42, (153, 125, 80)), (35, (180, 149, 99))]:
         for a, z in links:
@@ -263,8 +279,18 @@ def details(s: pg.Surface, b: Board, r: Random) -> None:
     for p in sorted(b):
         if b.heights[p] > 0 and p not in b.objects and p not in b.roads:
             x, y = point(p, b)
-            if not scenery.draw(s,"landforms/hills",x,y,108,r.choice((61,70,76)),mirror=r.choice((True,False)),foot=.61,shade=False):
-                prop(s,"hill",x,y-8,.78)
+            if not scenery.draw(
+                s,
+                "landforms/hills",
+                x,
+                y,
+                108,
+                r.choice((61, 70, 76)),
+                mirror=r.choice((True, False)),
+                foot=0.61,
+                shade=False,
+            ):
+                prop(s, "hill", x, y - 8, 0.78)
     for a, c in sorted(b.fences):
         x, y = point(a, b)
         u, v = point(c, b)
@@ -284,16 +310,25 @@ def details(s: pg.Surface, b: Board, r: Random) -> None:
         kind = b.objects[p]
         x, y = point(p, b)
         if kind == "Tree":
-            tree,w,h=r.choice([("broadleaf-tree",104,98),("pine-tree",58,107),("broadleaf-tree",89,83),("dead-tree",85,85)])
-            if not scenery.draw(s,"vegetation/"+tree,x,y,w,h,mirror=r.choice((True,False)),foot=.87):
-                prop(s,"oak",x,y)
+            tree, w, h = r.choice(
+                [
+                    ("broadleaf-tree", 104, 98),
+                    ("pine-tree", 58, 107),
+                    ("broadleaf-tree", 89, 83),
+                    ("dead-tree", 85, 85),
+                ]
+            )
+            if not scenery.draw(
+                s, "vegetation/" + tree, x, y, w, h, mirror=r.choice((True, False)), foot=0.87
+            ):
+                prop(s, "oak", x, y)
             else:
-                scenery.draw(s,"vegetation/ferns",x-20,y+9,31,19)
+                scenery.draw(s, "vegetation/ferns", x - 20, y + 9, 31, 19)
         if kind == "Rock":
-            rock=r.choice(("landforms/mountain","rocks/outcrop","rocks/boulder"))
-            if not scenery.draw(s,rock,x,y,102,77,mirror=r.choice((True,False)),foot=.71):
-                prop(s,"peak",x,y,.88)
-        if kind == "Shrub" and not scenery.draw(s,"vegetation/shrub",x,y,55,36):
+            rock = r.choice(("landforms/mountain", "rocks/outcrop", "rocks/boulder"))
+            if not scenery.draw(s, rock, x, y, 102, 77, mirror=r.choice((True, False)), foot=0.71):
+                prop(s, "peak", x, y, 0.88)
+        if kind == "Shrub" and not scenery.draw(s, "vegetation/shrub", x, y, 55, 36):
             for dx, dy in [(-13, 0), (12, 1), (0, -6)]:
                 D.circle(s, (55, 76, 32), (x + dx, y + dy), 11)
                 D.circle(s, (148, 159, 63), (x + dx - 3, y + dy - 5), 8)
@@ -304,9 +339,11 @@ def details(s: pg.Surface, b: Board, r: Random) -> None:
             cx = sum(q[0] for q in points) // len(points)
             cy = sum(q[1] for q in points) // len(points)
             if kind == "House":
-                large=len(cells)>4
-                name="structures/ruined-farmhouse" if large else "structures/ruined-cottage"
-                if scenery.draw(s,name,cx,cy,263 if large else 209,180 if large else 157,foot=.64):
+                large = len(cells) > 4
+                name = "structures/ruined-farmhouse" if large else "structures/ruined-cottage"
+                if scenery.draw(
+                    s, name, cx, cy, 263 if large else 209, 180 if large else 157, foot=0.64
+                ):
                     continue
                 for a, c in points:
                     for _ in range(6):
@@ -320,7 +357,7 @@ def details(s: pg.Surface, b: Board, r: Random) -> None:
                         )
                 prop(s, "ruin", cx, cy, 1.28 if len(cells) > 4 else 1.03)
             else:
-                intact=kind=="Cart"
-                name="props/covered-cart" if intact else "props/broken-cart"
-                if not scenery.draw(s,name,cx,cy,159,127 if intact else 95,foot=.71):
+                intact = kind == "Cart"
+                name = "props/covered-cart" if intact else "props/broken-cart"
+                if not scenery.draw(s, name, cx, cy, 159, 127 if intact else 95, foot=0.71):
                     prop(s, "wagon" if intact else "wreck", cx, cy)
