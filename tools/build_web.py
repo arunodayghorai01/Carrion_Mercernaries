@@ -37,7 +37,7 @@ def main() -> None:
     with TemporaryDirectory() as tmp:
         app = Path(tmp) / "carrion"
         stage(app)
-        command = [sys.executable, "-m", "pygbag", "--no_opt"]
+        command = [sys.executable, "-m", "pygbag", "--no_opt", "--disable-sound-format-error"]
         if not args.serve:
             command.append("--build")
         subprocess.run([*command, app.name], cwd=tmp, check=True)

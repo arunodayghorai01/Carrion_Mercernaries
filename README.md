@@ -175,3 +175,7 @@ Remove-Item Env:CARRION_RUST
 Run the desktop smoke check with `.venv/Scripts/python.exe rust/desktop_check.py`. It uses temporary settings and dummy SDL drivers.
 
 Rebuild after changing Rust or its Python adapter. The setting applies to the current shell. Python remains the default and runs the browser build. See docs/ARCHITECTURE.md for differential tests.
+
+### Vercel
+
+Deploy from the repository root. vercel.json selects the Other preset, installs Pygbag 0.9.3 and publishes the extracted browser game from dist/site. Check the title screen and /carrion.apk after deployment.

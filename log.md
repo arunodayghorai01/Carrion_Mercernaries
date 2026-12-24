@@ -336,3 +336,6 @@ Cargo generated rust/Cargo.lock. Offline Windows build succeeded via ~/.cargo/bi
 
 - assets/characters/{recruits.png,CONCEPTS.md}, assets/environment/{battlefield.png,README.md}, src/carrion/rendering/{miniatures,scenery,terrain}.py and tools/build_web.py now share 16 starting faces and 20 scenery tiles. Applied material shading for five armour types, unarmoured fallback, meadow plants and seeded lighting. No simulation changes.
 - tests/{test_animations,test_web}.py, docs/FUTURE_FEATURES.md and docs/{recruit-armour,tabletop-battle,tabletop-close}.png cover the change. Checked 1280x720 and 800x450 renders. 192 tests passed, Ruff clean, six battles with 893 commands, 32 sample types, graph refreshed. Browser build and APK atlas contents verified. Chrome reached the loader but access to pygame-web.github.io was denied. No live browser gameplay result. Non-roster names retain class art and the Warden has one design.
+
+## 2026-12-24 - Vercel static game build
+Added vercel.json, updated tools/build_web.py to permit WAV assets and documented deployment in README.md. Local checks passed on the development workspace, including 222 tests and offline archive extraction. The uncached build timed out. Production deployment remains unverified.
