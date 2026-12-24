@@ -42,8 +42,12 @@ def read_design(path: Path) -> Design:
     for key, low, high in (("hp", 1, 99), ("rage_bonus", 0, 9)):
         if type(obj[key]) is not int or not low <= obj[key] <= high:
             raise ValueError(f"{key} must be {low}-{high}")
+    if obj["weapon"] == "Sword":  # Legacy preset
+        obj["weapon"] = "Claymore"
+    if obj["weapon"] == "Claymore":
+        obj["shield"] = "None"
     for key, values in (
-        ("weapon", ("Sword", "Short sword", "Axe", "Mace")),
+        ("weapon", ("Claymore", "Short sword", "Axe", "Mace")),
         ("armour", ARMOUR),
         ("shield", SHIELDS),
     ):

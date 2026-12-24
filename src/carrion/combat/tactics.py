@@ -1,4 +1,4 @@
-"""Opt-in hex facing, links and reaction rules. No UI or independent rolls."""
+"""Hex facing, links and shared reaction rules. No UI or independent rolls."""
 
 from typing import TYPE_CHECKING
 
@@ -90,7 +90,7 @@ def links(b: "Battle", visible: set[int] | None = None) -> dict[tuple[int, int],
 
 
 def exits(b: "Battle", start: Cell, end: Cell, known: list[int]) -> list[int]:
-    if not b.tactics or b.active.routed:
+    if b.pinned:
         return []
     result = []
     for k in b.order:
@@ -104,32 +104,29 @@ def exits(b: "Battle", start: Cell, end: Cell, known: list[int]) -> list[int]:
             and f.weapon != "Bow"
             and not f.stamina_block("strike")
             and start in adjacent(f.pos, b.tiles)
-            and distance(f.pos, end) > 1
+            and start != end  # Circling also leaves a threatened hex.
         ):
             result.append(k)
     return result
 
 
 def risks(b: "Battle", path: list[Cell]) -> list[tuple[int, int]]:
-    if not b.tactics:
-        return []
     known = b.known(b.side[b.actor])
-    seen = set()
-    result = []
     start = b.active.pos
     for n, end in enumerate(path, 1):
-        for k in exits(b, start, end, known):
-            if k not in seen:
-                result.append((n, k))
-                seen.add(k)
+        reactors = exits(b, start, end, known)
+        if reactors:
+            return [(n, k) for k in reactors]
         start = end
-    return result
+    return []
 
 
 def move_step(b: "Battle", end: Cell) -> int | None:
     """Resolve voluntary departures, pay once and resolve overlapping entry walls."""
     a = b.active
     start = a.pos
+    fleeing = a.routed
+    last = None
     for k in exits(b, start, end, b.enemies):
         f = b.units[k]
         before = a.hp
@@ -150,14 +147,20 @@ def move_step(b: "Battle", end: Cell) -> int | None:
         b.counter_contacts.append((k, start, False, duel.impact, before - a.hp))
         b.reactions.append((k, "Opportunity", before - a.hp))
         b.log.append(f"{f.callsign} / Opportunity / {a.callsign} -{before - a.hp} HP")
-        if not a.hp or a.routed:
-            return k
+        last = k
+        if not a.hp or (a.routed and not fleeing):
+            break
+    if last is not None:
+        b.pinned = True
+        b.log.append(f"{a.callsign} / Opportunity stopped movement at {start}")
+        return last
     b.ap[b.actor] -= step_cost(b.tiles, start, end)
     a.adjust_stamina(-exertion(start, [end], b.tiles), b.log)
     a.pos = end
-    a.facing = direction(start, end)
+    if b.tactics:
+        a.facing = direction(start, end)
     last = None
-    for k in b.order:
+    for k in (b.order if b.tactics else b.enemies):
         f = b.units[k]
         if (
             b.side[k] == b.side[b.actor]
@@ -179,6 +182,6 @@ def move_step(b: "Battle", end: Cell) -> int | None:
         b.counter_contacts.append((k, end, True, duel.impact, before - a.hp))
         b.reactions.append((k, "Spearwall", before - a.hp))
         last = k
-        if not a.hp or a.pos != end or a.routed:
+        if not b.tactics or not a.hp or a.pos != end or a.routed:
             break
     return last

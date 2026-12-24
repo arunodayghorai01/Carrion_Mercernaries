@@ -15,3 +15,7 @@ company-busts.png is an original AI-generated transparent 4 by 2 atlas created f
 ## Recruit portraits, 23 December 2026
 
 recruits.png is an original AI-generated 4 by 4 transparent sheet for this project. The first eight cells follow the company callsigns in combat.skirmish.NAMES and the last eight follow their opponents. The renderer adds material patterns while keeping faces stable through weapon changes. Unknown callsigns retain class portraits. Review rights before release.
+
+## Weapon artwork, 23 December 2026
+
+weapons.png is an AI-generated painted sprite sheet for The Carrion Company. Source references are the Metropolitan Museum of Art public-domain photographs of the [German sword](https://www.metmuseum.org/art/collection/search/25628) and [possibly French mace](https://www.metmuseum.org/art/collection/search/33836). The sheet contains interpretations, not historical replicas. The six silhouettes from left to right are sword, short sword, spear, axe, mace and bow. Pixel bounds and grip anchors live in src/carrion/rendering/weapons.py. The string is animated separately. No third-party game sprites are included. Review generated artwork before distribution.

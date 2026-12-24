@@ -6,6 +6,7 @@ from copy import copy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from carrion.combat import tactics
 from carrion.combat.battlefield import Board, vision
 from carrion.combat.duel import Cell, adjacent, cost, distance, exertion, routes
 from carrion.combat.gear import Cover
@@ -24,13 +25,14 @@ class MovePreview:
     shots: dict[int, Cover]
     actions: dict[str, str]
     can_attack: bool
+    opportunity: tuple[int, ...] = ()
 
 
 def incoming(b: Battle, cell: Cell) -> dict[int, Cover]:
     """Potential bow lines including Long Shot, independent of enemy turn budgets."""
     side = b.side[b.actor]
     known = b.known(side)
-    occupied = {b.units[k].pos for k in b.living(side) + known if k != b.actor}
+    occupied = {b.units[k].pos for k in b.living(side) if k != b.actor}
     return bow_lines(b, cell, known, occupied)
 
 
@@ -69,14 +71,20 @@ def preview(b: Battle, path: list[Cell]) -> MovePreview:
     actor = b.active
     previous = actor.pos
     wall = None
+    risks = tactics.risks(b, path)
+    opportunity = ()
     for n, p in enumerate(path, 1):
+        if risks and n == risks[0][0]:
+            opportunity = tuple(k for _, k in risks)
+            path = path[:n-1]
+            break
         wall = next((k for k in zones.get(p, []) if distance(previous, b.units[k].pos) > 1), None)
         if wall is not None:
             path = path[:n]
             break
         previous = p
     moved = copy(actor)
-    moved.pos = path[-1]
+    moved.pos = path[-1] if path else actor.pos
     moved.stamina -= exertion(actor.pos, path, b.tiles)
     ap = b.ap[b.actor] - cost(actor.pos, path, b.tiles)
     if ap == 1:
@@ -113,4 +121,5 @@ def preview(b: Battle, path: list[Cell]) -> MovePreview:
         incoming(b, moved.pos),
         actions,
         can_attack,
+        opportunity,
     )

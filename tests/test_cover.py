@@ -51,7 +51,7 @@ def test_strongest_cover_and_elevation(wreck, high, expected):
     b.tiles.heights[a.pos] = high
     for special, base in [(False, 40), (True, 90)]:
         shot = forecast(a, t, skill=special, tiles=b.tiles)
-        assert shot.hit == base - expected and shot.cover.penalty == expected
+        assert shot.hit == base + 10 * (high > 0) - expected and shot.cover.penalty == expected
         assert shot.cover.downhill == (high > 0)
         assert shot.cover.source in shot.summary()
     assert b.tiles.clear(a.pos, t.pos)

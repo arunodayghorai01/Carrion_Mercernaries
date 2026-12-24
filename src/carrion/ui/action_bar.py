@@ -6,12 +6,10 @@ from pathlib import Path
 import pygame as pg
 
 from carrion.combat.duel import Duel, distance, forecast
-from carrion.rendering.field import BLUE, GOLD, RED
-from carrion.ui.controls import Settings
+from carrion.rendering.field import GOLD, RED
 from carrion.ui.trim import leather
 
 ACTIONS = ("move_mode", "strike", "skill", "guard", "wait")
-COST_ACTIONS = {1: "strike", 2: "skill", 3: "guard", 5: "wall"}
 PAPER = (244, 232, 206)
 DIM = (157, 158, 148)
 ICON_NAMES = (
@@ -42,17 +40,32 @@ def icons() -> dict[str, pg.Surface]:
         row, col = divmod(i, 5)
         left, right = columns[col]
         tile = sheet.subsurface(left, (16, 324, 631)[row], right - left, 251)
-        result[name] = pg.transform.smoothscale(tile, (46, 44))
+        result[name] = pg.transform.smoothscale(tile, (55, 50))
     return result
 
 
-def layout(spear: bool) -> list[pg.Rect]:
-    count = 6 if spear else 5
-    return [pg.Rect(640 - count * 38 + 76 * i, 650, 76, 64) for i in range(count)]
+TRAY = pg.Rect(385, 594, 654, 126)
+VISIBLE = 5
+PREV = pg.Rect(389, 608, 32, 94)
+NEXT = pg.Rect(1003, 608, 32, 94)
+END = pg.Rect(1059, 646, 201, 57)
+SLOTS = tuple(pg.Rect(426 + 115 * i, 602, 110, 103) for i in range(VISIBLE))
+REST = SLOTS[4]
 
 
-SLOTS = layout(False)
-REST = pg.Rect(284, 650, 86, 64)
+def cards(spear: bool, tactics: bool = False) -> tuple[str, ...]:
+    keys = [*ACTIONS[:4], "rest"]
+    if spear:
+        keys.append("wall")
+    if tactics:
+        keys.append("pivot")
+    return (*keys, "inspect")
+
+
+def layout(spear: bool, offset: int = 0, tactics: bool = False) -> list[tuple[str, pg.Rect]]:
+    names = cards(spear, tactics)
+    start = max(0, min(offset, len(names) - VISIBLE))
+    return list(zip(names[start : start + VISIBLE], SLOTS, strict=True))
 
 
 def stamina_bar(surface, unit, x: int, y: int, width: int) -> None:
@@ -67,20 +80,10 @@ def stamina_bar(surface, unit, x: int, y: int, width: int) -> None:
     pg.draw.rect(surface, colour, (x, y, width * unit.stamina // unit.max_stamina, 5))
 
 
-def at(pos, spear=False):
-    if pg.Rect(18, 683, 112, 32).collidepoint(pos):
-        return "reset"
-    if REST.collidepoint(pos):
-        return "rest"
-    actions = (*ACTIONS, "wall") if spear else ACTIONS
-    return next(
-        (
-            action
-            for action, rect in zip(actions, layout(spear), strict=True)
-            if rect.collidepoint(pos)
-        ),
-        None,
-    )
+def at(pos, spear=False, offset=0, tactics=False):
+    if END.collidepoint(pos):
+        return "wait"
+    return next((key for key, box in layout(spear, offset, tactics) if box.collidepoint(pos)), None)
 
 
 def entries(game: Duel, can_move: bool):
@@ -93,7 +96,7 @@ def entries(game: Duel, can_move: bool):
     unavailable = "Needs 4 AP" if game.ap < 4 else "Out of range" if reach > a.arm.reach else ""
     unavailable = a.stamina_block("strike") or unavailable
     extra = ""
-    if a.weapon in ("Sword", "Short sword"):
+    if a.weapon in ("Claymore", "Short sword"):
         extra = "   /   Bleed blocked by steel" if b.steel else "   /   10% bleed"
     if a.weapon == "Bow":
         extra = "   /   Base 40% aim"
@@ -110,7 +113,7 @@ def entries(game: Duel, can_move: bool):
             basic,
             "4 AP",
             unavailable,
-            f"{a.weapon}   /   Reach {a.arm.reach}   /   {forecast(a, b, tiles=game.tiles).summary()}"
+            f"{a.weapon}   /   Reach {a.arm.reach}   /   {forecast(a, b, tiles=game.tiles, pressured=game.pressured).summary()}"
             + extra,
         ),
         (
@@ -141,113 +144,123 @@ def entries(game: Duel, can_move: bool):
     return result
 
 
-def draw(
-    s,
-    label,
-    game,
-    mouse,
-    active,
-    can_move,
-    moving,
-    hint,
-    *,
-    side=None,
-    selected_action=None,
-    rows=None,
-    settings=None,
-):
-    settings = settings or Settings()
-    s.blit(leather(1280, 74), (0, 646))
-    pg.draw.line(s, (84, 73, 56), (0, 646), (1280, 646))
-    enemy = game.turn if side is None else side
-    c = RED if enemy else BLUE
-    title = "Duel over" if game.over else "Enemy turn" if enemy else "Your turn"
-    label(f"ROUND {game.round:02}    /    {title.upper()}", 24, 649, 15, PAPER)
-    for i in range(8):
-        x = 33 + i * 20
-        gem = [(x, 672), (x + 7, 679), (x, 686), (x - 7, 679)]
-        pg.draw.polygon(s, GOLD if i < game.ap else (48, 39, 29), gem)
-        pg.draw.polygon(s, PAPER if i < game.ap else (117, 92, 58), gem, 1)
-    label(f"{game.ap} AP", 194, 668, 16, c)
-    label("R   Restart", 24, 687, 14, DIM)
+def draw(s, label, game, mouse, active, hint, *, mode, rows, settings, offset, side, tactics):
+    from carrion.combat.gear import ARMOUR
+    from carrion.rendering.miniatures import model, portrait
+
     a = game.fighters[0]
-    hover_rest = REST.collidepoint(mouse)
-    pg.draw.rect(s, (32, 43, 40), REST, border_radius=5)
-    pg.draw.rect(s, GOLD if hover_rest else (92, 103, 92), REST, 1, border_radius=5)
-    # Crescent moon and a star for the Rest action.
-    pg.draw.circle(s, GOLD if active else DIM, (326, 666), 10)
-    pg.draw.circle(s, (32, 43, 40), (330, 662), 9)
-    pg.draw.circle(s, PAPER, (339, 662), 2)
-    label(f"Rest [{settings.shortcut(6)}]", 327, 686, 14, PAPER if active else DIM, True)
-    label(f"+{min(30, a.max_stamina - a.stamina)} STA", 327, 703, 13, BLUE if active else DIM, True)
-    if active and hover_rest:
-        hint = "Rest ends your turn. Recover up to 30 STA without Guard or unused AP recovery."
-    slots = layout(a.weapon == "Spear")
-    tray = slots[0].union(slots[-1]).inflate(8, 6)
-    pg.draw.rect(s, (15, 16, 17), tray, border_radius=6)
-    pg.draw.rect(s, (123, 101, 67), tray, 1, border_radius=6)
-    focus = selected_action or (5 if a.wall else 0)
-    actions = rows or entries(game, can_move)
-    for j, (name, price, reason, desc) in enumerate(actions):
-        r = slots[j]
-        hover = r.collidepoint(mouse)
+    spear = a.weapon == "Spear"
+    s.blit(leather(1280, 128), (0, 592))
+    s.blit(portrait(model(a), side, 110), (10, 601))
+    label(a.callsign, 132, 600, 22, GOLD, False, True)
+    label(f"{a.weapon}  /  {a.resolve}", 133, 626, 15, PAPER)
+    for i, (name, value, maximum, color) in enumerate(
+        (
+            ("HP", a.hp, a.stats.hp, (181, 61, 42)),
+            ("STA", a.stamina, a.max_stamina, (102, 154, 94)),
+            ("ARM", a.armour, ARMOUR[a.suit].durability, (71, 133, 156)),
+        )
+    ):
+        y = 650 + 20 * i
+        label(name, 132, y, 13, PAPER)
+        pg.draw.rect(s, (82, 64, 44), (171, y + 2, 130, 12))
+        pg.draw.rect(s, (19, 17, 15), (172, y + 3, 128, 10))
+        if maximum:
+            width = round(126 * value / maximum)
+            pg.draw.rect(s, color, (173, y + 4, width, 8))
+            pg.draw.rect(s, tuple(v + 40 for v in color), (173, y + 4, width, 2))
+        label(f"{value}/{maximum}", 310, y, 14, PAPER)
+    for x in (380, 1044):
+        pg.draw.line(s, (133, 101, 61), (x, 604), (x, 708))
+    definitions = dict(zip((*ACTIONS, "wall"), rows, strict=False))
+    definitions["rest"] = (
+        "Rest",
+        f"+{min(30, a.max_stamina - a.stamina)} STA",
+        "",
+        "Rest ends the turn and restores up to 30 stamina.",
+    )
+    definitions["pivot"] = (
+        "Turn",
+        "1 AP",
+        "Braced" if a.wall else "",
+        "Face a neighbouring hex. Click a direction or press 1-6.",
+    )
+    definitions["inspect"] = (
+        "Inspect",
+        "Details",
+        "",
+        "Open the selected fighter's equipment, morale and field notes.",
+    )
+    for key, box in layout(spear, offset, tactics):
+        name, price, reason, desc = definitions[key]
+        hover = box.collidepoint(mouse)
+        selected = key == mode or (key == "wall" and a.wall)
+        lit = (active and not reason) or key == "inspect"
+        accent = GOLD if selected or hover else PAPER if lit else DIM
+        s.blit(leather(box.w, box.h, selected or hover), box)
+        if selected or hover:
+            pg.draw.rect(s, GOLD, box, 2, 5)
+        x, y = box.centerx, box.y
+        if key == "rest":
+            pg.draw.circle(s, GOLD, (x, y + 28), 17)
+            pg.draw.circle(s, (45, 37, 30), (x + 7, y + 22), 15)
+            pg.draw.circle(s, PAPER, (x + 13, y + 18), 3)
+        elif key == "pivot":
+            pg.draw.arc(s, GOLD, (x - 18, y + 11, 36, 36), 0.1, 5.1, 4)
+            pg.draw.polygon(s, GOLD, [(x + 8, y + 24), (x + 24, y + 23), (x + 17, y + 36)])
+        elif key == "inspect":
+            pg.draw.circle(s, GOLD, (x - 5, y + 22), 13, 3)
+            pg.draw.line(s, GOLD, (x + 4, y + 32), (x + 17, y + 45), 5)
+        else:
+            icon = icons()[name]
+            rect = icon.get_rect(midtop=(x, y + 6))
+            s.blit(icon, rect)
+            if not lit:
+                s.fill((135, 135, 135), rect, pg.BLEND_RGB_MULT)
+        if key in ("pivot", "inspect"):
+            shortcut = "Q" if key == "pivot" else ""
+        else:
+            shortcut = settings.shortcut((*ACTIONS, "wall", "rest").index(key))
+        label(shortcut.split(" / ")[0], box.x + 9, y + 6, 14, accent)
+        label(name, x, y + 62, 16, accent, True, True)
+        if key in ("strike", "guard", "skill", "wall"):
+            price += f"  {a.effort(key)} S"
+        label(price.split(" / ")[0], x, y + 85, 14, GOLD if lit else DIM, True)
         if hover:
-            focus = j
-        lit = active and not reason
-        selected = active and ((moving and j == 0) or (a.wall and j == 5) or j == selected_action)
-        accent = BLUE if selected else GOLD if hover or lit else DIM
-        frame = r.inflate(-4, 0)
-        s.blit(leather(frame.w, frame.h, bool(selected or hover)), frame)
-        pg.draw.rect(s, accent if hover or selected else (68, 60, 49), frame, 1, border_radius=4)
-        icon = icons()[name]
-        box = icon.get_rect(midtop=(r.centerx + 5, r.top + 2))
-        s.blit(icon, box)
-        if not lit and not selected:
-            s.fill((145, 145, 145), box, pg.BLEND_RGB_MULT)
-        label(str(j + 1), r.left + 11, r.top + 12, 14, accent, True)
-        cost = "2-6 AP" if j == 0 and price == "2-6 AP / hex" else price
-        if j in COST_ACTIONS:
-            action = COST_ACTIONS[j]
-            cost = f"{price.split()[0]} AP {a.effort(action)} S"
-        label(
-            cost,
-            r.centerx,
-            r.bottom - 10,
-            12 if j in COST_ACTIONS else 14,
-            PAPER if lit else DIM,
-            True,
+            prefix = "" if key == "inspect" else f"[{shortcut}]   "
+            hint = prefix + (reason + "   /   " if reason else "") + desc
+            if key == "skill" and not reason:
+                hint += (
+                    "   /   "
+                    + forecast(
+                        a, game.fighters[1], skill=True, tiles=game.tiles, pressured=game.pressured
+                    ).summary()
+                )
+    count = len(cards(spear, tactics))
+    for box, glyph, enabled in ((PREV, "<", offset > 0), (NEXT, ">", offset + VISIBLE < count)):
+        if enabled:
+            s.blit(leather(box.w, box.h, box.collidepoint(mouse)), box)
+        label(glyph, *box.center, 24, GOLD if enabled else (94, 77, 56), True)
+    pg.draw.rect(s, (87, 68, 43), (426, 709, 570, 3))
+    pg.draw.rect(s, GOLD, (426 + 570 * offset // count, 709, 570 * VISIBLE // count, 3))
+    label(f"{game.ap} AP", END.centerx, 609, 19, GOLD, True, True)
+    for i in range(8):
+        x = 1078 + i * 23
+        pg.draw.polygon(
+            s,
+            GOLD if i < game.ap else (80, 65, 44),
+            [(x, 625), (x + 7, 632), (x, 639), (x - 7, 632)],
         )
-        if hover and active:
-            hint = desc
-            if j == 2:
-                hint += f"   /   Range {a.skill.minimum}-{a.skill.reach}   /   2 rounds"
-                if not reason:
-                    hint += (
-                        "   /   "
-                        + forecast(a, game.fighters[1], skill=True, tiles=game.tiles).summary()
-                    )
-    name, price, reason, _ = actions[focus]
-    key = settings.shortcut(focus)
-    state = reason or ("Pick a hex" if moving and focus == 0 else "Ready")
-    if not active:
-        state = "Finished" if game.over else "Waiting"
-    for x in (267, 1013):
-        pg.draw.line(s, (104, 85, 58), (x, 654), (x, 707))
-    if focus in COST_ACTIONS:
-        action = COST_ACTIONS[focus]
-        price += f" / {a.effort(action)} STA"
-    elif focus == 4:
-        price = f"+{min(game.ap * 2, a.max_stamina - a.stamina)} STA"
-    if hover_rest:
-        name, key, price, state = (
-            "Rest",
-            settings.shortcut(6),
-            f"+{min(30, a.max_stamina - a.stamina)} STA",
-            "End turn" if active else "Waiting",
-        )
-    label(name, 1040, 648, 17, GOLD, False, True)
-    label(f"[{key}]    {price}", 1040, 670, 15, PAPER)
-    label(state, 1040, 691, 15, RED if active and reason else DIM)
+    pg.draw.rect(
+        s,
+        ((135, 48, 31) if END.collidepoint(mouse) else (100, 32, 23)) if active else (53, 43, 36),
+        END,
+        border_radius=10,
+    )
+    pg.draw.rect(s, GOLD if active else DIM, END, 2, 10)
+    label("End Turn" if active else "Waiting", *END.center, 23, PAPER, True, True)
+    if END.collidepoint(mouse):
+        hint = f"[{settings.shortcut(4)}]   {rows[4][3]}"
+    pg.draw.rect(s, (22, 23, 20), (0, 564, 1280, 28))
     if hint:
-        pg.draw.rect(s, (21, 26, 28), (0, 620, 1280, 26))
-        label(hint, 640, 633, 14 if len(hint) > 105 else 16, PAPER, True)
+        label(hint, 640, 578, 13 if len(hint) > 125 else 16, PAPER, True)

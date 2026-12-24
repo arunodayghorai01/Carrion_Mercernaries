@@ -15,13 +15,15 @@ def test_menu_routes_and_confirm_exit():
     pg.font.init()
     title = Title()
     assert press(title, pg.K_RETURN) == "skirmish"
-    assert click(title, 1) == "duel"
+    assert click(title, 0) == "skirmish"
     assert press(title, pg.K_k) == "skirmish"
-    assert press(title, pg.K_d) == "duel"
+    assert not press(title, pg.K_d) and title.page == "home"
     assert not press(title, pg.K_ESCAPE)
     assert title.page == "quit" and title.index == 0
     assert not press(title, pg.K_RETURN)
     assert title.page == "home"
+    assert click(title, 3) == "campaign"
+    assert press(title, pg.K_c) == "campaign"
     click(title, 4)
     assert click(title, 1) == "quit"
 
@@ -29,7 +31,7 @@ def test_menu_routes_and_confirm_exit():
 def test_manual_and_session_options():
     pg.font.init()
     title = Title()
-    click(title, 2)
+    click(title, 1)
     for i in range(3):
         click(title, i)
         title.draw(pg.Surface((1280, 720)), 0)
@@ -46,7 +48,7 @@ def test_manual_and_session_options():
     assert Title().settings.speed == 1
 
 
-def test_return_from_both_modes():
+def test_return_from_skirmish():
     import os
     import subprocess
     import sys
@@ -54,7 +56,7 @@ def test_return_from_both_modes():
 
     script = """
 import pygame as pg,main
-keys=iter([pg.K_k,pg.K_RETURN,pg.K_RETURN,pg.K_ESCAPE,pg.K_RETURN,pg.K_TAB,pg.K_TAB,pg.K_d,pg.K_RETURN,pg.K_ESCAPE,pg.K_ESCAPE,pg.K_TAB,pg.K_ESCAPE,pg.K_ESCAPE,pg.K_DOWN,pg.K_RETURN])
+keys=iter([pg.K_k,pg.K_RETURN,pg.K_RETURN,pg.K_ESCAPE,pg.K_RETURN,pg.K_TAB,pg.K_TAB,pg.K_d,pg.K_ESCAPE,pg.K_DOWN,pg.K_RETURN])
 def flip():
  key=next(keys)
  pg.event.post(pg.event.Event(pg.KEYDOWN,key=key))

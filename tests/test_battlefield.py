@@ -28,10 +28,14 @@ def test_scout_reveals_but_cannot_lend_shot():
     assert 1 not in b.known(0)
 
 
-def test_units_block_shots_but_not_vision():
+def test_friendly_screen_and_enemy_obstruction():
     b = field()
     b.units[2].pos = (4, 6)
-    assert 1 in b.known(0) and not b.allowed(1, True)
+    assert 1 in b.known(0) and b.allowed(1, True)
+    assert b.forecast(b.active, b.units[1], skill=True).hit == 90
+    b.units[3].pos = (5, 6)
+    assert not b.allowed(1, True)
+    b.units[3].pos = (19, 15)
     b.units[2].pos = (4, 4)
     assert b.allowed(1, True)
 
@@ -170,3 +174,34 @@ def test_generation_fallback(monkeypatch, preset):
     monkeypatch.setattr(battlefield, "connected", lambda board: next(retries) and connected(board))
     t, left, right = generate_field(12, preset)
     assert connected(t) and len(set(left + right)) == 16
+
+@pytest.mark.parametrize("high,normal,long", [(False, 12, 27), (True, 15, 30)])
+def test_archer_pressure_and_elevation(high, normal, long):
+    b = field()
+    a, target, _, threat = b.units
+    target.pos = (6, 6)
+    threat.pos = (2, 5)
+    b.tiles.heights[a.pos] = int(high)
+    assert b.forecast(a, target).hit == normal
+    shot = b.forecast(a, target, skill=True)
+    assert shot.hit == long and shot.close and shot.high == high
+    assert b.forecast(a, threat).hit == normal
+    assert b.allowed(1, True)
+    g = b.pair(1)
+    assert g.play("skill")
+    assert f"vs {long}%" in g.log[-1]
+    threat.hp = 0
+    assert b.forecast(a, target).hit == 40 + 10 * high
+
+
+def test_pressure_scales_cover_threshold_once():
+    b = field()
+    a, target, _, threat = b.units
+    target.pos, threat.pos = (6, 6), (2, 5)
+    from carrion.combat.battlefield import edge
+    b.tiles.fences.add(edge((5, 6), target.pos))
+    shot = b.forecast(a, target)
+    assert shot.hit == 9 and shot.prevented == 3
+    assert shot.intercepted(10) and shot.intercepted(12) and not shot.intercepted(13)
+    target.pos = (3, 6)
+    assert b.forecast(a, target).hit == 12

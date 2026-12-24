@@ -1,0 +1,537 @@
+"""Blackwater Vale, an illustrated regional travel screen."""
+
+import itertools
+from functools import lru_cache
+from math import ceil, dist, sin
+
+import pygame as pg
+
+from carrion.campaign.bandits import Patrols
+from carrion.campaign.overland import STEP, TICKS, XY, March, road_point, sight, vertex
+from carrion.campaign.travel import ROADS, TOWNS, Journey, route
+from carrion.rendering.vale import landscape, model
+
+INK = "#211f19"
+GOLD = "#ecc17a"
+PAPER = "#f6e7c9"
+BUTTONS = (
+    (977, 363, 267, 44),
+    (977, 420, 267, 48),
+    (977, 482, 267, 44),
+    (977, 602, 267, 46),
+    (37, 653, 157, 44),
+    (501, 653, 128, 44),
+    (643, 653, 91, 44),
+    (748, 653, 91, 44),
+    (853, 653, 91, 44),
+)
+
+
+@lru_cache(None)
+def font(size: int) -> pg.font.Font:
+    return pg.font.SysFont("georgia", size)
+
+
+def label(s: pg.Surface, value: str, x: int, y: int, n: int = 18, color: str = PAPER) -> None:
+    img = font(n).render(value, True, color)
+    s.blit(img, img.get_rect(center=(x, y)))
+
+
+def road(a: int, b: int) -> list[pg.Vector2]:
+    return [pg.Vector2(vertex(a, b, i)) for i in range(49)]
+
+
+VIEW = pg.Rect(0, 64, 960, 576)
+
+
+class Atlas:
+    def __init__(self) -> None:
+        self.world = landscape(XY, [road(a, b) for a, b, _, _ in ROADS])
+        self.zoom = 1.0
+        self.camera = pg.Vector2(VIEW.center)
+        self.follow = True
+        self.drag: tuple[int, int] | None = None
+        self.wagon = pg.transform.smoothscale(model("wagon"), (52, 30))
+        self.trip = Journey()
+        self.march: March | None = None
+        self.patrols = Patrols()
+        self.fight = False
+        self.waypoint: int | None = None
+        self.notice = ""
+        self.target = 3
+        self.free = False
+        self.speed = 0
+        self.elapsed = 0.0
+
+    def focus(self, point: pg.Vector2) -> None:
+        half = pg.Vector2(VIEW.size) / (2 * self.zoom)
+        self.camera = pg.Vector2(
+            max(half.x, min(960 - half.x, point.x)), max(64 + half.y, min(640 - half.y, point.y))
+        )
+
+    def screen_point(self, point: tuple[int, int] | pg.Vector2) -> pg.Vector2:
+        return (pg.Vector2(point) - self.camera) * self.zoom + VIEW.center
+
+    def cross_country(self, pos: tuple[int, int], town: int | None = None) -> None:
+        t = self.trip
+        goal = (
+            XY[town]
+            if town is not None
+            else tuple(self.camera + (pg.Vector2(pos) - VIEW.center) / self.zoom)
+        )
+        start = road_point(t.town, t.stops[0], t.progress + self.elapsed) if t.stops else XY[t.town]
+        march = self.march or March(start, [], ticks=int(self.elapsed * TICKS))
+        if not march.order(goal, town):
+            self.notice = "Choose dry ground beyond the river"
+            return
+        if not self.march:
+            self.elapsed %= 1 / TICKS
+        self.march = march
+        t.stops = ()
+        t.progress = 0
+        t.halt = False
+        self.waypoint = None
+        self.speed = 1
+        self.follow = True
+        self.notice = ""
+        if town is not None:
+            self.target = town
+
+    def steer(self, pos: tuple[int, int]) -> None:
+        """A town previews a route at rest. A road click orders a march."""
+        t = self.trip
+        for i, town in enumerate(XY):
+            x, y = self.screen_point(town)
+            if (
+                pg.Rect(x - 64, y + 12, 128, 29).collidepoint(pos)
+                or pg.Vector2(x, y).distance_to(pos) < 19
+            ):
+                if self.march:
+                    self.cross_country(pos, i)
+                    return
+                if not t.stops:
+                    self.target = i
+                    self.notice = ""
+                    return
+                if not t.redirect(i, self.free):
+                    self.notice = "Insufficient rations or crowns"
+                    return
+                self.target = i
+                self.waypoint = None
+                self.speed = 1 if t.stops else 0
+                self.elapsed = 0
+                self.follow = True
+                self.notice = "Route changed"
+                return
+        distance, a, b, hours, index = min(
+            (self.screen_point(p).distance_to(pos), a, b, hours, i)
+            for a, b, hours, _ in ROADS
+            for i, p in enumerate(road(a, b))
+        )
+        if (
+            self.march
+            or distance > 6
+            or (t.stops and self.elapsed > 0)
+            or (t.progress and {a, b} != {t.town, t.stops[0]})
+            or (not t.progress and t.town not in (a, b))
+        ):
+            self.cross_country(pos)
+            return
+        mark = max(1, min(hours - 1, round(index * hours / 48)))
+        if t.progress:
+            if t.town == b:
+                a, b = b, a
+                mark = hours - mark
+            if mark == t.progress:
+                self.speed = 0
+                self.waypoint = None
+                self.notice = "Party halted"
+                return
+            if mark < t.progress:
+                a, b = b, a
+                mark = hours - mark
+        elif t.town == b:
+            a, b = b, a
+            mark = hours - mark
+        if self.free and not t.progress and route(a, b)[1]:
+            self.notice = "Switch off toll-free travel first"
+            return
+        if not t.redirect(b, self.free):
+            self.notice = "Need supplies to reach the next town"
+            return
+        self.target = b
+        self.waypoint = mark
+        self.speed = 1
+        self.elapsed = 0
+        self.follow = True
+        self.notice = "Marching to road marker"
+
+    def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> bool:
+        t = self.trip
+        k = getattr(e, "key", None) if e.type == pg.KEYDOWN else None
+        if self.patrols.contact:
+            click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+            if k == pg.K_f or (click and pg.Rect(258, 376, 205, 48).collidepoint(pos)):
+                self.fight = True
+            elif k == pg.K_e or (click and pg.Rect(493, 376, 205, 48).collidepoint(pos)):
+                self.notice = self.patrols.resolve(t, "Evade")
+            return k == pg.K_ESCAPE
+        if e.type == pg.MOUSEWHEEL and VIEW.collidepoint(pos):
+            offset = pg.Vector2(pos) - VIEW.center
+            anchor = self.camera + offset / self.zoom
+            self.zoom = max(1.0, min(2.5, self.zoom * 1.25 ** max(-6, min(6, e.y))))
+            self.focus(anchor - offset / self.zoom)
+            self.follow = False
+            return False
+        if e.type == pg.MOUSEBUTTONDOWN and e.button in (2, 3) and VIEW.collidepoint(pos):
+            self.drag = pos
+            self.follow = False
+        if e.type in (pg.MOUSEBUTTONUP, pg.WINDOWFOCUSLOST):
+            self.drag = None
+        if e.type == pg.MOUSEMOTION and self.drag is not None:
+            self.focus(self.camera + (pg.Vector2(self.drag) - pos) / self.zoom)
+            self.drag = pos
+        if k in (pg.K_HOME, pg.K_0):
+            self.follow = True
+            if k == pg.K_0:
+                self.zoom = 1.0
+            return False
+        keys = (
+            pg.K_f,
+            pg.K_RETURN,
+            pg.K_b,
+            pg.K_x,
+            pg.K_ESCAPE,
+            pg.K_SPACE,
+            pg.K_1,
+            pg.K_2,
+            pg.K_3,
+        )
+        if e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
+            for rect, key in zip(BUTTONS, keys, strict=True):
+                if pg.Rect(rect).collidepoint(pos):
+                    k = key
+            if VIEW.collidepoint(pos):
+                self.steer(pos)
+                return False
+            if t.stops and pg.Rect(BUTTONS[2]).collidepoint(pos):
+                k = pg.K_x
+        if k == pg.K_ESCAPE:
+            self.drag = None
+            self.speed = 0
+            return True
+        if self.march:
+            if k in (pg.K_SPACE, pg.K_RETURN) and self.march.path:
+                self.speed = 0 if self.speed else 1
+            elif k in keys[6:] and self.march.path:
+                self.speed = (1, 2, 4)[keys.index(k) - 6]
+            elif k == pg.K_x:
+                self.march.path.clear()
+                self.march.town = None
+                self.speed = 0
+            return False
+        if t.stops:
+            if k in (pg.K_SPACE, pg.K_RETURN):
+                self.speed = 0 if self.speed else 1
+            elif k in keys[6:]:
+                self.speed = (1, 2, 4)[keys.index(k) - 6]
+            elif k == pg.K_x:
+                self.waypoint = None
+                t.halt = not t.halt
+                self.target = t.stops[0] if t.halt else t.stops[-1]
+        elif k in (pg.K_RIGHT, pg.K_LEFT, pg.K_TAB):
+            self.target = (self.target + (-1 if k == pg.K_LEFT else 1)) % len(TOWNS)
+            self.follow = False
+            self.focus(pg.Vector2(XY[self.target]))
+        elif k == pg.K_f:
+            self.free = not self.free
+        elif k == pg.K_b:
+            t.provision()
+        elif k == pg.K_x:
+            self.target = t.town
+        elif k == pg.K_RETURN and t.depart(self.target, self.free):
+            self.follow = True
+            self.speed = 1
+            self.elapsed = 0
+        return False
+
+    def update(self, dt: float) -> None:
+        if self.patrols.contact:
+            return
+        self.elapsed += dt * self.speed
+        if self.march:
+            m = self.march
+            t = self.trip
+            while self.elapsed + 1e-9 >= 1 / TICKS and m.path:
+                self.elapsed = max(0, self.elapsed - 1 / TICKS)
+                m.tick(t)
+                self.notice = ""
+                if not m.path and m.town is not None:
+                    t.town = m.town
+                    self.march = None
+                    self.patrols.passed = False
+                    self.patrols.avoided.clear()
+                else:
+                    self.patrols.scout(m.pos, t.hour + m.ticks / TICKS)
+                if not m.path or self.patrols.contact:
+                    self.elapsed = 0
+                    self.speed = 0
+                    break
+            return
+        while self.elapsed >= 1 and self.trip.stops:
+            self.elapsed -= 1
+            self.notice = ""
+            self.patrols.tick(self.trip)
+            if self.waypoint == self.trip.progress:
+                self.waypoint = None
+                self.speed = 0
+                self.elapsed = 0
+                self.notice = "Party halted   /   Space to continue"
+                return
+            if self.patrols.contact:
+                self.speed = 0
+                self.elapsed = 0
+                self.drag = None
+                return
+        if not self.trip.stops:
+            self.speed = 0
+            self.elapsed = 0
+
+    def draw(self, s: pg.Surface) -> None:
+        t = self.trip
+        s.fill(INK)
+
+        hours, toll, path = route(t.town, self.target, self.free)
+        if t.stops:
+            path = (t.town, *(t.stops[:1] if t.halt else t.stops))
+            hours = sum(route(a, b)[0] for a, b in itertools.pairwise(path)) - t.progress
+            toll = sum(route(a, b)[1] for a, b in itertools.pairwise(path))
+            if t.progress:
+                toll -= route(t.town, t.stops[0])[1]
+        marker = pg.Vector2(XY[t.town])
+        if t.stops:
+            leg = road(t.town, t.stops[0])
+            phase = (t.progress + self.elapsed) * 48 / route(t.town, t.stops[0])[0]
+            i = int(phase)
+            marker = leg[i].lerp(leg[i + 1], phase - i)
+        m = self.march
+        if m:
+            marker = pg.Vector2(m.pos)
+            path = ()
+            hours = ceil(
+                sum(dist(a, b) for a, b in itertools.pairwise([m.pos, *m.path])) / (STEP * TICKS)
+            )
+            toll = 0
+        if self.follow:
+            self.focus(marker)
+        region = pg.Rect(0, 0, round(1920 / self.zoom), round(1152 / self.zoom))
+        region.center = round(self.camera.x * 2), round(self.camera.y * 2)
+        region.clamp_ip(self.world.get_rect())
+        pg.transform.smoothscale(self.world.subsurface(region), VIEW.size, s.subsurface(VIEW))
+        s.set_clip(VIEW)
+        now = t.hour + self.elapsed + (m.ticks / TICKS if m else 0)
+        light = now % 24
+        if light < 7 or light > 17:
+            strength = min(1, max(7 - light, light - 17) / 3)
+            shade = pg.Surface(VIEW.size)
+            shade.fill(
+                (int(255 - 125 * strength), int(255 - 107 * strength), int(255 - 65 * strength))
+            )
+            s.blit(shade, VIEW, special_flags=pg.BLEND_RGB_MULT)
+        center = self.screen_point(marker)
+        fog = pg.Surface(VIEW.size, pg.SRCALPHA)
+        fog.fill((15, 23, 30, 100))
+        radius = int(sight(now, 172) * self.zoom)
+        for extra in range(16, -1, -2):
+            pg.draw.circle(fog, (15, 23, 30, extra * 6), center - VIEW.topleft, radius + extra)
+        s.blit(fog, VIEW)
+        pg.draw.circle(s, "#e2cc96", center, radius, 1)
+        if m and m.path:
+            for dot in m.path[::2]:
+                pg.draw.circle(s, GOLD, self.screen_point(dot), 3)
+            pg.draw.circle(s, PAPER, self.screen_point(m.path[-1]), 10, 2)
+        for a, b in itertools.pairwise(path):
+            pts = road(a, b)
+            start = int(phase) + 1 if t.stops and a == t.town else 0
+            for point in pts[start::2]:
+                p = self.screen_point(point)
+                pg.draw.circle(s, "#593623", p, 4)
+                pg.draw.circle(s, "#ffd988", p, 2)
+        if self.waypoint is not None:
+            at = self.waypoint * 48 / route(t.town, t.stops[0])[0]
+            spot = self.screen_point(leg[int(at)].lerp(leg[int(at) + 1], at - int(at)))
+            pg.draw.circle(s, INK, spot, 11)
+            pg.draw.circle(s, GOLD, spot, 9, 3)
+        for i, town in enumerate(XY):
+            x, y = self.screen_point(town)
+            rect = pg.Rect(x - 64, y + 12, 128, 29)
+            pg.draw.rect(s, INK, rect, 0, 5)
+            pg.draw.rect(
+                s,
+                GOLD if i == (m.town if m else self.target) else "#8f815f",
+                rect,
+                2 if i == (m.town if m else self.target) else 1,
+                5,
+            )
+            label(
+                s,
+                TOWNS[i],
+                *rect.center,
+                18,
+                GOLD if i == (m.town if m else self.target) else PAPER,
+            )
+        occupied = [pg.Rect(x - 66, y + 10, 132, 33) for x, y in map(self.screen_point, XY)]
+        spotted = False
+        for gang in self.patrols.visible(tuple(marker), now):
+            u, v = self.screen_point(gang.location(now))
+            alerted = gang.sees(tuple(marker), now)
+            spotted |= alerted
+            pg.draw.circle(
+                s, "#f77150" if alerted else "#b99064", (u, v), int(gang.radius(now) * self.zoom), 1
+            )
+            if not VIEW.collidepoint(u, v):
+                continue
+            offset = 0
+            for shift in (0, 60, -30, 90, -60, -90):
+                tag = pg.Rect(u - 65, v + shift - 41, 130, 55)
+                if tag.collidelist(occupied) == -1 and VIEW.contains(tag):
+                    if shift:
+                        pg.draw.line(s, INK, (u, v), (u, v + shift), 2)
+                    offset = shift
+                    occupied.append(tag)
+                    break
+            pg.draw.circle(s, INK, (u, v), 13)
+            pg.draw.circle(s, "#a12f21", (u, v), 11)
+            label(s, "!" if alerted else "?", int(u), int(v) - 1, 18)
+            plate = pg.Rect(u - 65, v + offset - 41, 130, 25)
+            pg.draw.rect(s, "#501e18", plate, 0, 5)
+            label(s, gang.name, *plate.center, 15)
+        x, y = self.screen_point(marker)
+        s.blit(self.wagon, (x - 32, y - 27))
+        for i, (dx, dy) in enumerate(((19, -9), (30, 1), (12, 5))):
+            u, v = x + dx, y + dy
+            pg.draw.ellipse(s, INK, (u - 5, v - 2, 14, 5))
+            for sign in (-1, 1):
+                step = sin(now * 24 + i) * 2 if self.speed else 0
+                pg.draw.line(s, INK, (u, v - 8), (u + sign * (2 + step), v), 3)
+            pg.draw.circle(s, "#773128", (u, v - 11), 6)
+            pg.draw.circle(s, INK, (u, v - 17), 5)
+            pg.draw.circle(s, "#bdb49a", (u - 1, v - 18), 4)
+        pg.draw.line(s, INK, (x, y), (x, y - 66), 3)
+        pg.draw.polygon(
+            s,
+            "#822c28",
+            [(x, y - 65), (x + 36, y - 65), (x + 29, y - 52), (x + 36, y - 39), (x, y - 39)],
+        )
+        label(s, "C", int(x) + 14, int(y) - 53, 18, GOLD)
+        s.set_clip(None)
+        label(
+            s, "Wheel zoom   /   Right drag   /   Home follow   /   0 overview", 346, 709, 14, GOLD
+        )
+        pg.draw.rect(s, INK, (0, 0, 1280, 64))
+        for a, b in [((0, 63), (1280, 63)), ((960, 64), (960, 640)), ((0, 640), (960, 640))]:
+            pg.draw.line(s, GOLD, a, b)
+        label(s, "Blackwater Vale", 155, 31, 29, GOLD)
+        label(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 460, 31, 21)
+        label(s, f"{t.gold} crowns        {t.food} rations", 785, 31, 21)
+        label(s, "THE CARRION COMPANY", 1110, 31, 17, GOLD)
+        label(
+            s,
+            "CROSS COUNTRY" if m else "ON THE ROAD" if t.stops else "AT " + TOWNS[t.town].upper(),
+            1110,
+            112,
+            17,
+            GOLD,
+        )
+        label(s, "Open ground" if m and m.town is None else TOWNS[self.target], 1110, 164, 33)
+        label(
+            s,
+            "Click to redirect"
+            if m
+            else "Via " + TOWNS[path[1]]
+            if len(path) > 2
+            else "Direct road"
+            if hours
+            else "In town",
+            1110,
+            207,
+        )
+        label(s, f"{hours} hours    /    {hours} rations", 1110, 263, 21, GOLD)
+        label(s, f"Road toll     {toll} crowns" if toll else "No toll", 1110, 302)
+        action = "Travel   [Enter]" if hours else "Choose a town"
+        if hours > t.food or toll > t.gold:
+            action = "Need food" if hours > t.food else "Try toll-free"
+        names = [
+            "Toll-free   [F]" if self.free else "Fastest   [F]",
+            action,
+            "Resupply   [B]",
+            "Clear route   [X]",
+            "Menu   [Esc]",
+            "Pause" if self.speed else "Resume" if t.stops else "At rest",
+            "1x",
+            "2x",
+            "4x",
+        ]
+        if t.stops:
+            names[:4] = [
+                "Next   " + TOWNS[t.stops[0]],
+                "Pause   [Space]" if self.speed else "Resume   [Space]",
+                f"Halt in {self.waypoint - t.progress}h"
+                if self.waypoint
+                else "Stop at next town"
+                if t.halt
+                else "Travelling",
+                "Continue route   [X]" if t.halt else "Stop next town   [X]",
+            ]
+        if m:
+            names[:4] = [
+                "Sight    " + str(int(sight(now, 172))),
+                ("Pause   [Space]" if self.speed else "Resume   [Space]")
+                if m.path
+                else "Click map to move",
+                "Public bridges",
+                "Halt   [X]",
+            ]
+            names[5] = "Pause" if self.speed else "Resume" if m.path else "At rest"
+        for i, (box, name) in enumerate(zip(BUTTONS, names, strict=True)):
+            rect = pg.Rect(box)
+            active = i == 1 or i == 5 + (0, 1, 2, 4).index(self.speed)
+            pg.draw.rect(s, "#80382b" if active else "#373127", rect, 0, 5)
+            pg.draw.rect(s, GOLD if active else "#82693f", rect, 1, 5)
+            label(s, name, *rect.center, 18)
+        if m:
+            label(s, "Forage if empty   /   +6h", 1110, 554, 16)
+        elif not t.stops:
+            label(
+                s,
+                "Full pack"
+                if t.food == 36
+                else "Up to 18 food / " + ("10 gold" if t.gold >= 10 else "12h work"),
+                1110,
+                554,
+                16,
+            )
+        label(s, "Click road or town" if t.stops else "Click map to move", 346, 675)
+        label(s, "Session only", 1110, 682, 16, GOLD)
+
+        if spotted and not self.patrols.contact:
+            pg.draw.rect(s, "#712820", (715, 77, 224, 34), border_radius=5)
+            label(s, "Spotted by bandits", 827, 94, 17)
+        if self.notice:
+            pg.draw.rect(s, INK, (270, 77, 420, 40), border_radius=6)
+            label(s, self.notice, 480, 97, 19, GOLD)
+        if gang := self.patrols.contact:
+            veil = pg.Surface(s.get_size())
+            veil.fill((135, 135, 135))
+            s.blit(veil, (0, 0), special_flags=pg.BLEND_RGB_MULT)
+            panel = pg.Rect(194, 196, 572, 274)
+            pg.draw.rect(s, INK, panel, 0, 9)
+            pg.draw.rect(s, GOLD, panel, 2, 9)
+            label(s, "BANDIT AMBUSH", 480, 229, 18, GOLD)
+            label(s, gang.name, 480, 275, 32)
+            label(s, f"Three raiders     /     Bounty   {gang.reward} crowns", 480, 317)
+            label(s, "Defeat or withdrawal costs up to 20 crowns", 480, 348, 16)
+            for x, title in [(258, "Fight   [F]"), (493, "Evade  +3h   [E]")]:
+                pg.draw.rect(s, "#80382b", (x, 376, 205, 48), border_radius=5)
+                label(s, title, x + 102, 400)
+            label(s, "Esc   Return to menu", 480, 447, 15, GOLD)

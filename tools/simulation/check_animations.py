@@ -54,7 +54,7 @@ def main() -> None:
                 for j, phase in enumerate((0.1, 0.4, 0.6, 0.85)):
                     view.delay = view.duration * (1 - phase)
                     view.draw((0, 0))
-                    if output and key == "Sword strike":
+                    if output and key == "Claymore strike":
                         x, y = view.point(actor.pos)
                         rect = pg.Rect(x - 110, y - 90, 220, 160).clamp(view.screen.get_rect())
                         pg.image.save(view.screen.subsurface(rect), Path(output) / f"fight{j}.png")

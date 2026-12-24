@@ -128,12 +128,12 @@ def test_low_stamina_cooldown_and_road_remainder():
     assert b.actor == 0 and b.ap[0] == 1
 
 
-def test_vacated_origin_and_visible_blocker():
+def test_vacated_origin_and_archer_screen():
     b = field()
     dest = (9, 8)
     b.active.pos = (8, 8)
     assert 1 in incoming(b, dest)
     b.units[2].pos = (7, 8)
-    assert 1 not in incoming(b, dest)
+    assert 1 in incoming(b, dest)
     b.units[2].morale = 0
-    assert not incoming(b, dest)
+    assert set(incoming(b, dest)) == {1}

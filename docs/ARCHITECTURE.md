@@ -1,5 +1,5 @@
 # Proposed architecture
-Code lives in src/carrion. The package directories reserve ownership. The duel remains the two-body resolver. combat/skirmish.py owns the roster, map, named random streams, commands and activation order. The skirmish uses Duel with external turns for one targeted interaction at a time. ui/skirmish.py owns playback, input and synthesized audio. The following sections describe the longer-term design.
+Code lives in src/carrion. The package directories reserve ownership. The duel remains the two-body resolver. combat/skirmish.py owns the roster, map, named random streams, commands and activation order. The skirmish uses Duel with external turns for one targeted interaction at a time. ui/skirmish.py owns playback, input and combat sound scheduling via audio/combat.py. The following sections describe the longer-term design.
 
 ## Battle lifecycle and settings
 
@@ -81,3 +81,7 @@ Battle.last_impact stores the most recent targeted command outcome. Battle.count
 
 
 The duel in main.py and skirmish view both call src/carrion/animation/poses.py with the prior and current fighter, screen-space feet, heading, clock and action phase. Only rendering selects a gait or interprets a miss as a parry or dodge. Attack recovery owns the bow reload. Terminal poses reuse the existing fallen sprite. Pygame surfaces and drawing operations stay outside the simulation.
+
+## Skirmish HUD
+
+View uses a 1280 by 720 logical canvas. FIELD handles world projection and pointer picking. The optional Details panel captures clicks within its bounds. The current fighter and End Turn stay fixed while the turn queue and five-card tray scroll independently. ui/action_bar.py exposes cards(spear, tactics), layout(spear, offset, tactics) returning visible (command, rectangle) pairs, and at(pos, spear, offset, tactics). Keep action identifiers stable when adding cards, register display rows, icons and input bindings, and leave command legality to the simulation. The tray is presentation state only.

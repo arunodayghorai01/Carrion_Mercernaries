@@ -93,7 +93,7 @@ SKILLS = {
     "Swordsman": Skill("Feint", 4, 1, 1, 15, 0, "+15 accuracy. Bypasses guard."),
     "Spearman": Skill("Long Thrust", 4, 2, 3, 0, 1, "+1 base damage. Reaches three hexes."),
     "Axeman": Skill("Cleave", 6, 1, 1, -10, 3, "+3 damage, -10 aim. 25-50% dismemberment."),
-    "Archer": Skill("Long Shot", 6, 2, 6, 0, 1, "90% accuracy. +1 base damage."),
+    "Archer": Skill("Long Shot", 6, 2, 6, 0, 1, "90% base aim. +1 base damage."),
 }
 
 COST = {"Grass": 2, "Woods": 3, "Mud": 3, "Ridge": 3, "Water": 4}
@@ -185,7 +185,7 @@ LOAD = {
     "Wood": (5, 2),
     "Iron": (10, 5),
 }
-ATTACK_STA = {"Sword": 8, "Short sword": 8, "Spear": 10, "Axe": 14, "Mace": 15, "Bow": 6}
+ATTACK_STA = {"Claymore": 8, "Short sword": 8, "Spear": 10, "Axe": 14, "Mace": 15, "Bow": 6}
 SKILL_STA = {
     "Shield Bash": 12,
     "Feint": 10,
@@ -338,6 +338,10 @@ class Fighter:
     def bonus(self):
         return self.design.rage_bonus if self.design else 2
 
+    @property
+    def two_handed(self) -> bool:
+        return self.weapon in ("Claymore", "Bow")
+
     def __post_init__(self):
         if self.kind == warden.WARDEN:
             self.design = warden.current
@@ -351,7 +355,7 @@ class Fighter:
             self.weapon, self.suit, self.offhand = w, s, h
         self.weapon = self.weapon or w
         self.suit = self.suit or s
-        self.offhand = "None" if self.weapon == "Bow" else self.offhand or h
+        self.offhand = "None" if self.two_handed else self.offhand or h
         self.armour = ARMOUR[self.suit].durability
         self.shield = SHIELDS[self.offhand].durability
         reserve, self.base_resolve = RESERVES[self.kind]
@@ -481,6 +485,9 @@ def opening_order(fighters: list[Fighter], seed: int) -> list[int]:
 def preview(
     a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
 ) -> tuple[int, int]:
+    if a.weapon == "Bow":
+        shot = forecast(a, b, origin, skill=skill, tiles=tiles)
+        return shot.hit, shot.raw
     return _attack_values(a, b, origin or a.pos, skill, tiles)[:2]
 
 
@@ -505,14 +512,15 @@ def _attack_values(
         power_percent=arc.power_percent,
     )
     if bow:
-        chance = 90 if skill else 40
+        chance = (90 if skill else 40) + (10 if diff > 0 else 0)
     elif skill:
         chance = min(100, chance + a.skill.aim)
     return chance, power, arc
 
 
 def forecast(
-    a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES
+    a: Fighter, b: Fighter, origin: Cell | None = None, *, skill: bool = False, tiles=TILES,
+    pressured: bool = False,
 ) -> Forecast:
     hit, raw, arc = _attack_values(a, b, origin or a.pos, skill, tiles)
     cover = (
@@ -545,9 +553,19 @@ def forecast(
             hit = min(100, hit + melee)
         prevented = min(hit, cover.penalty)
         hit -= prevented
+    high = close = False
+    if a.weapon == "Bow":
+        pos = origin or a.pos
+        high = height(tiles, pos) > height(tiles, b.pos)
+        close = pressured or distance(pos, b.pos) == 1
+        if close:
+            # Scale both thresholds so cover can only intercept otherwise viable shots.
+            aimed = ((hit + prevented) * 3 + 5) // 10
+            hit = (hit * 3 + 5) // 10
+            prevented = aimed - hit
     normal = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, 0)
     blocked = mitigate(raw, a.arm, ARMOUR[b.suit], b.armour, b.shield)
-    return Forecast(hit, block, raw, normal, blocked, cover, prevented, arc)
+    return Forecast(hit, block, raw, normal, blocked, cover, prevented, arc, high, close)
 
 
 @dataclass
@@ -564,6 +582,7 @@ class Duel:
 
     tiles: dict[Cell, str] = field(default_factory=lambda: TILES, repr=False)
     external_turns: bool = False
+    pressured: bool = False
 
     opener: int = field(init=False, default=0)
     hits: list[Hit] = field(default_factory=list, init=False)
@@ -608,7 +627,7 @@ class Duel:
             return "Dismembered: off-hand lost, -2 AP per turn"
         if (
             not special
-            and a.weapon in ("Sword", "Short sword")
+            and a.weapon in ("Claymore", "Short sword")
             and not protected
             and self.rng.randint(1, 100) <= 10
         ):
@@ -736,7 +755,7 @@ class Duel:
                 a.ready_round = self.round + 2
             elif distance(a.pos, b.pos) > a.arm.reach or self.ap < 4:
                 return
-            shot = forecast(a, b, skill=special, tiles=self.tiles)
+            shot = forecast(a, b, skill=special, tiles=self.tiles, pressured=self.pressured)
             self.impact_arc = shot.approach
             self.interception = None
             damage = None
@@ -744,8 +763,12 @@ class Duel:
             roll = self.rng.randint(1, 100)
             move = a.skill.name if special else a.weapon
             event = f"R{self.round}  {'You' if not i else 'Enemy'}  /  {move}  /  {a.arm.family}  /  {roll} vs {shot.hit}%"
+            if shot.high:
+                event += " / high ground +10 pts"
+            if shot.close:
+                event += " / adjacent enemy -70%"
             if shot.cover.penalty:
-                event += f" / {shot.cover.source} -{shot.cover.penalty} pts"
+                event += f" / {shot.cover.source} -{shot.prevented} pts"
             injury = ""
             protected = b.steel
             if roll <= shot.hit:

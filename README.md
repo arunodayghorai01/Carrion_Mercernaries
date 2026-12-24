@@ -1,7 +1,17 @@
 # The Carrion Company
 *Men die. Companies endure.*
 
-**v0.1.0-dev** includes a [150-battle baseline and 1080p benchmark](docs/BATTLE_BASELINE.md). To try the optional v0.2 tactics prototype, start a skirmish and click **Tactics** or press **F2** on the battlefield selection screen before deployment. The default remains off.
+**Campaign camera** - Scroll over the map to zoom, drag with the right or middle mouse button to pan, Home to follow the company and 0 to see the region. Departing also resumes follow mode.
+
+**Campaign preview [C]** opens Blackwater Vale. Click a town or use arrow keys. F switches between fastest and toll-free routes. Enter departs, Space pauses, 1/2/3 choose 1x/2x/4x. X clears a plan or requests a stop at the next town. B buys up to 18 rations for 10 crowns, or works 12 hours when short of gold. Esc returns to the title and preserves the journey until the game closes. Travel costs one ration per hour. Progress is session only.
+
+**Party movement** - Left-click dry ground to march immediately. Click again to redirect, Space to pause or resume and X to halt. Select a town from the wilderness to enter it. Cross-country routes take public bridges. After 40 map units of movement the company consumes one ration and advances an hour. Entering town rounds up the last partial hour. With no food the party automatically forages for six hours to gain four rations. From town, select another town to plan a road journey or click an outgoing road for an hourly halt.
+
+**Scouting** - The gold circle shows company sight. Known towns remain on the map. Visible patrols display their own circles. A question mark means the gang has not spotted you. An exclamation mark warns that it has. Night reduces sight to 60 percent for everyone. Road encounters occur on crossing. Off-road patrols intercept within 45 percent of their sight radius on the same bank.
+
+**Bandits** patrol six roads. Dunmere to Greyford and Highwatch to Eastbank are unguarded. Red markers show patrols. Fight [F] or evade [E] for three hours. Tab returns from battle or withdraws early. Victory removes the patrol and pays its bounty. Defeat, a draw or withdrawal costs up to 20 crowns. Space resumes the journey. Each encounter uses a fresh three-person squad.
+
+**v0.1.0-dev** includes a [150-battle baseline and 1080p benchmark](docs/BATTLE_BASELINE.md). Facing, formations and tactical reactions are active in every skirmish.
 
 On named battlefields, automated fighters and allies under Advance can take cover while keeping a useful attack. Archers try to disengage behind allies and Protect keeps clear shooting lanes open. See the [AI comparison](docs/BATTLE_BASELINE.md#a1-and-a2-comparison).
 
@@ -9,13 +19,17 @@ On named battlefields, automated fighters and allies under Advance can take cove
 
 **A3 stamina trial** adds fatigue-aware melee attacks and scouting. Cleave now costs 21 STA. See the [paired battle results](docs/BATTLE_BASELINE.md#a3-stamina-and-casualties) for the casualty investigation.
 
-Press **Q**, then click a direction or press **1-6** clockwise from east to pivot for 1 AP. Right-click cancels. Facing arrows show each fighter's front. Hover an attack to see the approach angle, hit chance and shield protection. Watch for opportunity warnings when moving away from melee. Adjacent matching allies form blue Shield Wall or gold Spear Line links. Side attacks deal 1.15x power and rear attacks deal 1.5x before mitigation. Both cause extra morale changes on HP damage. A rear wound also disrupts formation links until the defender's next activation. See [experimental rules](docs/COMBAT_RULES.md#experimental-skirmish-tactics).
+Press **Q**, then click a direction or press **1-6** clockwise from east to pivot for 1 AP. Right-click cancels. Facing arrows show each fighter's front. Hover an attack to see the approach angle, hit chance and shield protection. In every skirmish, moving from a hex next to an eligible enemy melee fighter provokes a strike before the step, even when circling. Fleeing also provokes a strike. Hit or miss, the mover stays on the threatened hex for the rest of this activation. Each fighter gets one opportunity strike between activations. Adjacent matching allies form blue Shield Wall or gold Spear Line links. Side attacks deal 1.15x power and rear attacks deal 1.5x before mitigation. Both cause extra morale changes on HP damage. A rear wound also disrupts formation links until the defender's next activation. See [experimental rules](docs/COMBAT_RULES.md#experimental-skirmish-tactics).
 
 **v0.0.7 - Mercenary Commands and Delegated AI** adds [individual orders](#mercenary-orders) in skirmishes. See the [release notes](CHANGELOG.md) for verification and limitations.
 
-**Tactical Awareness** includes movement previews. Press **1** or choose **Move**, then hover a reachable hex. The sidebar shows remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.
+**Battle controls.** The bottom tray shows five cards. Use the mouse wheel over the cards, the brass arrows or Page Up / Page Down to scroll. Spearwall appears for spears, Turn appears with Tactics enabled, and Inspect opens the details panel. End Turn stays fixed. Number keys and saved bindings still activate the same commands regardless of scroll position. The wheel over the map zooms, and over portraits it scrolls initiative. Click Details or another portrait to inspect a fighter. Close with Esc. R restarts the deployment.
 
-Start Play.cmd and choose Skirmish (K) or Duel (D). Skirmish setup starts with your left-hand loadout alongside an archer against a spearman and an axeman. The opponent picker in the duel armoury applies to duels only.
+[Battle HUD](docs/skirmish-hud.png) · [Scrolled tray at 800×450](docs/skirmish-tray.png)
+
+**Tactical Awareness** includes movement previews. Press **1** or choose **Move**, then hover a reachable hex. Open Details while Move is selected and hover a route to see remaining AP, stamina, fatigue and affordable actions. Numbered arrows link visible archers to their individual cover penalties. Gold means partial cover and red means exposed. Red hex borders mark known Spearwalls. The first reaction stops the route, so the preview charges only through that step. New contacts may interrupt movement sooner. Right-click to cancel.
+
+Start Play.cmd and choose Skirmish (K). Your swordsman and archer face a spearman and an axeman by default.
 
 This is a Windows source release for Python 3.12. See [release notes](CHANGELOG.md), [combat rules](docs/COMBAT_RULES.md) and [development plans](plans/README.md). Campaign saves and a standalone executable are still planned.
 
@@ -35,15 +49,15 @@ If the Python launcher is unavailable, replace `py -3.12` with the path to your 
 
 Use the mouse or arrow keys and Enter. Esc or right-click goes back and opens quit confirmation at the title. The Field Manual covers combat, squad commands and morale. Settings control the title embers and the skirmish sound and battle playback speed. Select **Save settings** to keep these preferences on this computer.
 
-Skirmish opens the squad editor. Duel opens the armoury. During a duel or skirmish, Esc opens Game Paused. Choose Continue Game or press Esc again to resume. Click **Menu / Esc** for the same pause menu. The Esc button on menu pages goes back. Exit Game asks for confirmation before closing to desktop and discarding the battle. Tab returns from a duel to the armoury, where Esc returns to the title. Tab leaves a skirmish for its setup screen. Tab again returns to wherever you opened the editor.
+Skirmish opens the squad editor. Esc pauses battle. Tab returns to setup and Tab again returns to the title.
 
 ## Stamina and turn order
 
-A higher initiative acts earlier. Resolve, equipment and a seeded roll set the order at deployment. An enemy can open a duel. Inspect the initiative number (I) on portraits and the breakdown in the skirmish sidebar.
+A higher initiative acts earlier. Resolve, equipment and a seeded roll set the order at deployment. An enemy can act first. Hover a portrait for initiative and open Details for the breakdown.
 
 **Keyboard shortcuts.** Open Settings from the title or pause menu. Choose Key bindings, select a battle action, press an unused letter or Space and choose Save keys. X is an additional Move shortcut. The number keys 1-6 and menu controls stay fixed. Esc cancels capture. Restore defaults followed by Save keys resets the saved shortcuts. Both save buttons store the current shortcuts, playback speed, sound and embers in `%LOCALAPPDATA%/CarrionCompany/settings.json`. These settings do not save a battle.
 
-**After battle.** The skirmish report groups stable fighter IDs by side and shows remaining HP, actual HP dealt, kills and final blows. Lost includes routed exits and enemies allowed to flee. Press L for the complete combat log. R repeats the same deployment, N advances the seed and B accepts a seed. A duel rematch uses a new seed. Orders, effects, history and playback progress reset. Speed, mute and key choices carry over.
+**After battle.** The skirmish report groups stable fighter IDs by side and shows remaining HP, actual HP dealt, kills and final blows. Lost includes routed exits and enemies allowed to flee. Press L for the complete combat log. R repeats the same deployment, N advances the seed and B accepts a seed. Orders, effects, history and playback progress reset. Speed, mute and key choices carry over.
 
 The stamina bar changes colour as fatigue builds. Read S as stamina on action icons. Hover a route or attack to compare AP and STA costs. Accuracy begins to drop at 73% stamina. Press **T** or click the crescent to rest for up to 30 STA and end the turn. Space instead restores 2 STA per unused AP. Everyone recovers 10 STA at activation. See [combat rules](docs/COMBAT_RULES.md#stamina-and-resolve).
 
@@ -72,7 +86,7 @@ Try a spearman, an archer and an axeman. Assign the spearman to Protect the arch
 
 ## First skirmish
 
-Both modes project the combat elevations onto a fixed-angle battlefield. Water sits at −1, grass, mud and woods at 0, and ridges at +1. In skirmishes, use the wheel to zoom around the pointer, drag with the middle button to pan, press C to centre the active unit and Home to fit the map. Hover a tile to see its elevation. The camera follows an off-screen actor at a turn change.
+Both modes project the combat elevations onto a fixed-angle battlefield. Water sits at −1, grass, mud and woods at 0, and ridges at +1. In skirmishes, use the wheel to zoom around the pointer, drag with the left or middle button to pan, press C to centre the active unit and Home to fit the map. Hover a tile to see its elevation. In either battle mode, left-click to act or drag six logical pixels to pan without issuing an order. The acting fighter bobs above a gold ring while idle. The camera follows an off-screen actor at a turn change.
 
 Press K in the armoury to configure 1–8 soldiers per side. Use + to add a soldier and − to remove the selected one. Click any row on either side and use the four fields below it to change class, weapon, armour and shield. Changing class resets the kit. Bows occupy both hands and enemy bosses keep fixed gear. Press Enter to choose a battlefield. Use the arrow keys or click a preset, N for a new seed, Enter to deploy and Tab to return. Random resolves to one of the five maps. Classic keeps the old terrain and full visibility. Tab from combat returns to the same setup. Tab again leaves the editor and discards the squads.
 
@@ -92,32 +106,17 @@ The gold NOW portrait stays pinned on the left. Click it to cancel targeting and
 
 A white flag unfurls as morale falls. See [morale rules](docs/COMBAT_RULES.md#morale-and-squad-turns). Seeds recreate the battlefield. Combat replay also requires the same starting kit and commands.
 
-## First duel
+## Squad equipment
 
-Choose your class first. Changing class restores its default gear. Click a row to cycle choices or right-click to reverse. Your weapon determines your skill. Bows need both hands. A short sword needs an intact shield for Shield Bash.
+Choose your class first. Changing class restores its default gear. Click a row to cycle choices or right-click to reverse. Your weapon determines your skill. Swordsmen start with a Claymore. Claymores and bows require both hands and remove any shield. A short sword needs an intact shield for Shield Bash.
 
-Press **Enter** to begin. Your fighter has a teal ring. Move by clicking a highlighted hex. Spend 4 AP to attack within reach. Hover over an action for its forecast or either fighter's panel for equipment details. Under 2 AP ends your turn automatically.
-
-| Control | Action |
-|---|---|
-| 1 | Toggle move mode to select a hex behind a fighter |
-| 2 or A | Basic weapon attack |
-| 3 or S | Weapon skill |
-| 4 or G | Guard and end turn |
-| 5 or Space | End turn |
-| 6 or W | Spearwall costs 6 AP and 18 STA. Keep 5 STA in reserve per reaction. Guard or end turn. Each approach has a 90% hit chance and an independent 70% chance to push back one hex. |
-| L | Toggle the scrollable battle log |
-| Wheel, arrow keys or right drag | Zoom or pan |
-| F / C | Fit the map / centre on your fighter |
-| Tab / R / Esc | Equipment / rematch / pause |
-
-A climb doubles the destination AP cost. Downhill hits deal 1.5× damage. A bow has 40% accuracy for Shoot and 90% for Long Shot. See [combat rules](docs/COMBAT_RULES.md) for shield blocks, armour, wounds and skill timing.
+A climb doubles the destination AP cost. Downhill hits deal 1.5× damage. Archers shoot over allies without penalty. Shoot and Long Shot start at 40% and 90%, rising to 50% and 100% from higher ground. Any adjacent enemy reduces final aim by 70% once. Press M to mute the [combat sound bank](assets/audio/README.md). See [combat rules](docs/COMBAT_RULES.md) for shield blocks, armour, wounds and skill timing.
 
 ## Custom enemy - Fen Warden
-The armoury starts with the Fen Warden. Cycle the enemy class to choose the Tithebreaker or a regular unit. Edit data/fen_warden.json, save, and press F5 in the armoury to reload and select the Warden. A failed reload preserves the last valid design. A failed startup load uses built-in defaults. Active duels keep their original settings.
+Edit data/fen_warden.json before starting the game. Invalid startup data falls back to built-in defaults.
 
 - hp accepts 1 to 99. rage_bonus accepts 0 to 9 and increases base damage at half HP or below.
-- weapon accepts Sword, Short sword, Axe or Mace. Weapon choice also sets skill and animation.
+- weapon accepts Claymore (legacy Sword), Short sword, Axe or Mace. Weapon choice also sets skill and animation.
 - armour accepts Unarmoured, Gambeson, Leather, Chainmail, Brigandine or Plate.
 - shield accepts Wood, Iron or None. Short sword requires a shield.
 - cloak, shadow, trim, mask and glow use #RRGGBB colours. antlers accepts true or false.
@@ -157,6 +156,15 @@ For a static hosting package, run from the project root in PowerShell
 The builder stages Python sources, battle data, menu art, skill icons and baked models
 in a temporary directory. Local concept art is omitted. Serve the extracted contents
 of dist/carrion-web.zip over HTTP, keeping index.html at the site root.
+
+### Vercel
+
+Deploy from the repository root with vercel.json included. The Other preset builds
+the browser version with Pygbag 0.9.3 and publishes only the extracted dist/site
+directory. main.py is the game entry point. No Python web function is needed.
+The build needs the Pygbag CDN for the default template and favicon. After deploy,
+check that / loads the title screen and /carrion.apk serves the game archive.
+
 Browser settings are saved explicitly per origin. Clearing site data removes them.
 Leaving a battle through the pause menu discards it. No campaign saves are included.
 Browser acceptance is pending (WEB-01).
@@ -175,7 +183,3 @@ Remove-Item Env:CARRION_RUST
 Run the desktop smoke check with `.venv/Scripts/python.exe rust/desktop_check.py`. It uses temporary settings and dummy SDL drivers.
 
 Rebuild after changing Rust or its Python adapter. The setting applies to the current shell. Python remains the default and runs the browser build. See docs/ARCHITECTURE.md for differential tests.
-
-### Vercel
-
-Deploy from the repository root. vercel.json selects the Other preset, installs Pygbag 0.9.3 and publishes the extracted browser game from dist/site. Check the title screen and /carrion.apk after deployment.

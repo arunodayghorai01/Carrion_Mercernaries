@@ -11,7 +11,7 @@ from carrion.ui import action_bar
 from carrion.ui.skirmish import View
 
 
-def soldier(x=7, weapon="Sword"):
+def soldier(x=7, weapon="Claymore"):
     return Fighter((x, 7), weapon=weapon, suit="Unarmoured", offhand="None")
 
 
@@ -40,7 +40,7 @@ def test_stage(sta, name, aim, damage, ap):
 
 
 def test_gear_and_seeded_opening():
-    a = Fighter((7, 7), suit="Plate", offhand="Iron")
+    a = Fighter((7, 7), weapon="Short sword", suit="Plate", offhand="Iron")
     b = Fighter((8, 7), "Archer")
     assert (a.max_stamina, a.base_resolve, a.load_penalty) == (60, 60, 23)
     g = Duel([a, b])

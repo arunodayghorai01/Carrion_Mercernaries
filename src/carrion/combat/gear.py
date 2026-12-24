@@ -34,7 +34,7 @@ class Weapon:
 
 WEAPONS = {
     "Short sword": Weapon(3, 1, "slash", 0, "Peasant"),
-    "Sword": Weapon(4, 1, "slash", 10, "Swordsman"),
+    "Claymore": Weapon(4, 1, "slash", 10, "Swordsman"),
     "Spear": Weapon(3, 2, "pierce", 15, "Spearman"),
     "Axe": Weapon(5, 1, "slash", 20, "Axeman"),
     "Bow": Weapon(3, 4, "pierce", 10, "Archer"),
@@ -53,7 +53,7 @@ BOSS = "Tithebreaker"
 DEFAULTS = {
     BOSS: ("Short sword", "Unarmoured", "Iron"),
     "Peasant": ("Short sword", "Unarmoured", "Wood"),
-    "Swordsman": ("Sword", "Chainmail", "Iron"),
+    "Swordsman": ("Claymore", "Chainmail", "None"),
     "Spearman": ("Spear", "Gambeson", "Wood"),
     "Axeman": ("Axe", "Brigandine", "None"),
     "Archer": ("Bow", "Leather", "None"),
@@ -104,6 +104,8 @@ class Forecast:
     cover: Cover = Cover()
     prevented: int = 0
     approach: Approach = FRONT
+    high: bool = False
+    close: bool = False
 
     def intercepted(self, roll: int) -> bool:
         return self.hit < roll <= self.hit + self.prevented
@@ -118,9 +120,11 @@ class Forecast:
         protection = ""
         if self.cover.penalty:
             high = " (high ground)" if self.cover.downhill else ""
-            protection = f"{self.hit + self.prevented}% aim  /  {self.cover.source}{high} -{self.cover.penalty} pts  /  "
+            protection = f"{self.hit + self.prevented}% aim  /  {self.cover.source}{high} -{self.prevented} pts  /  "
         return (
-            protection
+            ("High +10  /  " if self.high else "")
+            + ("Pressed -70%  /  " if self.close else "")
+            + protection
             + f"{self.hit}% hit   /   {self.normal.hp} HP"
             + (f"   /   {self.block}% block to {self.blocked.hp} HP" if self.block else "")
         )

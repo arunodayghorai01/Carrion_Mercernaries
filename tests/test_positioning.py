@@ -76,6 +76,8 @@ def test_archer_retreat_keeps_shot_and_avoids_known_spearwall():
     b.units[1].pos = (9, 8)
     b.units[2].pos = (6, 8)
     b.units[2].wall = True
+    assert b.decide().action in ("strike", "skill")  # Avoid an available opportunity strike.
+    b.units[1].reacted = True
     c = b.decide()
     assert c.action == "move" and distance(c.cell, b.units[1].pos) > 1
     plan = preview(b, b.paths()[c.cell])
@@ -101,6 +103,8 @@ def test_archer_uses_frontline_screen_without_losing_shot():
     b.tiles = Board("Greenfields")
     archer, enemy, spear = b.units
     archer.pos, enemy.pos, spear.pos = (8, 8), (9, 8), (8, 7)
+    assert b.decide().action == "strike"  # Avoid an available opportunity strike.
+    b.units[1].reacted = True
     c = b.decide()
     assert c.action == "move"
     assert distance(c.cell, spear.pos) == 1

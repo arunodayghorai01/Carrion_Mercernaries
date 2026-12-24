@@ -154,6 +154,8 @@ def test_archer_retreats_before_shooting():
     b.actor = 2
     for f, p in zip(b.units, [(1, 1), (6, 6), (5, 6), (17, 12)], strict=True):
         f.pos = p
+    assert b.decide().action == "strike"  # Avoid an available opportunity strike.
+    b.units[1].reacted = True
     c = b.decide()
     assert c.action == "move" and b.play(c)
     assert b.decide().action in ("strike", "skill")
@@ -177,7 +179,7 @@ def test_squad_editor_independent_loadouts():
         assert s.teams[side][-1] == edited
         s.resize(side, 1)
         assert len({unit.callsign for unit in s.teams[side]}) == 3
-    assert leader.weapon == "Sword"
+    assert leader.weapon == "Claymore"
     b = Battle(3, rosters=s.teams)
     assert b.units[2].weapon == s.teams[0][1].weapon
     b.units[2].hp = 0

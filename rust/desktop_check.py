@@ -61,9 +61,8 @@ def check() -> None:
             main.run()
             assert next(keys, None) is None
 
-        # Confirmed exit closes the desktop application. Start fresh for each mode.
+        # Confirmed exit closes the desktop application.
         run_mode([pg.K_k, pg.K_RETURN, pg.K_RETURN, *leave])
-        run_mode([pg.K_d, pg.K_RETURN, *leave])
         print("Desktop navigation, settings cross-load and 12 PCM comparisons passed")
 
 

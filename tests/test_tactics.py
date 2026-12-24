@@ -6,16 +6,19 @@ from carrion.ai.orders import Orders
 from carrion.combat.battlefield import Board, edge
 from carrion.combat.duel import Fighter, forecast
 from carrion.combat.skirmish import Battle, Command
-from carrion.combat.tactics import angle, links, ring, risks
+from carrion.combat.tactics import angle, links, move_step, ring, risks
 from carrion.ui.battlefields import Selection
 from carrion.ui.skirmish import View
 
 
-def field(kind: str = "Swordsman") -> Battle:
+def field(kind: str = "Swordsman", *, shields: bool = False, tactics: bool = True) -> Battle:
     def team() -> list[Fighter]:
         return [Fighter((0, 0), kind), Fighter((0, 0), kind)]
 
-    b = Battle(12, rosters=(team(), team()), tactics=True)
+    foes = team()
+    if shields:
+        foes = [Fighter((0, 0), kind, weapon="Short sword", offhand="Iron") for _ in range(2)]
+    b = Battle(12, rosters=(team(), foes), tactics=tactics)
     b.tiles = Board("Greenfields")
     b.actor = 0
     b.order = [0, 3, 1, 2]
@@ -34,7 +37,7 @@ def test_arcs_all_rotations_and_actual_rolls():
                 strict=True,
             )
         ):
-            b = field()
+            b = field(shields=True)
             a, d = b.units[:2]
             d.facing = facing
             a.pos = ring(d.pos)[(facing + n) % 6]
@@ -58,7 +61,7 @@ def test_arcs_all_rotations_and_actual_rolls():
 
 
 def test_ranged_cover_and_rear_arc():
-    b = field()
+    b = field(shields=True)
     a = Fighter((5, 8), "Archer")
     d = b.units[1]
     b.tiles.fences.add(edge((8, 8), d.pos))
@@ -98,11 +101,11 @@ def test_departure_order_cost_and_one_per_cycle():
     assert risks(b, path) == [(1, 3), (1, 1)]
     assert b.play(Command(0, "move", cell=dest))
     assert [k for k, _, _ in b.reactions] == [3, 1]
-    assert b.ap[0] == 6 and b.active.pos == dest
+    assert b.ap[0] == 8 and b.active.pos == (8, 8) and b.pinned
     for k in (1, 3):
         f = b.units[k]
         assert f.reacted and f.stamina == f.max_stamina - f.effort("strike")
-    assert b.play(Command(0, "move", cell=(8, 8)))
+    assert not b.play(Command(0, "move", cell=dest))
     assert not risks(b, [dest])
     assert b.play(Command(0, "wait"))
     assert not b.units[3].reacted and b.units[1].reacted
@@ -138,7 +141,8 @@ def test_controls_and_fog():
     pg.init()
     selection = Selection(4)
     selection.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_F2), (0, 0))
-    assert selection.tactics
+    assert not hasattr(selection, "tactics")
+    assert selection.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_RETURN), (0, 0)) == "deploy"
     b = field()
     b.units[3].pos = (19, 15)
     v = View(b)
@@ -242,7 +246,7 @@ def test_directional_power_and_morale_only_on_wounds():
         assert d.disrupted == (facing == 0)
 
     for facing, seed in [(0, 23), (1, 2)]:
-        b = field()
+        b = field(shields=True)
         a, d = b.units[:2]
         d.facing = facing
         g = b.pair(1)
@@ -270,7 +274,7 @@ def test_high_ground_stacks_before_rounding_and_armour():
 
 
 def test_bow_rear_uses_cover_and_breaks_shield_wall_until_activation():
-    b = field()
+    b = field(shields=True)
     b.units[0] = Fighter((6, 8), "Archer")
     a, d = b.units[:2]
     a.tactical = True
@@ -331,6 +335,8 @@ def test_unshielded_flank_route_and_hold_respects_post():
     target.shield = 0
     target.facing = 2
     assert angle(b.active.pos, target) == "Front"
+    assert b.decide().action in ("strike", "skill")
+    target.reacted = True  # Circling is safe once the defender spent its attack.
     c = b.decide()
     assert c.action == "move" and angle(c.cell, target) != "Front"
     orders = Orders()
@@ -365,3 +371,72 @@ def test_zero_power_flank_has_no_morale_bonus():
     g.rng.seed(1)
     assert g.play("strike")
     assert (a.morale, d.morale) == (75, 75) and not d.disrupted
+
+
+def test_enemy_circling_player_provokes_before_step():
+    for tactics in (False, True):
+        check_circling(tactics)
+
+
+def check_circling(tactics: bool) -> None:
+    for n in range(6):
+        b = field(tactics=tactics)
+        b.actor = 1
+        b.units[2].pos, b.units[3].pos = (3, 3), (16, 8)
+        defender = b.units[0]
+        surrounding = ring(defender.pos)
+        start = surrounding[n]
+        dest = surrounding[(n + 1) % 6]
+        b.active.pos = start
+        assert b.paths()[dest] == [dest]
+        assert risks(b, [dest]) == [(1, 0)]
+        assert b.play(Command(1, "move", cell=dest))
+        assert b.reactions[0][:2] == (0, "Opportunity")
+        assert b.counter_contacts[0][:2] == (0, start)
+        assert defender.reacted and b.units[1].pos == start and b.pinned
+        assert not b.play(Command(1, "move", cell=dest))
+
+
+def test_routing_enemy_stopped_by_player_even_on_miss():
+    from unittest.mock import Mock
+
+    from carrion.combat.awareness import preview
+
+    for tactics in (False, True):
+        for roll in (1, 100):
+            b = field(tactics=tactics)
+            b.actor = 1
+            b.units[2].pos = (3, 3)
+            runner = b.active
+            runner.morale = 1
+            start, hp = runner.pos, runner.hp
+            b.rng = Mock()
+            b.rng.randint.return_value = roll
+            path = b.escape_path()
+            assert path
+            plan = preview(b, path)
+            assert plan.steps == 0 and plan.opportunity == (0,)
+            assert plan.ap == b.ap[1] and plan.stamina == runner.stamina
+            assert b.play(b.decide())
+            assert b.reactions[0][:2] == (0, "Opportunity")
+            assert (runner.hp < hp) == (roll == 1)
+            assert runner.pos == start and not runner.lost
+            assert b.actor != 1 and not b.pinned
+
+
+def test_pin_after_partial_move_preserves_other_actions():
+    from carrion.combat.awareness import preview
+
+    b = field()
+    b.units[3].pos = (15, 9)
+    b.units[2].pos = (3, 4)
+    b.active.pos = (7, 8)
+    path = [(8, 8), (8, 9)]
+    assert preview(b, path).steps == 1
+    assert move_step(b, path[0]) is None
+    assert move_step(b, path[1]) == 1
+    assert b.pinned and b.active.pos == path[0] and b.ap[0] == 6
+    assert b.paths() == {path[0]: []}
+    assert b.play(Command(0, "strike", 1))
+    assert b.pinned
+    assert b.play(Command(0, "wait")) and not b.pinned

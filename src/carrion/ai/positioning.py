@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from carrion.combat.awareness import bow_lines, preview
 from carrion.combat.battlefield import Board, ray, vision
-from carrion.combat.duel import Cell, distance, forecast
+from carrion.combat.duel import Cell, distance
 from carrion.combat.tactics import angle, direction, risks
 
 if TYPE_CHECKING:
@@ -19,7 +19,7 @@ def firing_lane(b: Battle, ward: int, targets: list[int]) -> set[Cell]:
     ally = b.units[ward]
     if ally.weapon != "Bow" or ally.routed or not isinstance(b.tiles, Board):
         return set()
-    occupied = {b.units[k].pos for k in b.living(b.side[b.actor]) + targets if k != b.actor}
+    occupied = {b.units[k].pos for k in targets}
     lane = set()
     for j in targets:
         pos = b.units[j].pos
@@ -55,7 +55,7 @@ def thrust_position(b: Battle, attack: Command) -> Cell | None:
     if not isinstance(b.tiles, Board):
         return None
     foe = b.units[attack.target]
-    if distance(a.pos, foe.pos) != 1 or forecast(a, foe, tiles=b.tiles).raw:
+    if distance(a.pos, foe.pos) != 1 or b.forecast(a, foe).raw:
         return None
     for p, path in b.paths().items():
         if len(path) != 1 or not a.skill.minimum <= distance(p, foe.pos) <= a.skill.reach:
@@ -67,7 +67,7 @@ def thrust_position(b: Battle, attack: Command) -> Cell | None:
             continue
         moved = copy(a)
         moved.stamina = plan.stamina
-        if forecast(moved, foe, p, skill=True, tiles=b.tiles).expected > 0:
+        if b.forecast(moved, foe, p, skill=True).expected > 0:
             return p
     return None
 
@@ -88,7 +88,7 @@ def defensive_move(b: Battle, targets: list[int], attack: Command | None) -> Cel
     if not archers and not pressed:
         return None
     allies = [i for i in b.living(b.side[b.actor]) if i != b.actor]
-    occupied = {b.units[k].pos for k in allies + targets}
+    occupied = {b.units[k].pos for k in allies}
     here = bow_lines(b, a.pos, archers, occupied)
     if not here and not pressed:
         return None
@@ -143,8 +143,8 @@ def defensive_move(b: Battle, targets: list[int], attack: Command | None) -> Cel
             moved = copy(a)
             moved.stamina = plan.stamina
             if (
-                forecast(moved, target, p, skill=special, tiles=b.tiles).expected
-                < forecast(a, target, skill=special, tiles=b.tiles).expected
+                b.forecast(moved, target, p, skill=special).expected
+                < b.forecast(a, target, skill=special).expected
             ):
                 continue
         elif not plan.can_attack and gap >= start_gap and not (wounded or pressed):

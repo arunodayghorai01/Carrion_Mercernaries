@@ -17,11 +17,13 @@ def stage(target: Path) -> None:
         "assets/ui/raven.png",
         "assets/characters/company-busts.png",
         "assets/characters/recruits.png",
+        "assets/characters/weapons.png",
         "assets/environment/battlefield.png",
         "assets/icons/skills.png",
         "assets/environment/models/anchors.json",
     ]
     sources = [ROOT / name for name in files]
+    sources.extend((ROOT / "assets/audio/combat").glob("*.wav"))
     sources.extend((ROOT / "assets/environment/models").glob("*.png"))
     sources.extend((ROOT / "src/carrion").rglob("*.py"))
     for source in sources:
@@ -37,6 +39,7 @@ def main() -> None:
     with TemporaryDirectory() as tmp:
         app = Path(tmp) / "carrion"
         stage(app)
+        # The combat mixer loads the original PCM WAV files by name.
         command = [sys.executable, "-m", "pygbag", "--no_opt", "--disable-sound-format-error"]
         if not args.serve:
             command.append("--build")

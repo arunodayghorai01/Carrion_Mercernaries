@@ -34,3 +34,9 @@ def test_warden_enemy_only():
         assert team[0].kind != warden.WARDEN
         seen.add(team[1].kind)
     assert warden.WARDEN in seen
+
+def test_legacy_sword_preset(tmp_path):
+    file = tmp_path / "warden.json"
+    file.write_text(json.dumps(asdict(warden.Design(weapon="Sword", shield="Iron"))))
+    design = warden.read_design(file)
+    assert (design.weapon, design.shield) == ("Claymore", "None")

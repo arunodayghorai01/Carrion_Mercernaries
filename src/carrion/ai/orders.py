@@ -5,7 +5,7 @@ from typing import Literal
 
 from carrion.ai.positioning import defensive_move, exposure, firing_lane
 from carrion.combat.awareness import MovePreview, preview
-from carrion.combat.duel import Cell, cost, distance, forecast
+from carrion.combat.duel import Cell, cost, distance
 from carrion.combat.skirmish import Battle, Command
 
 Job = Literal["manual", "auto", "hold", "protect", "advance"]
@@ -84,7 +84,7 @@ def best_attack(b: Battle, targets: list[int]) -> Command | None:
     for j in targets:
         for special in (False, True):
             if b.allowed(j, special):
-                shot = forecast(a, b.units[j], skill=special, tiles=b.tiles)
+                shot = b.forecast(a, b.units[j], skill=special)
                 score = shot.hit * (shot.normal.hp + shot.normal.wear / 4 + 1)
                 choices.append((score, -j, special))
     if not choices:

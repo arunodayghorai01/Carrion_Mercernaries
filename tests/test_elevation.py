@@ -38,3 +38,36 @@ def test_camera_actions_preserve_target():
     assert v.pick(v.point(b.active.pos)) == b.active.pos
     v.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_HOME), pos)
     assert v.point(b.active.pos) == pos and not b.commands
+
+
+def test_field_drag_preserves_orders_and_captures_release() -> None:
+    b = Battle(42)
+    view = View(b)
+    origin = view.point(b.active.pos)
+    camera = view.camera.copy()
+    down = pg.event.Event(pg.MOUSEBUTTONDOWN, button=1)
+    up = pg.event.Event(pg.MOUSEBUTTONUP, button=1)
+    view.input_event(down, origin)
+    view.input_event(
+        pg.event.Event(pg.MOUSEMOTION, buttons=(1, 0, 0)), (origin[0] + 40, origin[1] - 35)
+    )
+    assert view.camera.x < camera.x and view.camera.y > camera.y
+    assert not view.input_event(up, (45, 679))
+    assert not b.commands and view.mode == ""
+    view.input_event(pg.event.Event(pg.KEYDOWN, key=pg.K_HOME), origin)
+    assert view.camera == camera
+
+
+def test_small_pointer_motion_is_click_only_on_same_turn() -> None:
+    from carrion.ui.runtime import FieldDrag
+    from carrion.ui.skirmish import FIELD
+
+    drag = FieldDrag()
+    down = pg.event.Event(pg.MOUSEBUTTONDOWN, button=1)
+    up = pg.event.Event(pg.MOUSEBUTTONUP, button=1)
+    assert drag.route(down, (5, 10), FIELD, 0)[0]
+    for turn in (0, 1):
+        assert not drag.route(down, (200, 200), FIELD, 0)[0]
+        assert drag.route(up, (202, 203), FIELD, turn)[0] == (turn == 0)
+    drag.route(down, (200, 200), FIELD, 0)
+    assert drag.route(up, (206, 200), FIELD, 0) == (False, pg.Vector2(-6, 0))

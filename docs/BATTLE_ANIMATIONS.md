@@ -21,7 +21,7 @@ Read each row left to right. The first shows a hit, a miss and departure. The se
 | Action or effect | Current presentation | Verification and limits |
 |---|---|---|
 | Short sword and Shield Bash | Slash and shield-first drive with a ring | Controlled basic and skill clips. The six AI battles used basic attacks only. |
-| Sword and Feint | Cut and high fake into a low thrust | Both exercised by AI and controlled clips |
+| Claymore and Feint | Two-handed cut and high fake into a low thrust | Uses the original sword tracks and enlarged painted blade. Earlier clips show the former sword. |
 | Spear and Long Thrust | Sliding shaft with longer reach on skill | Both exercised by AI and controlled clips |
 | Axe and Cleave | Swing and overhead strike with impact rays | Both exercised by AI and controlled clips |
 | Mace and Crush | Swing and heavy impact rings | Controlled clips only |
@@ -64,3 +64,9 @@ From the checkout with the development environment installed, run the following 
 $env:PYTHONPATH = "src;."
 .\.venv\Scripts\python.exe tools/simulation/check_animations.py
 ~~~
+
+## Sword grip review, 23 December 2026
+
+![Claymore and short sword at double, native and reduced scale](sword-grips.png)
+
+Original procedural leather gloves and cuffs live in src/carrion/rendering/hands.py. No additional external artwork. Fingers turn with the weapon. The Claymore support hand follows the same axis 12 sprite pixels behind the lead glove (15 for bosses). These are presentation offsets only. The preview shows idle poses in both directions and two attack phases.

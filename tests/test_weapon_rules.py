@@ -22,7 +22,7 @@ def test_wall():
     g = duel("Spear")
     a, b = g.fighters
     b.pos = (11, 7)
-    assert len(entries(g, True)) == 6 and at(layout(True)[5].center, True) == "wall"
+    assert len(entries(g, True)) == 6 and at(layout(True, 1)[-1][1].center, True, 1) == "wall"
     g.ap = 5
     assert not g.play("wall")
     g.ap = 8
@@ -42,7 +42,7 @@ def test_wall_independent_rolls(hit, push):
     a, b = g.fighters
     b.pos = (9, 7)
     g.rng = Rolls(hit, push)
-    assert g.play(at(layout(True)[5].center, True))
+    assert g.play(at(layout(True, 1)[-1][1].center, True, 1))
     assert a.wall and g.paths() == {a.pos: []}
     assert entries(g, False)[0][2] == "Braced"
     assert not g.play("move", (6, 7))
@@ -65,7 +65,7 @@ def test_wall_expires():
     g.play("wall")
     assert not g.play("move", (6, 7))
     assert g.fighters[0].wall
-    assert not duel("Sword").play("wall")
+    assert not duel("Claymore").play("wall")
 
 
 @pytest.mark.parametrize(
@@ -81,7 +81,7 @@ def test_cleave(suit, chance):
         assert g.ap == (6 if roll == chance else 8)
 
 
-@pytest.mark.parametrize("weapon", ["Sword", "Short sword"])
+@pytest.mark.parametrize("weapon", ["Claymore", "Short sword"])
 def test_bleed(weapon):
     for roll in (10, 11):
         g = duel(weapon)
@@ -110,4 +110,4 @@ def test_bow(action, accuracy, price):
         assert (g.play(action)[-1] is not None) == (roll == accuracy)
         assert g.ap == 8 - price
         a.pos = (12, 6)
-        assert forecast(a, b, skill=action == "skill").hit == accuracy
+        assert forecast(a, b, skill=action == "skill").hit == accuracy + 10

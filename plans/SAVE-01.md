@@ -1,0 +1,33 @@
+# SAVE-01 - Campaign saves
+
+Proposed for v0.3 on 23 December 2026. Blackwater Vale currently lasts one session. Each phase below has its own release checks.
+
+## 1. Resume a journey
+
+- Add Continue and Load Game to the title screen. Keep Campaign as the entry to a new game once Continue exists. Confirm before discarding unsaved progress. Disable Continue when no compatible save exists.
+- Pause travel while the campaign menu is open. Offer Resume, Save Game, Load Game and Return to Title. Show Save and Leave, Leave Without Saving and Cancel when progress has changed. A failed save keeps the player in the campaign.
+- Offer named manual slots, a separate quicksave and three rotating autosaves per campaign. Show company, day, hour, location or next stop, crowns, rations, save type and last saved time. Confirm overwrites and deletions. Continue opens the most recent valid compatible save across campaigns. Show a recovery notice if a newer save was skipped.
+- Autosave after arrival and after resupply, once costs and time have settled. Allow manual saves on the road. Load paused at the last completed simulation hour. Discard fractional animation time and never advance time while the game is closed.
+
+### State and storage
+
+Persist campaign and slot IDs, schema and rules versions, world ID and road data version, absolute hour, food, crowns, last town, ordered remaining stops, hours into the current leg, stop-next request, selected destination and toll preference. Give towns stable IDs independent of display names and list order. Keep the original itinerary when a stop is pending. Derive the banner position from leg progress. A paid toll must never be charged again on resume.
+
+Use per-user SQLite on desktop. Commit the snapshot, slot metadata and autosave rotation together. Keep a previous valid revision for recovery. On the web, use an IndexedDB transaction with the same logical fields and validation. Report success only after commit. Explain browser storage limits and offer validated portable export and import. Keep preferences independent of campaign slots.
+
+Validate versions, route adjacency, leg progress, resource bounds and ID references before replacing live state. Preserve the original during migrations and reject unsupported newer versions with a clear message. Retain the active game on read errors. If storage is unavailable, warn the player and allow session play.
+
+### Release checks
+
+1. Depart Dunmere at 08:00 with 120 crowns and 36 food. Save seven hours into the fast Eastbank route. Restart and load paused at 15:00 with 108 crowns, 29 food and five hours left. Arrive at 20:00 with 108 crowns and 24 food. Compare against uninterrupted play.
+2. Repeat on the toll-free route. Verify 18 hours, 18 food used and no toll. Save with Stop Next active and verify the company stops at the next town. Reload and cancel the stop to check the original itinerary.
+3. Test empty slots, cancelled overwrite, two campaigns, four autosaves, quicksave isolation and resupply by work. Verify Continue after restart and browser refresh. Inspect keyboard and mouse navigation at 1280x720 and 800x450.
+4. Interrupt a write, simulate full storage, corrupt the latest revision and try a newer schema. Verify recovery without losing the last valid save. Require a previous-version fixture and migration test for every schema change. Round-trip desktop and browser exports.
+
+## 2. Persistent company and battle results
+
+Add stable fighter and item IDs, equipment ownership, stash, formation, skills, wounds, morale, wages and casualties as those systems land. Save before battle and after resolution. Commit outcomes and a unique battle report ID together. Reload before and after combat and replay the same report twice. Verify one set of rewards, deaths and equipment transfers. Mid-battle saves require a separate decision.
+
+## 3. Living world
+
+Persist the generation seed, named random stream states, faction relations, moving parties, prices, active contracts, deadlines and event history. Compare an uninterrupted seven-day run against one reloaded midway. Require identical events, positions, balances and contract outcomes.

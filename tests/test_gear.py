@@ -5,7 +5,7 @@ from carrion.combat.gear import ARMOUR, SHIELDS, WEAPONS, mitigate
 
 def test_protection_and_wear():
     plate = ARMOUR["Plate"]
-    sword = WEAPONS["Sword"]
+    sword = WEAPONS["Claymore"]
     fresh = mitigate(8, sword, plate, 100, 0)
     worn = mitigate(8, sword, plate, 30, 0)
     broken = mitigate(8, sword, plate, 0, 0)
@@ -47,3 +47,11 @@ def test_every_loadout():
                     assert g.play(*decide(g))
                     assert min(a.shield, a.armour, b.shield, b.armour) >= 0
                 assert g.over and min(a.hp, b.hp) == 0
+
+
+def test_claymore_takes_both_hands():
+    for shield in SHIELDS:
+        fighter = Fighter((7, 7), "Swordsman", offhand=shield)
+        assert fighter.weapon == "Claymore" and fighter.two_handed
+        assert fighter.offhand == "None" and fighter.shield == 0
+        assert fighter.skill.name == "Feint"

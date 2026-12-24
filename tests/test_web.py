@@ -10,10 +10,12 @@ from tools.build_web import stage
 
 def test_browser_flow(tmp_path: Path) -> None:
     stage(tmp_path)
+    assert len(list((tmp_path / "assets/audio/combat").glob("*.wav"))) == 68
     assert not (tmp_path / "assets/environment/concepts").exists()
     assert (tmp_path / "assets/environment/models/oak.png").is_file()
     for asset in (
         "characters/recruits.png",
+        "characters/weapons.png",
         "characters/company-busts.png",
         "environment/battlefield.png",
     ):
@@ -28,7 +30,7 @@ runtime.WEB = True
 import main
 from carrion.ui.title import PAGES, Settings
 assert Path(runtime.__file__).is_relative_to(Path.cwd())
-assert len(PAGES['home']) == 4
+assert PAGES['home'] == ('Skirmish', 'Field Manual', 'Settings', 'Campaign   [C]')
 storage = {}
 platform.window = SimpleNamespace(localStorage=SimpleNamespace(
     getItem=storage.get, setItem=storage.__setitem__))
@@ -46,7 +48,7 @@ else:
     raise AssertionError('storage failure was hidden')
 leave = [pg.K_ESCAPE, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN]
 keys = iter([pg.K_ESCAPE, pg.K_k, pg.K_RETURN, pg.K_RETURN, *leave,
-             pg.K_d, pg.K_RETURN, *leave, pg.K_k, pg.K_TAB, None])
+             pg.K_d, pg.K_k, pg.K_TAB, None])
 def flip():
     key = next(keys)
     pg.event.post(pg.event.Event(pg.QUIT if key is None else pg.KEYDOWN, key=key))

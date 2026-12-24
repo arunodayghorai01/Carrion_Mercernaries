@@ -22,7 +22,7 @@ from carrion.combat.duel import (
     opening_order,
     routes,
 )
-from carrion.combat.gear import Cover, Impact
+from carrion.combat.gear import Cover, Forecast, Impact
 from carrion.combat.results import Hit, Report, report
 
 LIMIT = 8
@@ -98,6 +98,7 @@ class Battle:
         tactics: bool = False,
     ):
         self.tactics = tactics
+        self.pinned = False
         self.counter_contacts: list[tuple[int, Cell, bool, Impact | None, int]] = []
         self.reactions: list[tuple[int, str, int]] = []
         self.seed = seed
@@ -192,6 +193,8 @@ class Battle:
             occupied = {self.units[k].pos for k in ids if k != self.actor}
         else:
             occupied = {f.pos for f in self.units if f.on_field and f is not a}
+        if a.weapon == "Bow":
+            occupied.difference_update(self.units[k].pos for k in self.living(self.side[self.actor]))
         return distance(pos, target) <= vision(a) and self.tiles.clear(
             pos,
             target,
@@ -238,6 +241,17 @@ class Battle:
     def active(self) -> Fighter:
         return self.units[self.actor]
 
+    def pressed(self, pos: Cell) -> bool:
+        return any(
+            self.side[i] != self.side[self.actor] and f.on_field and distance(pos, f.pos) == 1
+            for i, f in enumerate(self.units)
+        )
+
+    def forecast(self, a: Fighter, target: Fighter, origin: Cell | None = None,
+                 *, skill: bool = False) -> Forecast:
+        return forecast(a, target, origin, skill=skill, tiles=self.tiles,
+                        pressured=a.weapon == "Bow" and self.pressed(origin or a.pos))
+
     def pair(self, j: int) -> Duel:
         g = Duel(
             [self.active, self.units[j]],
@@ -245,11 +259,14 @@ class Battle:
             round=self.round,
             tiles=self.tiles,
             external_turns=True,
+            pressured=self.active.weapon == "Bow" and self.pressed(self.active.pos),
         )
         g.rng = self.rng
         return g
 
     def paths(self, safe: bool = False, full: bool = False) -> dict[Cell, list[Cell]]:
+        if self.pinned:
+            return {self.active.pos: []}
         known = self.known(self.side[self.actor])
         danger = (
             {
@@ -359,6 +376,7 @@ class Battle:
         self.resolve_routes()
 
     def advance(self) -> None:
+        self.pinned = False
         self.visited.clear()
         while not self.over:
             self.actor = self.order[(self.order.index(self.actor) + 1) % len(self.order)]
@@ -451,39 +469,11 @@ class Battle:
                     if step == path[0]:
                         return False
                     break
-                if self.tactics:
-                    stop = tactical.move_step(self, step)
-                    if stop is not None:
-                        j = stop
-                    g = self.pair(j)
-                    if stop is not None or set(self.known(self.side[i])) - known_before:
-                        break
-                    continue
-                j = next(
-                    (
-                        k
-                        for k in self.enemies
-                        if self.units[k].wall
-                        and self.units[k].pos in adjacent(step, self.tiles)
-                        and distance(step, self.units[k].pos) == 1
-                        and distance(a.pos, self.units[k].pos) > 1
-                    ),
-                    self.enemies[0],
-                )
+                stop = tactical.move_step(self, step)
+                if stop is not None:
+                    j = stop
                 g = self.pair(j)
-                result = g.play("move", step)
-                assert result
-                if result[1] in ("repelled", "intercepted"):
-                    self.counter_contacts.append(
-                        (j, step, True, g.impact, previous[i] - a.hp)
-                    )
-                if result[1] == "move":
-                    self.log.extend(line for line in g.log if " STA " in line)
-                    g.log.clear()
-                self.ap[i] = g.ap
-                if result[1] != "move" or (
-                    isinstance(self.tiles, Board) and set(self.known(self.side[i])) - known_before
-                ):
+                if stop is not None or set(self.known(self.side[i])) - known_before:
                     break
             self.visited.add(origin)
             self.last_origin[i] = origin
@@ -537,12 +527,8 @@ class Battle:
         )
         for victim, killer in ((i, j), (j, i)):
             lost = previous[victim] - self.units[victim].hp
-            if not (self.tactics and action == "move"):
-                cause = (
-                    "Spearwall"
-                    if action == "move"
-                    else (a.skill.name if action == "skill" else a.weapon)
-                )
+            if action != "move":
+                cause = a.skill.name if action == "skill" else a.weapon
                 self.record_hit(killer, victim, lost, cause)
             if lost and not self.units[victim].hp:
                 self.casualty(victim, killer)
@@ -598,7 +584,7 @@ class Battle:
     def better_angle(self, j: int, special: bool) -> Cell | None:
         """Take one safe step only if the same shot remains affordable and improves."""
         a, target = self.active, self.units[j]
-        current = forecast(a, target, skill=special, tiles=self.tiles)
+        current = self.forecast(a, target, skill=special)
         if not current.cover.penalty:
             return None
         ap = a.skill.ap if special else 4
@@ -619,7 +605,7 @@ class Battle:
             moved.stamina -= exertion(a.pos, [pos], self.tiles)
             if moved.stamina_block(action):
                 continue
-            shot = forecast(moved, target, pos, skill=special, tiles=self.tiles)
+            shot = self.forecast(moved, target, pos, skill=special)
             score = (tactical.attack_value(shot, target) if self.tactics else shot.hit, -travel)
             if (
                 shot.cover.penalty < current.cover.penalty
@@ -641,7 +627,7 @@ class Battle:
                 remaining * 100 <= limit * a.max_stamina < basic * 100 for limit, _ in STAGES[:2]
             ) and self.allowed(target, False):
                 foe = self.units[target]
-                hit = forecast(a, foe, skill=True, tiles=self.tiles)
+                hit = self.forecast(a, foe, skill=True)
                 if hit.normal.hp < foe.hp:
                     special = False
         return Command(self.actor, "skill" if special else "strike", target)
@@ -653,7 +639,7 @@ class Battle:
             if options:
 
                 def score(special: bool, j: int = j) -> float:
-                    hit = forecast(a, self.units[j], skill=special, tiles=self.tiles)
+                    hit = self.forecast(a, self.units[j], skill=special)
                     price = a.effort("skill" if special else "strike")
                     return hit.hit * (hit.normal.hp + hit.normal.wear / 4 + 1) - price * (
                         3 if a.fatigue.ap < 8 else 1
@@ -672,7 +658,7 @@ class Battle:
                 if not self.allowed(j, special):
                     continue
                 action = "skill" if special else "strike"
-                shot = forecast(self.active, self.units[j], skill=special, tiles=self.tiles)
+                shot = self.forecast(self.active, self.units[j], skill=special)
                 score = tactical.attack_value(shot, self.units[j], j in linked)
                 price = self.active.effort(action)
                 score -= price * (0.03 if self.active.fatigue.ap < 8 else 0.01)
@@ -710,7 +696,7 @@ class Battle:
 
         skill = command.action == "skill"
         minimum, reach = (a.skill.minimum, a.skill.reach) if skill else (1, a.arm.reach)
-        direct = forecast(a, target, skill=skill, tiles=self.tiles)
+        direct = self.forecast(a, target, skill=skill)
         linked = any(i in pair for pair in tactical.links(self, set(self.living(self.side[i]))))
         enemy_linked = any(j in pair for pair in tactical.links(self, set(known)))
         best = tactical.attack_value(direct, target, enemy_linked) + (0.5 if linked else 0)
@@ -730,7 +716,7 @@ class Battle:
             moved = copy(a)
             moved.stamina = plan.stamina
             score = tactical.attack_value(
-                forecast(moved, target, p, skill=skill, tiles=self.tiles), target, enemy_linked
+                self.forecast(moved, target, p, skill=skill), target, enemy_linked
             ) - 0.25 * (self.ap[i] - plan.ap)
             if score > best:
                 best = score

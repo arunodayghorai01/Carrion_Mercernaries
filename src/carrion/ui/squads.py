@@ -165,7 +165,7 @@ class Setup:
             )
             for j, (name, attr, _) in enumerate(armoury.ROWS):
                 box = self.field(side, j)
-                locked = (f.boss and j > 0) or (j == 3 and f.weapon == "Bow")
+                locked = (f.boss and j > 0) or (j == 3 and f.two_handed)
                 pg.draw.rect(
                     s,
                     (54, 60, 60) if box.collidepoint(mouse) and not locked else (36, 42, 44),

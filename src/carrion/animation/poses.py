@@ -4,12 +4,14 @@ from math import pi, sin
 
 import pygame as pg
 
-from carrion.animation.attacks import EDGE, STEEL, WOOD, V, blade, ramp, shaft
+from carrion.animation.attacks import EDGE, STEEL, V, ramp, shaft
 from carrion.combat.duel import Fighter
 from carrion.combat.gear import Impact
 from carrion.rendering.field import GOLD, INK, equipped
+from carrion.rendering.hands import bracer, fist
 from carrion.rendering.miniatures import base as plinth
 from carrion.rendering.miniatures import shield
+from carrion.rendering.weapons import blade, bow_frame
 
 
 def defence(before: Fighter, impact: Impact | None, ranged: bool) -> str:
@@ -47,9 +49,6 @@ def arms(
             cuff = elbow.lerp(hand, fraction)
             edge = (hand - elbow).rotate(90).normalize() * 4
             pg.draw.line(s, GOLD, cuff - edge, cuff + edge, 2)
-        pg.draw.circle(s, INK, hand, 6)
-        pg.draw.circle(s, (138, 101, 72), hand, 4)
-        pg.draw.line(s, (204, 164, 112), hand - V(2, 2), hand + V(2, -2), 2)
 
     if mode == "yield":
         for sign in (-1, 1):
@@ -57,6 +56,7 @@ def arms(
             elbow = shoulder + V(sign * 14, 14 - 22 * lift)
             hand = elbow + V(sign * 6, 11 - 41 * lift)
             sleeve(shoulder, elbow, hand)
+            fist(s, hand, V(0, -1), sign, fighter.boss)
         return
     shoulder = head + V(face * 9, 0)
     reach = sin(pi * min(1, p * 1.4))
@@ -71,18 +71,25 @@ def arms(
         hand = shoulder + V(face * (15 + 8 * pulse), 10 - height)
         elbow = shoulder.lerp(hand, 0.5) + V(-face * 6, 10)
         sleeve(shoulder, elbow, hand)
+        bracer(s, elbow, hand)
         angle = 65 - 118 * p if mode == "parry" else 60 - 42 * lift
         axis = V(0, -1).rotate(face * angle)
         if fighter.weapon == "Bow":
-            pg.draw.lines(
-                s, WOOD, False, [hand - axis * 28, hand + V(face * 10, 0), hand + axis * 28], 4
-            )
-            pg.draw.line(s, EDGE, hand - axis * 28, hand + axis * 28, 2)
+            bow_frame(s, hand, axis.rotate(90) * face)
         else:
             spear = fighter.weapon == "Spear"
             blade(
-                s, hand, axis, 49 if spear else 34, fighter.weapon, fighter.boss, 78 if spear else 0
+                s,
+                hand,
+                axis,
+                49 if spear else 55 if fighter.weapon == "Claymore" else 34,
+                fighter.weapon,
+                fighter.boss,
+                78 if spear else 0,
+                facing=face,
+                shoulder=shoulder,
             )
+        fist(s, hand, axis, face, fighter.boss)
         if mode == "parry" and p < 0.42:
             flash = hand + axis * 22
             for angle in range(0, 360, 90):
@@ -104,6 +111,7 @@ def draw_pose(
     scale: float = 1.0,
     braced: bool | None = None,
     hide_weapon: bool = False,
+    turn_time: float | None = None,
 ) -> None:
     """Animate in native sprite pixels with a fixed foot anchor."""
     if p < 0:
@@ -177,7 +185,30 @@ def draw_pose(
     if source.hp and not (dying and p >= 0.84):
         alpha = 1 - ramp(p, 0.55, 1) if fighter.lost else 1 - ramp(p, 0.18, 0.68) if dying else 1
         if alpha:
-            plinth(surface, pos, side, round((136 if source.boss else 88) * scale), alpha=alpha)
+            active = turn_time is not None and not dying and not fighter.lost
+            width = round((136 if source.boss else 88) * scale)
+            plinth(surface, pos, side, width, active=active, alpha=alpha)
+            if active and turn_time is not None:
+                pulse = (1 - sin(2 * pi * turn_time / 1.55 + pi / 2)) / 2
+                radius = width / 2 + 3 + 3 * pulse
+                ring = pg.Rect(0, 0, round(radius * 2), round(radius * 0.68))
+                ring.center = pos
+                pg.draw.ellipse(
+                    surface, (255, 205 + round(38 * pulse), 101), ring, max(2, round(2 * scale))
+                )
+                pos.y -= (2 + 10 * pulse) * scale
+                tip = pos - V(0, (137 if source.boss else 83) * scale)
+                unit = max(0.7, scale)
+                for color, k in ((INK, 1.3), ((255, 211, 98), 1)):
+                    pg.draw.polygon(
+                        surface,
+                        color,
+                        [
+                            tip + V(x, y) * unit * k
+                            for x, y in ((-11, -10), (0, -6), (11, -10), (0, 2))
+                        ],
+                    )
+
     if not dying and source.hp:
         # Keep the belt seated on the plinth as the upper body banks.
         dy = min(4, dy * 0.3)

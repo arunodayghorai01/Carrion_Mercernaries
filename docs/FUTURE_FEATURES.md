@@ -12,7 +12,7 @@
 
 ## Current status - 19 December 2026
 
-**Local v0.1.0-dev.** UX-01 has [150 baseline matches and 1080p timings](BATTLE_BASELINE.md). TAC-01 is an optional skirmish prototype. Use F2 before deployment to try facing, directional shields, flanks, reactions and formation disruption. Release checks and tactical tuning remain open.
+**Local v0.1.0-dev.** UX-01 has [150 baseline matches and 1080p timings](BATTLE_BASELINE.md). TAC-01 is an optional skirmish prototype. Use F2 before deployment to try facing, directional shields, flanks, overlapping Spearwalls and formation disruption. Release checks and tactical tuning remain open.
 
 The [roadmap](../ROADMAP.md) tracks the v0.1 release checks. The [development queue](#development-queue) records ongoing work. The December 18 counts below describe the old duel only.
 
@@ -26,7 +26,7 @@ Implemented the full-screen Esc menu in both battle modes. Continue preserves th
 
 ### UX-01 - Main menu, 19 December 2026
 
-The raven title screen offers Skirmish, Duel, Field Manual, Settings and a quit confirmation. Mouse and keyboard controls share the same actions. Test both routes back to the title, confirm session defaults and review the menus at 1280 x 720 and 800 x 450. Persistent preferences and campaign loading remain open.
+The raven title screen offers Skirmish, Field Manual, Settings and a quit confirmation. Mouse and keyboard controls share the same actions. Test returning from skirmish to the title, confirm session defaults and review the menus at 1280 x 720 and 800 x 450. Persistent preferences and campaign loading remain open.
 
 ### SIM-01 - Optional pursuit, 19 December 2026
 
@@ -175,7 +175,7 @@ The first skirmish is playable. Partial rows have working features and open acce
 | SIM-01 | Stamina, morale and retreat | Stamina, Resolve, morale, routing and pursuit playable. Balance review pending | v0.0.4-dev / v0.1 review | BAT-01, AI-01 |
 | FX-01 | Status effects and treatment | Later | v0.3 | Existing duel, BAT-02 for squad UI |
 | GEAR-01 | Body locations, injuries and equipment | Later | v0.3 | FX-01, UX-01 |
-| SAVE-01 | Persistent company and saves | Later | v0.3 | BAT-01, UX-01 |
+| SAVE-01 | [Persistent company and saves](../plans/SAVE-01.md) | Planned | v0.3 | BAT-01, UX-01 |
 | CAMP-01 | Recruitment, upkeep and camp | Later | v0.4 | GEAR-01, SAVE-01 |
 | WORLD-01 | Travel and a changing region | Later | v0.5 | MAP-01, CAMP-01 |
 | JOB-01 | Contracts, markets and reputation | Later | v0.6 | WORLD-01 |
@@ -245,6 +245,8 @@ The first skirmish is playable. Partial rows have working features and open acce
 ### TAC-01 · Facing, formations and reactions
 
 **Local v0.2.0 prototype.** The [tactics plan](../plans/TAC-01.md) tracks the optional mechanics, tests and open balance decisions. Side and rear hits now use 1.15x and 1.50x power. HP wounds change morale and rear wounds suspend links until the defender activates. The AI weighs these effects when choosing a visible target. See [combat rules](COMBAT_RULES.md#experimental-skirmish-tactics).
+
+**TAC-01 decision, 2026-12-23** - Opportunity strikes apply in all skirmishes, including moves between adjacent hexes. Verified all six directions, both sides, spent reactions, interrupted paths and previews. Verified that a player strike stops a routed enemy even on a miss in both modes. The hold lasts through the current activation and allows other legal actions. All playable skirmishes and rematches now use tactics automatically. Battlefield selection has no toggle.
 
 **Design** — Track mechanical facing separately from the sprite's visual orientation. Prototype rear attacks, directional shield coverage, flanking, zones of control and attacks of opportunity. Add shield walls and coordinated spear lines once a single reaction is predictable.
 
@@ -370,11 +372,23 @@ Open decisions include vision range, fence crossing and shooting, intervening so
 
 ### SAVE-01 · Persistent company and saves
 
+**23 December 2026 - Proposed sequence.** [SAVE-01 plan](../plans/SAVE-01.md) starts with restoring Blackwater Vale journeys, then adds company and world state. Campaign saves remain unimplemented.
+
 **First pass** — Save named fighters, gear instances, wounds, company inventory, campaign time, seeds and rules version. Use versioned SQLite transactions. Start with saves between battles. Decide on mid-battle saves separately.
 
 **Acceptance** — A load restores identical IDs and ownership. Applying a casualty or reward report twice does not duplicate outcomes. A failed save leaves the prior save readable. Include an upgrade fixture before changing the schema.
 
 ## Campaign development
+
+**WORLD-01 overland and vision, 23 December 2026.** Dry-ground clicks support movement, redirection, halts and settlement entry. Each patrol has a separate radius. Verify zoomed picking, night scouting, unseen patrols, bridge paths and interception after leaving a road. Radius only. Trees and hills do not obstruct sight. Earlier road-only limitations are superseded.
+
+**WORLD-01 party control, 23 December 2026.** Six gangs now patrol both directions. Click an adjacent road to set a halt by travel hour, or redirect to a town while travelling. Verify turnarounds preserve position at the last tick, food and paid tolls. Cross-country travel remains open.
+
+**WORLD-01 patrols, 23 December 2026.** Two fixed-road gangs intercept in either direction. Verify crossing at high speed, tactical battle return, single payout, defeat and three-hour evasion. Patrol removal lasts for the session. Company persistence remains SAVE-01 work.
+
+**WORLD-01 camera pass, 23 December 2026.** Original angled 2D terrain, party and wagon, time-based lighting and zoomable follow camera. Verify settlement picks after pan and zoom and reset to overview. Travel remains road-based. Free roaming remains future work.
+
+**WORLD-01 partial, 2026-12-23.** Blackwater Vale is a fixed six-town travel preview with original procedural placeholder art. Check Dunmere to Eastbank via Greyford (12 hours, 12 crowns) and toll-free via Highwatch (18 hours, no toll). Verify pause, stop, supply costs and session return. Generated regions, weather and durable saves remain open.
 
 **Interface reference, 19 December 2026** — [Campaign travel storyboard](CAMPAIGN_UI_CONCEPT.md) proposes route selection, travel controls and encounter choices. Review cancellation, pause, encounter outcomes and small-window readability before implementation.
 
@@ -455,3 +469,22 @@ The desktop renderer now uses eight waist-up designs, separate animated equipmen
 ### UX-01 recruit identities and scenery, 23 December 2026
 
 [Sixteen recruits and six armour states](recruit-armour.png) now have desktop render and regression coverage. Weapon swaps retain named faces. The shared terrain sheet is packaged for WEB-01. Browser gameplay remains unverified because the external Pygbag runtime was blocked. Custom Warden variants and custom recruit portraits remain proposals.
+
+### UX-01 active turn and camera controls, 23 December 2026
+
+The acting figure rises and falls over a stationary base with a gold ring and chevron while idle. See [turn preview](active-turn.gif). Both battles defer left battlefield clicks until release. Dragging at least six logical pixels pans without orders. Existing pan controls remain available. Desktop regression checks cover threshold, stale turns, camera reset and idle movement.
+
+### UX-01 painted weapon pass, 23 December 2026
+
+[Weapon review](weapon-review.png) shows both idle facings and contact for the six weapon classes. The same atlas drives defensive poses, spearwall and attacks. Regression checks require each weapon to cover its hand pivot and the spear to slide without changing its length. Fine details remain easier to see at close zoom.
+
+- UX-01 (2026-12-23) — Swordsmen use one two-handed Claymore. Verified shield exclusion, Feint and combat playback. Balance review remains open.
+
+- UX-01 (2026-12-23) — Added four offline takes per weapon and impact cue. External recordings and final listening review remain open. MAP-02 bow checks cover firing over allies, downhill aim, adjacent enemies and cover thresholds.
+- UX-01 (2026-12-23) — Standalone Duel removed. Skirmish retains its internal combat resolver. [Audio candidates](../assets/audio/README.md) are research only. Audition, attribution and playback checks remain open.
+
+- UX-01 (2026-12-23) — Movement is footstep-only. Verified chainmail movement and accelerated playback spacing. Muffled vocal edits are provisional pending listening review and acquisition of replacement recordings.
+
+- UX-01 (2026-12-23) — Gloved grips replace circular hand markers. Checked mirrored sword grips, single and paired hand counts and rendered previews at native and smaller scales. See docs/BATTLE_ANIMATIONS.md.
+
+- UX-01 (2026-12-23) — First playable [full-width HUD](skirmish-hud.png) with [scrolling ability cards](skirmish-tray.png), contextual route warnings, optional Details and pinned End Turn. Check pointer, wheel and Page Up/Down routing independently of map zoom and initiative. Future unlock progression and new abilities are separate proposals. Live browser and accessibility review remain open.

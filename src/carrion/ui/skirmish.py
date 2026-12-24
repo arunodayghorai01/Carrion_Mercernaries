@@ -10,10 +10,11 @@ from carrion.ai.orders import Job, Orders
 from carrion.animation.attacks import STEP, scaled_attack, spearwall_thrust, track
 from carrion.animation.playback import movement, mover_pose, sample
 from carrion.animation.poses import defence, draw_pose, gait
+from carrion.audio.combat import CombatAudio
 from carrion.combat import native, tactics
 from carrion.combat.awareness import MovePreview, preview, wall_zones
 from carrion.combat.battlefield import Board, edge, ray, vision
-from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion, forecast
+from carrion.combat.duel import BOARD, LEVEL, Cell, Fighter, cost, exertion
 from carrion.combat.gear import ARMOUR, SHIELDS
 from carrion.combat.skirmish import DISENGAGE_DISTANCE, Battle, Command
 from carrion.rendering import terrain
@@ -23,15 +24,19 @@ from carrion.ui import action_bar
 from carrion.ui.battlefields import Selection
 from carrion.ui.controls import SKIRMISH_MENU, menu_icon
 from carrion.ui.morale import gauge
-from carrion.ui.runtime import WEB, frame
+from carrion.ui.runtime import WEB, FieldDrag, frame
 from carrion.ui.squads import Setup
 from carrion.ui.title import Settings, pause_game
 from carrion.ui.trim import leather
 
 PAPER = (241, 230, 207)
 DIM = (175, 177, 159)
-FIELD = pg.Rect(0, 90, 888, 528)
-FULL = pg.Rect(79, 92, 2310, 1340)
+FIELD = pg.Rect(0, 90, 1280, 474)
+DETAILS = pg.Rect(888, 90, 392, 474)
+INFO = pg.Rect(898, 9, 100, 36)
+PAUSE = pg.Rect(1006, 9, 54, 36)
+SPEED = pg.Rect(1068, 9, 60, 36)
+FULL = pg.Rect(79, 106, 2310, 1180)
 FLAT = dict.fromkeys(BOARD, "Grass")
 
 
@@ -84,16 +89,16 @@ def tone(hz: int) -> pg.mixer.Sound | None:
 
 END_BUTTON = pg.Rect(354, 401, 270, 53)
 PURSUE_BUTTON = pg.Rect(656, 401, 270, 53)
-CURRENT = pg.Rect(10, 5, 225, 80)
+CURRENT = pg.Rect(234, 4, 86, 80)
 QUEUE_SIZE = 6
-ARROWS = (pg.Rect(241, 12, 29, 66), pg.Rect(853, 12, 29, 66))
+ARROWS = (pg.Rect(325, 12, 29, 66), pg.Rect(853, 12, 29, 66))
 
 
 ORDER_BUTTONS: dict[Job, pg.Rect] = {
-    "hold": pg.Rect(906, 522, 76, 36),
-    "protect": pg.Rect(987, 522, 88, 36),
-    "advance": pg.Rect(1080, 522, 96, 36),
-    "auto": pg.Rect(1181, 522, 75, 36),
+    "hold": pg.Rect(906, 49, 76, 36),
+    "protect": pg.Rect(987, 49, 88, 36),
+    "advance": pg.Rect(1080, 49, 96, 36),
+    "auto": pg.Rect(1181, 49, 75, 36),
 }
 
 
@@ -111,8 +116,11 @@ class View:
     def __init__(self, b: Battle, settings: Settings | None = None):
         self.settings = settings or Settings()
         self.b = b
-        self.world = pg.Surface((2560, 1440))
-        self.world.fill((34, 42, 32))
+        self.campaign = False
+        # Give a fitted map room to slide in every direction without changing world coordinates.
+        self.backdrop = pg.Surface((3040, 1760))
+        self.backdrop.fill((34, 42, 32))
+        self.world = self.backdrop.subsurface((240, 160, 2560, 1440))
         terrain.paint(self.world, b.tiles, b.seed)
         self.screen = pg.Surface((1280, 720))
         self.board = pg.Surface(FIELD.size)
@@ -128,6 +136,8 @@ class View:
         self.scroll = 0
         self.mode = ""
         self.portrait_offset = 0
+        self.skill_offset = 0
+        self.details = False
         self.pursuing = False
         self.inspect = b.actor
         self.spectator = False
@@ -135,14 +145,15 @@ class View:
         self.illuminate()
         self.delay = 0.0
         self.breath_time = 0.0
+        self.turn_time = 0.0
+        self.drag = FieldDrag()
         self.duration = 0.0
         self.contact = 0.0
         self.attack_visible = False
         self.segments = []
         self.before = deepcopy(b.units)
         self.message = "Select Move, Strike or a skill. Right-click cancels."
-        self.contact_sound = None
-        self.sounds = [tone(hz) for hz in (165, 350, 82)]
+        self.audio = CombatAudio()
         self.paths = b.paths()
 
     def label(self, msg, x, y, size=16, col=PAPER, center=False, title=False):
@@ -186,6 +197,8 @@ class View:
             path = escape or self.paths.get(c.cell, [])
             if b.units[c.actor].pos in path:
                 self.route += path[: path.index(b.units[c.actor].pos) + 1]
+        self.skill_offset = 0
+        self.details = False
         self.before = old
         self.mode = ""
         self.portrait_offset = 0
@@ -232,17 +245,39 @@ class View:
         elif len(self.route) > 1:
             duration = max(duration, STEP * (len(self.route) - 1))
         self.delay = self.duration = duration
-        sound = self.sounds[2 if fallen else int(c.action in ("strike", "skill"))]
-        self.contact_sound = sound if self.attack_visible else None
-        if (
-            not self.segments
-            and not self.attack_visible
-            and seen
-            and self.shown(c.actor)
-            and sound
-            and not self.muted
-        ):
-            sound.play()
+        self.audio.pending.clear()
+        if self.attack_visible and c.target is not None:
+            self.audio.attack(
+                old[c.actor],
+                old[c.target],
+                b.last_impact,
+                self.contact * duration,
+                duration,
+                bash=c.action == "skill" and old[c.actor].weapon == "Short sword",
+                intercepted=b.interception is not None,
+            )
+        elif self.segments:
+            mover = deepcopy(old[c.actor])
+            offset = 0.0
+            for part in self.segments:
+                if part.source is None:
+                    self.audio.pending.append((offset, "step"))
+                else:
+                    self.audio.attack(
+                        old[part.source],
+                        mover,
+                        part.impact,
+                        offset + part.contact * part.seconds,
+                        part.seconds,
+                    )
+                    mover.hp -= part.damage
+                    if part.impact:
+                        mover.shield -= part.impact.shield
+                        mover.armour -= part.impact.wear
+                offset += part.seconds
+        elif seen and self.shown(c.actor) and c.action == "move":
+            for step in range(len(self.route) - 1):
+                self.audio.pending.append((step * STEP, "step"))
         losses = [f.callsign for i, f in enumerate(b.units) if f.lost and not old[i].lost]
         self.message = ", ".join(losses) + " lost / fled the field" if losses else b.log[-1][:125]
 
@@ -250,6 +285,8 @@ class View:
             self.message = "Enemy activity beyond sight"
             if seen and self.shown(c.actor):
                 self.message = f"{old[c.actor].callsign} / {c.action.replace('_', ' ')}"
+                if any(not part.wall and part.source is not None for part in self.segments):
+                    self.message += " / Opportunity attack stopped movement"
                 if b.contact and b.side[c.actor] == 0:
                     self.message += " / Enemy spotted"
                 if c.target is not None and self.shown(c.target):
@@ -311,9 +348,9 @@ class View:
         if not order or self.b.over or not self.shown(self.b.actor):
             return []
         start = 1 + self.portrait_offset
-        width = min(188, 576 // max(1, min(QUEUE_SIZE, len(order) - 1)))
+        width = 82
         return [(order[0], CURRENT)] + [
-            (i, pg.Rect(274 + n * width, 7, width - 5, 76))
+            (i, pg.Rect(358 + n * width, 7, width - 5, 76))
             for n, i in enumerate(order[start : start + QUEUE_SIZE])
         ]
 
@@ -321,91 +358,67 @@ class View:
         limit = max(0, len(self.order()) - 1 - QUEUE_SIZE)
         self.portrait_offset = max(0, min(limit, self.portrait_offset + delta))
 
-    def draw_queue(self, mouse: tuple[int, int], phase: float) -> None:
+    def draw_queue(self, mouse: tuple[int, int]) -> None:
         b, s, text = self.b, self.screen, self.label
         if b.over:
             return
+        text(f"ROUND  {b.round:02}", 20, 9, 22, GOLD, False, True)
+        text(b.preset, 20, 36, 17, PAPER, False, True)
+        state = (
+            "Paused"
+            if self.paused
+            else "Enemy turn"
+            if b.side[b.actor]
+            else "Delegated"
+            if self.automatic
+            else "Your turn"
+        )
+        text(f"{state}   /   {self.speed}x", 20, 61, 15, DIM)
+        pg.draw.line(s, (121, 92, 53), (214, 11), (214, 78))
         if not self.shown(b.actor):
-            text("Enemy turn   /   Outside vision", 35, 30, 20, GOLD)
+            text("Outside vision", 555, 44, 19, GOLD, True)
             return
         order = self.order()
         limit = max(0, len(order) - 1 - QUEUE_SIZE)
         if limit:
             for n, box in enumerate(ARROWS):
                 enabled = self.portrait_offset > 0 if n == 0 else self.portrait_offset < limit
-                pg.draw.rect(
-                    s,
-                    (60, 51, 39) if enabled and box.collidepoint(mouse) else (37, 34, 30),
-                    box,
-                    border_radius=4,
-                )
+                s.blit(leather(*box.size, enabled and box.collidepoint(mouse)), box)
                 text(
                     "<" if n == 0 else ">", *box.center, 21, GOLD if enabled else (96, 89, 76), True
                 )
-            pg.draw.line(s, (71, 62, 48), (274, 86), (844, 86), 2)
-            width = 570 * QUEUE_SIZE // (len(order) - 1)
-            left = 274 + (570 - width) * self.portrait_offset // limit
-            pg.draw.rect(s, GOLD, (left, 85, width, 3))
-        next_name = b.units[order[1]].callsign if len(order) > 1 else "-"
-        text(f"Next   {next_name}     /     {len(order)} standing", 906, 74, 14, GOLD)
         for n, (i, box) in enumerate(self.portraits()):
             f = b.units[i]
             col = (BLUE, RED)[b.side[i]]
             current = i == b.actor
             highlight = box.collidepoint(mouse) or i == self.inspect
-            edge = GOLD if current else PAPER if highlight else (97, 79, 56)
-            pg.draw.rect(
-                s,
-                (56, 46, 32) if current else (46, 48, 44) if highlight else (34, 33, 30),
-                box,
-                border_radius=5,
-            )
+            edge = GOLD if current else PAPER if highlight else (96, 77, 51)
+            pg.draw.rect(s, (51, 41, 29) if current else (25, 23, 21), box, border_radius=5)
             pg.draw.rect(s, edge, box, 2 if current or highlight else 1, border_radius=5)
-            pg.draw.rect(s, (22, 22, 20), box.inflate(-7, -7), 1, border_radius=3)
-            x = box.x
-            sprite = portrait(model(f), b.side[i], 70 if current else 50)
-            morale = round(self.before[i].morale * (1 - phase) + f.morale * phase)
-            if current:
-                s.blit(sprite, (x + 2, 7))
-                text(
-                    "NOW   /   "
-                    + ("ROUTED" if f.routed else "AI" if self.automatic else "YOUR TURN"),
-                    x + 76,
-                    8,
-                    13,
-                    GOLD,
-                )
-                text(f.callsign, x + 76, 23, 18, col, False, True)
-                text(f"{f.hp} HP   {b.ap[i]} AP   I {f.initiative}", x + 76, 45, 13, PAPER)
-                gauge(s, x + 76, 63, morale, 95)
-                text(morale, x + 179, 60, 14, PAPER)
-                continue
-            rank = n + self.portrait_offset
-            tag = "NEXT" if rank == 1 else f"+{rank}"
-            s.blit(sprite, (x + box.w - 54, 8))
-            text(tag, x + 7, 7, 12, GOLD if rank == 1 else DIM)
-            text(f"I {f.initiative}", x + 7, 20, 11, PAPER)
-            if i in self.auto:
-                text("AI", x + 22, 39, 11, BLUE)
-            gauge(s, x + 8, 33, morale, 32)
-            if box.w > 120:
-                text(f"{f.hp} HP", x + 45, 32, 14, col)
-            text(f.callsign, box.centerx, 62, 15, col, True)
-            bar = box.w - 16
-            pg.draw.rect(s, (72, 64, 55), (x + 8, 73, bar, 4))
-            pg.draw.rect(s, col, (x + 8, 73, bar * f.hp // f.stats.hp, 4))
-            if b.order.index(i) < b.order.index(order[rank - 1]):
-                pg.draw.line(s, GOLD, (x - 3, 11), (x - 3, 79), 2)
+            size = 56 if current else 52
+            pic = portrait(model(f), b.side[i], size)
+            s.blit(pic, pic.get_rect(midtop=(box.centerx, box.y + 3)))
+            text(f.callsign, box.centerx, box.bottom - 13, 14, GOLD if current else PAPER, True)
+            pg.draw.rect(s, (67, 55, 46), (box.x + 5, box.bottom - 5, box.w - 10, 3))
+            pg.draw.rect(s, col, (box.x + 5, box.bottom - 5, (box.w - 10) * f.hp // f.stats.hp, 3))
+            if n and b.order.index(i) < b.order.index(order[n + self.portrait_offset - 1]):
+                pg.draw.line(s, GOLD, (box.x - 3, 10), (box.x - 3, 78), 2)
+            if box.collidepoint(mouse):
+                self.queue_hint = f"{f.callsign}   /   {f.hp} HP   /   Initiative {f.initiative}   /   Morale {f.morale}   /   {self.order_label(i) if not b.side[i] else 'Enemy'}"
 
     def refresh(self) -> None:
         self.shade = None
-        self.camera.clamp_ip(FULL)
-        pg.transform.smoothscale(self.world.subsurface(self.camera), FIELD.size, self.board)
+        offset = self.world.get_offset()
+        self.camera.clamp_ip(FULL.inflate(self.camera.w // 4, self.camera.h // 4))
+        crop = self.backdrop.subsurface(self.camera.move(offset))
+        pg.transform.smoothscale(crop, FIELD.size, self.board)
 
     def point(self, p: Cell) -> tuple[int, int]:
         return point(p, self.b.tiles, self.camera)
 
     def pick(self, pos: tuple[int, int]) -> Cell | None:
+        if self.details and DETAILS.collidepoint(pos):
+            return None
         return pick(pos, self.b.tiles, self.camera)
 
     def hexagon(self, p: Cell) -> list[tuple[int, int]]:
@@ -419,7 +432,7 @@ class View:
         for i, box in self.portraits():
             if box.collidepoint(pos):
                 return i
-        if not FIELD.collidepoint(pos):
+        if not FIELD.collidepoint(pos) or (self.details and DETAILS.collidepoint(pos)):
             return None
         p = self.pick(pos)
         for i, f in enumerate(self.b.units):
@@ -461,6 +474,24 @@ class View:
     def journal_lines(self) -> list[str]:
         return self.b.log if self.b.over else self.notes
 
+    def input_event(self, e: pg.event.Event, pos: tuple[int, int]) -> str:
+        if self.journal or self.offer_end or self.seed_input is not None:
+            self.drag.origin = None
+            return self.handle(e, pos)
+        turn = (self.b.actor, len(self.b.commands), bool(self.delay), self.mode)
+        click, delta = self.drag.route(e, pos, FIELD, turn)
+        if delta:
+            self.camera.move_ip(
+                round(delta.x * self.camera.w / FIELD.w), round(delta.y * self.camera.h / FIELD.h)
+            )
+            self.refresh()
+            return ""
+        if e.type in (pg.MOUSEBUTTONUP, pg.MOUSEBUTTONDOWN) and e.button == 1:
+            if not click:
+                return ""
+            e = pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=pos)
+        return self.handle(e, pos)
+
     def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> str:
         b = self.b
         key = e.key if e.type == pg.KEYDOWN else None
@@ -477,7 +508,7 @@ class View:
                 self.route = []
                 self.contact = 0
                 self.attack_visible = False
-                self.contact_sound = None
+                self.audio.pending.clear()
                 self.delay = self.duration = 1.15
                 self.paths.clear()
                 self.orders.reconcile(b)
@@ -497,12 +528,17 @@ class View:
             elif key and pg.K_0 <= key <= pg.K_9 and len(self.seed_input) < 9:
                 self.seed_input += str(key - pg.K_0)
             return ""
+        if self.campaign and key in (pg.K_b, pg.K_n, pg.K_r):
+            return ""
         if key == pg.K_b:
             self.seed_input = ""
             return ""
         if key == pg.K_TAB:
             return "back"
         if key == pg.K_ESCAPE:
+            if self.details:
+                self.details = False
+                return ""
             if self.mode == "protect":
                 self.mode = ""
                 self.message = "Order cancelled"
@@ -510,6 +546,7 @@ class View:
             return "pause"
         if e.type == pg.MOUSEBUTTONDOWN and e.button == 3:
             self.mode = ""
+            self.details = False
             self.journal = False
             self.message = "Selection cleared"
             return ""
@@ -521,9 +558,39 @@ class View:
             if e.type == pg.MOUSEWHEEL:
                 self.scroll = max(0, min(len(self.journal_lines) - 18, self.scroll + e.y * 3))
             return ""
+        spear = b.active.weapon == "Spear"
+        if not b.over:
+            scroll = 0
+            if action_bar.TRAY.collidepoint(pos) and e.type == pg.MOUSEWHEEL:
+                scroll = -e.y
+            if key == pg.K_PAGEUP or click and action_bar.PREV.collidepoint(pos):
+                scroll = -1
+            if key == pg.K_PAGEDOWN or click and action_bar.NEXT.collidepoint(pos):
+                scroll = 1
+            if scroll:
+                limit = max(0, len(action_bar.cards(spear, b.tactics)) - action_bar.VISIBLE)
+                self.skill_offset = max(0, min(limit, self.skill_offset + scroll))
+                return ""
+            if click and (
+                INFO.collidepoint(pos)
+                or action_bar.at(pos, spear, self.skill_offset, b.tactics) == "inspect"
+            ):
+                self.details = not self.details
+                return ""
+            if click and PAUSE.collidepoint(pos):
+                key = pg.K_p
+            if click and SPEED.collidepoint(pos):
+                key = pg.K_f
+            if self.details and DETAILS.collidepoint(pos) and (click or e.type == pg.MOUSEWHEEL):
+                if click:
+                    self.details = False
+                return ""
+            if click and FIELD.collidepoint(pos):
+                self.details = False
         if click and self.inspect in b.living(0) and not b.over and self.mode != "move_mode":
             for job, box in ORDER_BUTTONS.items():
                 if box.collidepoint(pos):
+                    self.details = False
                     if job == "protect":
                         if len(b.living(0)) < 2:
                             self.message = "No other ally to protect"
@@ -553,6 +620,7 @@ class View:
                 unit = self.target(pos)
                 if unit is not None:
                     self.inspect = unit
+                    self.details = unit != b.actor
                     self.mode = ""
                     if unit == b.actor:
                         self.portrait_offset = 0
@@ -581,7 +649,7 @@ class View:
             self.refresh()
         if key == pg.K_c and self.shown(b.actor):
             self.focus(b.active.pos)
-        if key == pg.K_r or click and not b.over and action_bar.at(pos) == "reset":
+        if key == pg.K_r:
             return "restart"
         if key == pg.K_n:
             return "next"
@@ -611,7 +679,10 @@ class View:
         if self.mode == "protect":
             return ""
         if b.tactics and not (self.paused or self.automatic or self.delay):
-            if key == pg.K_q:
+            if key == pg.K_q or (
+                click and action_bar.at(pos, spear, self.skill_offset, True) == "pivot"
+            ):
+                self.details = False
                 self.mode = "" if self.mode == "pivot" or b.active.wall else "pivot"
                 self.message = (
                     "Braced / cannot turn"
@@ -638,13 +709,20 @@ class View:
         target = self.target(pos) if click else None
         if target is not None and (not self.mode or target not in b.enemies or pos[1] < 90):
             self.inspect = target
+            self.details = target != b.actor
             self.mode = ""
             return ""
         if self.delay or self.paused or self.automatic:
             return ""
         action = self.settings.action(key) or (
-            action_bar.at(pos, b.active.weapon == "Spear") if click else None
+            action_bar.at(pos, spear, self.skill_offset, b.tactics) if click else None
         )
+        if action:
+            self.details = False
+            keys = action_bar.cards(spear, b.tactics)
+            if action in keys:
+                idx = keys.index(action)
+                self.skill_offset = max(idx - action_bar.VISIBLE + 1, min(self.skill_offset, idx))
         if action in ("guard", "wait", "wall", "rest"):
             if reason := b.active.stamina_block(action):
                 self.message = reason
@@ -661,7 +739,7 @@ class View:
             self.mode = "" if action == self.mode else action
             self.message = "Select a highlighted hex or enemy. Right-click cancels."
             if self.mode == "move_mode" and len(self.paths) < 2:
-                self.message = "No reachable tiles"
+                self.message = "Pinned until next activation" if b.pinned else "No reachable tiles"
             if self.mode in ("strike", "skill") and not any(
                 b.allowed(j, self.mode == "skill") for j in b.enemies
             ):
@@ -676,29 +754,18 @@ class View:
             self.issue(Command(b.actor, self.mode, target))
         elif click and target is not None:
             self.inspect = target
+            self.details = target != b.actor
             self.mode = ""
         return ""
 
     def update(self, dt: float) -> None:
         if self.paused or self.journal or self.seed_input is not None or self.mode == "protect":
             return
+        self.turn_time += dt
         self.breath_time += dt * self.speed
         if self.delay:
-            previous = self.duration - self.delay
             self.delay = max(0, self.delay - dt * self.speed)
-            if self.segments and not self.muted:
-                offset = 0.0
-                for part in self.segments:
-                    at = offset + part.contact * part.seconds
-                    if part.source is not None and previous < at <= self.duration - self.delay:
-                        sound = self.sounds[1]
-                        if sound:
-                            sound.play()
-                    offset += part.seconds
-            if self.contact_sound and self.delay <= self.duration * (1 - self.contact):
-                if not self.muted:
-                    self.contact_sound.play()
-                self.contact_sound = None
+            self.audio.advance(self.duration - self.delay, self.muted, dt)
         elif not self.b.over and self.automatic and not self.offer_end:
             while not self.b.over and self.automatic and not self.offer_end:
                 self.issue(self.orders.choose(self.b))
@@ -827,13 +894,20 @@ class View:
             and not (self.journal or self.offer_end or self.seed_input is not None)
         ):
             for p in self.paths:
-                pg.draw.polygon(s, BLUE, self.hexagon(p), 2)
+                pg.draw.polygon(s, (110, 181, 174), self.hexagon(p), 1)
             for p in wall_zones(b):
                 pg.draw.polygon(s, RED, self.hexagon(p), 3)
             if path := self.paths.get(cell):
                 plan = preview(b, path)
-                stop = path[plan.steps - 1]
+                stop = path[plan.steps - 1] if plan.steps else b.active.pos
+                previous = pg.Vector2(self.point(b.active.pos))
                 for n, q in enumerate(path):
+                    dest = pg.Vector2(self.point(q))
+                    for fraction in (0.25, 0.5, 0.75):
+                        pg.draw.circle(
+                            s, PAPER if n < plan.steps else INK, previous.lerp(dest, fraction), 2
+                        )
+                    previous = dest
                     pg.draw.circle(
                         s,
                         PAPER if n < plan.steps else INK,
@@ -873,7 +947,8 @@ class View:
                 else b.active.facing
             )
             hint = f"Turn {tactics.DIRECTIONS[arc]}   /   1 AP   /   Click a direction or press 1 E  2 SE  3 SW  4 W  5 NW  6 NE"
-        if plan and (risks := tactics.risks(b, travelled)):
+        if plan and plan.opportunity:
+            risks = [(plan.steps + 1, k) for k in plan.opportunity]
             n, k = risks[0]
             hint += (
                 f"   /   Opportunity on step {n} from {b.units[k].callsign} (+{len(risks) - 1})"
@@ -882,7 +957,20 @@ class View:
             )
             for step, reactor in risks:
                 pg.draw.polygon(s, RED, self.hexagon(b.units[reactor].pos), 3)
-                pg.draw.circle(s, RED, self.point(path[step - 1]), 7, 2)
+                boundary = self.hexagon(path[step - 1])
+                stamp = pg.Surface((210, 210), pg.SRCALPHA)
+                centre = pg.Vector2(self.point(path[step - 1]))
+                origin = centre - pg.Vector2(105, 105)
+                pg.draw.polygon(
+                    stamp, (189, 52, 32, 85), [pg.Vector2(q) - origin for q in boundary]
+                )
+                stripes = pg.Surface(stamp.get_size(), pg.SRCALPHA)
+                stripes.fill((255, 255, 255, 55))
+                for dx in range(0, 420, 9):
+                    pg.draw.line(stripes, (255, 255, 255, 255), (dx, 0), (dx - 210, 210), 3)
+                stamp.blit(stripes, (0, 0), special_flags=pg.BLEND_RGBA_MULT)
+                s.blit(stamp, origin)
+                pg.draw.polygon(s, RED, boundary, 2)
         if self.mode == "protect":
             hint = "Choose an ally on the field or in the turn queue    /    Right-click to cancel"
             for k in b.living(0):
@@ -909,8 +997,9 @@ class View:
         if cell:
             pg.draw.polygon(s, PAPER, self.hexagon(cell), 1)
         s.set_clip(None)
-        s.blit(leather(888, 90), (0, 0))
-        self.draw_queue(mouse, phase)
+        s.blit(leather(1280, 90), (0, 0))
+        self.queue_hint = ""
+        self.draw_queue(mouse)
         s.set_clip(FIELD)
         scale = self.zoom**0.76
         if b.tactics and not self.delay:
@@ -1073,6 +1162,9 @@ class View:
                     at,
                     scale=scale * 49 / (174 if f.boss else 96),
                     hide_weapon=i == counter and segment.wall,
+                    turn_time=self.turn_time
+                    if i == b.actor and not (self.delay or b.over)
+                    else None,
                 )
             if i == counter and segment.wall:
                 ratio = scale * 49 / 96
@@ -1169,7 +1261,38 @@ class View:
                 elif loss:
                     text(f"-{loss} HP", x, y - 35 - int(phase * 18), 17, PAPER, True)
         s.set_clip(None)
-        self.sidebar(cell, plan)
+        if not b.over:
+            self.toolbar(mouse)
+            if self.details:
+                s.set_clip(DETAILS)
+                self.sidebar(cell, plan)
+                s.set_clip(None)
+            elif plan:
+                threats = plan.opportunity
+                warning = bool(threats or plan.wall is not None)
+                box = self.move_callout(path[plan.steps] if threats else stop)
+                s.blit(leather(*box.size), box)
+                title = "Held by enemy" if threats else "Spearwall" if warning else "Move"
+                text(
+                    title,
+                    box.centerx,
+                    box.y + 16,
+                    17,
+                    (255, 145, 105) if warning else GOLD,
+                    True,
+                    True,
+                )
+                text(
+                    "Strike stops movement" if threats else f"{cost(b.active.pos, travelled, b.tiles)} AP   /   {plan.stamina} STA left",
+                    box.centerx,
+                    box.y + 37,
+                    15,
+                    PAPER,
+                    True,
+                )
+            if not self.shown(b.actor):
+                s.blit(leather(1280, 156), (0, 564))
+                text("Enemy moving outside vision", 640, 640, 22, GOLD, True, True)
         if not b.over and self.shown(b.actor):
             targets = b.known(b.side[b.actor])
             j = (
@@ -1181,7 +1304,7 @@ class View:
             )
             g = b.pair(j)
             if hover in targets and self.mode in ("strike", "skill"):
-                shot = forecast(b.active, b.units[j], skill=special, tiles=b.tiles)
+                shot = b.forecast(b.active, b.units[j], skill=special)
                 hint = (
                     f"{b.units[j].callsign}  /  {b.active.skill.ap if special else 4} AP  /  {b.active.effort(self.mode)} STA  /  "
                     + (
@@ -1207,7 +1330,9 @@ class View:
                         "No clear target",
                         "Move to gain a clear line of sight.",
                     )
-            if isinstance(b.tiles, Board):
+            if b.pinned:
+                rows[0] = ("Move", "Pinned", "Pinned until next activation", "Other actions remain available.")
+            elif isinstance(b.tiles, Board):
                 rows[0] = (rows[0][0], "1-8 AP", *rows[0][2:])
             action_bar.draw(
                 s,
@@ -1215,11 +1340,11 @@ class View:
                 g,
                 mouse,
                 ready,
-                len(self.paths) > 1,
-                self.mode == "move_mode",
-                hint,
+                self.queue_hint or hint,
+                mode=self.mode,
+                offset=self.skill_offset,
+                tactics=b.tactics,
                 side=b.side[b.actor],
-                selected_action={"strike": 1, "skill": 2}.get(self.mode),
                 rows=rows,
                 settings=self.settings,
             )
@@ -1271,6 +1396,26 @@ class View:
                 text(label, *box.center, 18, INK if primary else accent, True)
 
         menu_icon(s, SKIRMISH_MENU, mouse)
+
+    def move_callout(self, stop: Cell) -> pg.Rect:
+        """Prefer a clear spot beside the destination, away from visible fighters."""
+        x, y = self.point(stop)
+        bounds = FIELD.inflate(-12, -12)
+        gap = round(34 * self.zoom)
+        candidates = [
+            pg.Rect(x + dx, y + dy, 220, 56).clamp(bounds)
+            for dx, dy in ((gap, -28), (-gap - 220, -28), (-110, -91), (-110, 35))
+        ]
+        obstacles = [pg.Rect(x - gap, y - 25, 2 * gap, 50)]
+        for i, unit in enumerate(self.b.units):
+            if unit.on_field and self.shown(i):
+                body = pg.Rect(0, 0, round(48 * self.zoom), round(58 * self.zoom))
+                body.midbottom = self.point(unit.pos)
+                obstacles.append(body.inflate(6, 16))
+        return min(
+            candidates,
+            key=lambda rect: (rect.collidepoint(x, y), len(rect.collidelistall(obstacles))),
+        )
 
     def incoming_arrows(self, stop: Cell, plan: MovePreview) -> None:
         end = pg.Vector2(self.point(stop))
@@ -1336,37 +1481,18 @@ class View:
                 else "Exposed"
             )
             text(line, 1035, y, 15, GOLD if cover.penalty else RED)
-        if risk:
-            text(f"Spearwall at step {plan.steps}  /  Possible push", x, 557, 16, RED)
-            text("Further movement needs a new order", x, 582, 15, DIM)
-        else:
-            text(
-                "Reactions or contact can interrupt"
-                if b.tactics
-                else "New contact can interrupt movement",
-                x,
-                557,
-                15,
-                DIM,
-            )
-            text("Click to move     Right-click to cancel", x, 582, 15)
+        text("Movement may be interrupted", x, 536, 14, DIM)
 
     def sidebar(self, cell: Cell | None, plan: MovePreview | None = None) -> None:
         b, text = self.b, self.label
         f = b.units[self.inspect]
         x = 906
         s = self.screen
-        s.blit(leather(392, 618), (888, 0))
-        text("The Carrion Company", x, 13, 20, GOLD, False, True)
-        text(
-            f"Seed {b.seed}   /   Round {b.round}   /   {'Paused' if self.paused else str(self.speed) + 'x'}",
-            x,
-            50,
-        )
+        s.blit(leather(*DETAILS.size), DETAILS)
         if plan:
             self.move_panel(plan)
             return
-        s.blit(leather(370, 178), (899, 80))
+        s.blit(leather(370, 166), (899, 92))
         s.blit(portrait(model(f), b.side[self.inspect], 104), (x + 4, 92))
         text(f.callsign, x + 120, 88, 20, GOLD, False, True)
         text(f.kind, x + 120, 113, 14, PAPER)
@@ -1416,7 +1542,7 @@ class View:
             if cell and b.tiles[cell] in LEVEL
             else "Rock   /   Impassable"
             if cell
-            else "Wheel zoom   /   Middle drag   /   Home fit",
+            else "Wheel zoom   /   Left drag to pan   /   Home fit",
             x,
             295,
             15,
@@ -1467,43 +1593,40 @@ class View:
                 else self.orders.reasons.get(i, default)
             )
             text(reason, x, 492, 15, DIM)
+            text("D  Delegate     V  Watch AI     L  Log", x, 529, 15, PAPER)
+        else:
+            text("Click panel to close", x, 520, 15, DIM)
+
+    def toolbar(self, mouse: tuple[int, int]) -> None:
+        b, text, s = self.b, self.label, self.screen
+        for box, name in (
+            (INFO, "Close" if self.details else "Details"),
+            (PAUSE, ">" if self.paused else "II"),
+            (SPEED, f"{self.speed}x"),
+        ):
+            s.blit(leather(*box.size, box.collidepoint(mouse)), box)
+            text(name, *box.center, 16, GOLD, True)
+        if self.inspect in b.living(0) and self.mode != "move_mode":
+            order = self.orders.jobs.get(self.inspect)
             for job, box in ORDER_BUTTONS.items():
-                active = job == "protect" if picking else order and order.job == job
+                active = (
+                    self.mode == "protect"
+                    if job == "protect" and self.mode
+                    else order and order.job == job
+                )
                 disabled = (job == "auto" and not order) or (
                     job == "protect" and len(b.living(0)) < 2
                 )
-                pg.draw.rect(
-                    self.screen, (55, 48, 35) if active else (34, 36, 34), box, border_radius=4
-                )
-                pg.draw.rect(
-                    self.screen,
-                    GOLD if active else (92, 80, 60),
-                    box,
-                    2 if active else 1,
-                    border_radius=4,
-                )
+                s.blit(leather(*box.size, bool(active or box.collidepoint(mouse))), box)
                 text(
                     "Clear" if job == "auto" else job.title(),
                     *box.center,
-                    16,
+                    15,
                     DIM if disabled else GOLD if active else PAPER,
                     True,
                 )
-            text("D  Take control" if i in self.auto else "D  Delegate", x, 567, 15)
-            text("V  Company view" if self.spectator else "V  Watch AI", x + 173, 567, 15)
-            text("P  Pause     F  Speed     L  Log     B  Seed", x, 590, 14, DIM)
-            return
-        for n, line in enumerate(
-            [
-                "1 Move     2 Attack     3 Skill",
-                "Right-click  Cancel     L  Log",
-                "D  Delegate selected ally     V  Watch AI",
-                "P  Pause     F  Speed     M  " + ("Unmute" if self.muted else "Mute"),
-                "R  Replay seed     N  Next seed",
-                "B  Enter seed     Tab  Squads",
-            ]
-        ):
-            text(line, x, 467 + n * 24, 15)
+        else:
+            text(f"Seed {b.seed}   /   L   Battle log", 1080, 65, 15, GOLD, True)
 
     def restart(self, seed: int) -> "View":
         teams = tuple(
@@ -1514,7 +1637,7 @@ class View:
             for team in self.b.starting_kits
         )
         fresh = View(
-            Battle(seed, rosters=teams, preset=self.b.preset, tactics=self.b.tactics), self.settings
+            Battle(seed, rosters=teams, preset=self.b.preset, tactics=True), self.settings
         )
         fresh.speed, fresh.muted = self.speed, self.muted
         return fresh
@@ -1560,7 +1683,9 @@ class View:
             y += 10
         pg.draw.line(s, GOLD, (142, 629), (1138, 629))
         text(
-            "R   Same seed      N   Next seed      L   Full log      Tab   Squads",
+            "L   Full log       Tab   Return to campaign"
+            if self.campaign
+            else "R   Same seed      N   Next seed      L   Full log      Tab   Squads",
             640,
             655,
             18,
@@ -1576,6 +1701,7 @@ async def run(
     *,
     settings: Settings | None = None,
     from_title: bool = False,
+    encounter: Battle | None = None,
 ) -> bool:
     clock = pg.time.Clock()
 
@@ -1584,12 +1710,14 @@ async def run(
 
     index = 0
     preset = "Classic"
-    tactical = False
 
     def create() -> View:
-        return View(Battle(seed, rosters=setup.teams, preset=preset, tactics=tactical), settings)
+        return View(Battle(seed, rosters=setup.teams, preset=preset, tactics=True), settings)
 
     view = setup
+    if encounter is not None:
+        view = View(encounter, settings)
+        view.campaign = True
     while True:
         dt = await frame(clock)
         area = view.screen.get_rect().fit(window.get_rect())
@@ -1603,7 +1731,8 @@ async def run(
         for e in pg.event.get():
             if e.type == pg.MOUSEMOTION and e.buttons[1]:
                 e.rel = (e.rel[0] * 1280 / max(1, area.w), e.rel[1] * 720 / max(1, area.h))
-            result = view.handle(e, local(getattr(e, "pos", pg.mouse.get_pos())))
+            handler = view.input_event if isinstance(view, View) else view.handle
+            result = handler(e, local(getattr(e, "pos", pg.mouse.get_pos())))
             if isinstance(view, View):
                 settings.speed, settings.muted = view.speed, view.muted
             if result == "pause":
@@ -1619,11 +1748,12 @@ async def run(
                 view = Selection(seed, index)
                 break
             if result == "deploy":
-                tactical = view.tactics
                 seed, index, preset = view.seed, view.index, view.preset
                 view = create()
                 dt = 0
                 break
+            if encounter is not None and result == "back":
+                return True
             if result == "back" and view is not setup:
                 view = setup
                 break

@@ -51,7 +51,7 @@ def test_defeat():
 
 
 def test_guard():
-    g = Duel()
+    g = Duel([Fighter((7, 7), weapon="Short sword", offhand="Iron"), Fighter((8, 7))])
     g.fighters[1].pos = (8, 7)
     g.play("guard")
     g.play("strike")
@@ -113,7 +113,7 @@ def test_all_terrain_pairs():
 
 
 def test_miss_preserves_guard():
-    game = Duel([Fighter((7, 7)), Fighter((8, 7))], seed=19)
+    game = Duel([Fighter((7, 7)), Fighter((8, 7), weapon="Short sword", offhand="Iron")], seed=19)
     game.fighters[1].guard = True
     assert game.play("strike")[-1] is None
     assert (

@@ -4,7 +4,7 @@ The fixed board uses odd-row offsets. Deployment initiative determines who acts 
 
 ## Experimental skirmish tactics
 
-Enable Tactics with F2 at battlefield selection. Duels and standard skirmishes retain their existing rules.
+Opportunity attacks apply in all skirmishes. Facing, formations and overlapping Spearwall reactions are always active during play.
 
 Six directions run clockwise from east. The final incoming edge determines which side of the defender an attack reaches. The values below apply in Tactics mode only.
 
@@ -21,7 +21,7 @@ Only HP damage earns the extra morale changes. A side wound normally costs the d
 A rear wound disrupts a surviving defender until the start of their next activation. All their Shield Wall and Spear Line links break immediately. An individual brace remains active. Links can form again only if the usual facing, adjacency, equipment and stance requirements still hold. Repeated hits do not extend the effect past the next activation.
 
 - Movement faces the step taken. Deliberate strikes face their target. Being hit or pushed does not turn the defender. Q previews a 1 AP pivot. Braced fighters cannot pivot. A spare AP remains spendable on turning.
-- Voluntarily leaving adjacency can trigger one normal melee strike per eligible enemy between their activations. Resolve in initiative order before the step. Spend normal strike stamina and no AP. Bows, routed units, spent reactors, fences and insufficient stamina exclude reactions. Death or routing stops the departure. Forced pushes and fleeing do not provoke opportunity strikes.
+- Any attempted step, including a routed escape, from a threatened adjacent hex, including circling to another adjacent hex, can trigger one normal melee strike per eligible enemy between their activations. Resolve in initiative order before the step. Spend normal strike stamina and no AP. Bows, routed units, spent reactors, fences and insufficient stamina exclude reactions. A strike pins the mover on the departure hex until the activation ends, even on a miss. Only completed steps cost movement AP and stamina. Other legal actions remain available. Forced pushes do not provoke strikes.
 - Spearwall still checks all approaches on entry. Overlapping walls react in initiative order until displacement, death or routing. Movement is charged once. A reaction risk preview uses visible contacts and assumes survival.
 - Adjacent aligned allies with intact shields form Shield Wall. A braced spear pair forms Spear Line instead. Turning, separating, routing, death, broken equipment and lost stances can disrupt a link. The UI reports broken links. Links currently influence AI positioning without a stat bonus.
 
@@ -61,7 +61,7 @@ The enemy-only Tithebreaker has 18 HP. Last Levy adds 2 base damage before terra
 - Each step from outside the adjacent ring into it interrupts the route. Roll independently for a spear hit (90%, normal armour mitigation, no shield roll) and a one-hex push (70%, even on a miss). A surviving mover returns to its previous hex on a push, otherwise it stays on the entry hex. Only steps through entry cost AP. Re-entry can trigger again. Standing beside the spear or moving within the ring does not trigger it.
 - Cleave costs 6 AP. On a surviving target taking HP damage, off-hand loss has a 25% chance against intact chainmail, brigandine or plate and 50% otherwise. It destroys the shield and subtracts 2 AP on each subsequent activation for the duel. It cannot stack.
 - Sword and short sword basic Slash attacks that damage a survivor have a 10% bleed chance unless protected by the same intact metal armour at impact. Bleeding deals 1 HP at the beginning of each of the next three activations. Reapplying refreshes the timer.
-- Both bow attacks override terrain accuracy. Shoot costs 4 AP at 40% (range 1-4). Long Shot costs 6 AP at 90% (range 2-6), with +1 base damage and the usual skill cooldown. Terrain damage and shield checks still apply.
+- Both bow attacks start with fixed base accuracy. Shoot costs 4 AP at 40% (range 1-4). Long Shot costs 6 AP at 90% (range 2-6), with +1 base damage and the usual skill cooldown. Terrain damage and shield checks still apply.
 
 ## Stamina and Resolve
 
@@ -109,6 +109,10 @@ Battle(seed, kind, kit) retains the 2v2 default. Battle(seed, rosters=(allies, e
 
 When all remaining enemies are Routed and every opposing pair is at least four hexes apart, the skirmish pauses after playback. Enter accepts victory and records Command(actor, "end_battle") for replay. Enemies still present become Lost with the condition Allowed to flee, without additional kills or damage. Esc continues pursuit. The offer stays dismissed until the conditions fail and become true again. Ordinary elimination takes precedence.
 
+## Bow positioning
+
+Shoot and Long Shot gain 10 percentage points if the shooter is higher than the target, once regardless of height difference. Existing morale, fatigue and cover rules follow. If any on-field enemy occupies a neighbouring hex, multiply final aim and the pre-cover threshold by 0.30 and round each half up. This applies once regardless of enemy count or which enemy is targeted. The gap between thresholds is the interception chance. A fresh level shot with fence cover under pressure hits on 1-9 and strikes the fence on 10-12. Long Shot still requires at least two hexes.
+
 ## Partial cover
 
 Shoot and Long Shot use partial cover on the five layered skirmish maps and Random. Classic, duels, melee, Spearwall, visibility and movement are unchanged. The existing attack line test runs first. An obstructed attack is illegal and costs nothing.
@@ -129,4 +133,4 @@ Outside Classic and Duel, connected road steps cost 1 AP. Shrubs add 1 and wreck
 
 Personal sight in hexes starts at 6 for Peasant and Axeman, 7 for Spearman, Swordsman and Tithebreaker, 8 for the Warden and 9 for Archer. Unarmoured adds 1, Chainmail and Brigandine subtract 1, Plate subtracts 2. Other equipment is neutral. These provisional values follow the equipped suit even at zero durability.
 
-Vision combines all active observers on a side. Eye height is terrain plus one. Terrain and solid objects at or above an intervening ray block sight. Bodies of standing units interrupt attacks but allow sight. A spotted target still requires personal range and a clear attack line. A move stops after the step that reveals a new enemy. Pursuit requires seeing all surviving enemies. V shows the entire battlefield in spectator mode. Friendly fire remains disabled.
+Vision combines all active observers on a side. Eye height is terrain plus one. Terrain and solid objects at or above an intervening ray block sight. Standing units allow sight. Bows shoot over allies without penalty. Intervening enemies still block arrows on layered maps. Melee lines remain blocked by standing units. A spotted target still requires personal range and a clear attack line. A move stops after the step that reveals a new enemy. Pursuit requires seeing all surviving enemies. V shows the entire battlefield in spectator mode. Friendly fire remains disabled.

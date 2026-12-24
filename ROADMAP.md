@@ -71,7 +71,7 @@ Confirmed rules for MAP-02: ruined houses are inaccessible, fences cannot be vau
 | Target | Planned work |
 |---|---|
 | v0.2 | Squad tactics, facing, formations, reactions and further cover and sight balancing |
-| v0.3 | [Lasting injuries](docs/STATUS_EFFECTS.md), treatment, equipment, persistent companies and saves |
+| v0.3 | [Lasting injuries](docs/STATUS_EFFECTS.md), treatment, equipment, persistent companies and [campaign saves](plans/SAVE-01.md) |
 | v0.4 | Recruitment, upkeep and camp |
 | v0.5 | Travel and a changing regional map |
 | v0.6 | Contracts, markets and reputation |

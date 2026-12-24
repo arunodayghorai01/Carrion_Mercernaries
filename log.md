@@ -337,5 +337,87 @@ Cargo generated rust/Cargo.lock. Offline Windows build succeeded via ~/.cargo/bi
 - assets/characters/{recruits.png,CONCEPTS.md}, assets/environment/{battlefield.png,README.md}, src/carrion/rendering/{miniatures,scenery,terrain}.py and tools/build_web.py now share 16 starting faces and 20 scenery tiles. Applied material shading for five armour types, unarmoured fallback, meadow plants and seeded lighting. No simulation changes.
 - tests/{test_animations,test_web}.py, docs/FUTURE_FEATURES.md and docs/{recruit-armour,tabletop-battle,tabletop-close}.png cover the change. Checked 1280x720 and 800x450 renders. 192 tests passed, Ruff clean, six battles with 893 commands, 32 sample types, graph refreshed. Browser build and APK atlas contents verified. Chrome reached the loader but access to pygame-web.github.io was denied. No live browser gameplay result. Non-roster names retain class art and the Warden has one design.
 
+## 2026-12-23 | UX-01 active fighter and left-drag camera
+
+- main.py and src/carrion/ui/{runtime,skirmish}.py separate clicks from drags and keep HUD controls immediate. Skirmish adds pan margins at fit. src/carrion/animation/poses.py highlights the idle actor on a stationary base with a 1.55 second cycle independent of playback speed. No combat rules changed.
+- README.md, docs/FUTURE_FEATURES.md, docs/active-turn.gif, tests/{test_elevation,test_animations}.py document and verify the interaction. 195 tests passed, Ruff clean, desktop smoke passed, Graphify refreshed. Inspected 1280x720 and 800x450 headless renders. Physical mouse and live browser testing remain unverified.
+
+## 2026-12-23 | UX-01 painted tabletop weapons
+
+- assets/characters/{weapons.png,CONCEPTS.md}, src/carrion/rendering/{weapons,miniatures}.py, src/carrion/animation/{attacks,poses}.py and tools/build_web.py integrate six painted weapons from public-domain museum references. The same grips drive idle, parry, spearwall, attack and bow poses. Combat timing and rules unchanged.
+- tests/{test_animations,test_web}.py, docs/{FUTURE_FEATURES.md,weapon-review.png,battle-motion.gif}. Verified native and reduced renders in both directions, 196 tests, Ruff, desktop smoke, 6 seeded fights with 893 commands and 32 sample types. Graph refreshed. Live browser not checked. Engraving is less visible at fit zoom.
+
+## 2026-12-23 - Two-handed Claymore
+
+- Under src/carrion, combat/{gear,duel,warden}.py, ui/{action_bar,armoury,squads}.py, animation/{attacks,poses}.py and rendering/{miniatures,weapons}.py replace Sword with Claymore, lock shields, retain Feint and damage, and add a support grip to the enlarged sword art. Legacy Warden Sword presets map to Claymore without shield.
+- Updated tools/simulation/check_animations.py, README.md, docs/{BATTLE_ANIMATIONS,FUTURE_FEATURES}.md and tests/test_{action_bar,animations,duel,endurance,gear,skirmish,tactics,warden,weapon_rules}.py. Shield scenarios explicitly equip a short sword.
+- 197 pytest checks passed, then 3 Warden checks including the added migration case passed. Ruff and rust/desktop_check.py passed. Inspected native and reduced sprites both ways. No live browser or full-window visual review. Balance after losing shield remains unmeasured.
+
+## 2026-12-23 - Skirmish-only menu and sound research
+
+- Removed standalone Duel flow and D shortcut from main.py and src/carrion/ui/title.py. Kept shared combat and test helpers. Preserved pre-edit launcher locally in logs/main-before-duel-removal.py.txt. Updated README.md, docs/FUTURE_FEATURES.md, tests/test_title.py, tests/test_web.py and rust/desktop_check.py. Campaign untouched.
+- assets/audio/README.md records 15 Freesound candidates, licenses and proposed playback checks. No downloaded recordings or audio changes. Workspace DNS blocked downloads. Listening and final selection remain open.
+- 198 pytest tests passed including staged browser flow. Desktop smoke passed. Reviewed title renders at 1280x720 and 800x450. Live browser and audio playback checks skipped.
+
+## 2026-12-23 - Bow positioning and offline combat audio
+
+- src/carrion/combat/{awareness,duel,gear,skirmish}.py, src/carrion/ai/{orders,positioning}.py and src/carrion/ui/skirmish.py let arrows pass allies, grant +10 aim points downhill and scale remaining accuracy by 30% once for adjacent enemy pressure. Shared Battle.forecast includes roster context. Threats, cover thresholds, logs and previews updated.
+- src/carrion/audio/combat.py, assets/audio/{combat/*.wav,README.md}, tools/{bake_combat_audio,build_web}.py and the skirmish UI schedule four variations each across six weapons and eleven related cues. Freesound download unavailable (DNS and no browser connection). All 68 samples are original procedural substitutes including provisional synthesized voices.
+- README.md, docs/{COMBAT_RULES,ARCHITECTURE,FUTURE_FEATURES}.md and tests/test_{awareness,battlefield,cover,weapon_rules,web,combat_audio}.py updated. 204 pytest checks, Ruff and desktop smoke passed, Graphify refreshed. Dummy mixer decoded all 68 WAVs and queued plate strikes from all six weapons. Hardware listening, live browser audio and balance playtesting remain open.
+
+## 2026-12-23 - Muffled vocals and footstep-only movement
+
+- src/carrion/ui/skirmish.py removes walking mail noise. src/carrion/audio/combat.py limits step cadence and lowers step and voice gain. tools/bake_combat_audio.py and assets/audio/combat/{pain,death,step}_0..3.wav edit the existing clips for softer steps and muffled voices.
+- tests/test_combat_audio.py covers accelerated movement and chainmail. assets/audio/README.md and docs/FUTURE_FEATURES.md record decisions and candidate recordings. External DNS and local audio transfer were unavailable, so shortlisted files and generated alternatives could not be saved locally. No speaker audition.
+- Verified 12 reproducible WAV edits, reduced high-frequency energy, 206 pytest passes, Ruff and desktop smoke. Refreshed Graphify.
+
+## 2026-12-23 - TAC-01 opportunity attacks on adjacent movement
+
+- src/carrion/combat/{tactics,skirmish}.py now shares movement resolution in both modes. Each voluntary step from a threatened tile checks eligible melee defenders before moving, including circling. Standard retains single-wall entry and no facing. Preserved the reaction budget, escape and forced-movement exceptions. README.md, plans/TAC-01.md and docs/{COMBAT_RULES,FUTURE_FEATURES}.md updated.
+- tests/test_{tactics,positioning,skirmish}.py reproduce the missed enemy reaction and check all six directions and safe movement after a spent reaction. 207 tests, Ruff, desktop smoke passed. Dummy SDL verified opportunity playback before movement for both teams with F2 on and off. Graphify refreshed. Live balance and browser playtesting remain open.
+
+## 2026-12-23 - Sword grip sprites
+
+- src/carrion/rendering/{hands,miniatures,weapons}.py and src/carrion/animation/{attacks,poses}.py add original shaded leather fingers, thumb, wrist cuffs, grip-aligned hilts, shoulder-connected Claymore support and revised windup. Shared weapon hand rendering also applies to other weapons. No combat rule changes.
+- tests/test_animations.py covers mirrored hand counts and support position. docs/{BATTLE_ANIMATIONS.md,FUTURE_FEATURES.md,sword-grips.png} record review. Inspected headless idle and attack frames at native, enlarged and 800x450-equivalent scale. 208 tests, Ruff and desktop smoke passed. Refreshed Graphify. Live browser motion not reviewed.
+
+## 2026-12-23 - UX-01 full-width skirmish UI and scrolling skill tray
+
+- src/carrion/ui/{action_bar,skirmish,trim}.py implement full-width map, portrait queue, compact orders, optional details, path dots and risk callouts. Added five visible cards, independent scrolling with arrows/wheel/Page Up and Down, fixed End Turn, and safe leather texture colours. Existing combat abilities and rules retained. No unlock tree.
+- tests/{test_action_bar,test_weapon_rules}.py check card bounds, mapping, scrolling, Spearwall, Turn and callout placement. Updated README.md and docs/{ARCHITECTURE,FUTURE_FEATURES}.md. docs/{skirmish-hud,skirmish-tray}.png are staged review captures from the game using existing project assets.
+- 210 pytest tests, Ruff and desktop smoke passed. Reviewed 1280x720 and 800x450 Pygame renders and refreshed Graphify. Actual browser and live mouse feel not checked. Uses current artwork and custom trim rather than replacing the terrain art.
+
+## 2026-12-23 TAC-01 - Hold routed movers on opportunity strikes
+
+Updated src/carrion/combat/tactics.py, skirmish.py and awareness.py plus src/carrion/ui/skirmish.py. Fleeing triggers eligible strikes in either mode. A hit or miss stops departure for the activation. Only completed steps cost movement resources. The preview marks the blocked step.
+Updated tests/test_tactics.py, tests/test_animations.py, README.md, docs/COMBAT_RULES.md, docs/FUTURE_FEATURES.md and plans/TAC-01.md. Ruff, 212 tests, Rust desktop checks and graph refresh passed. Inspected headless 1280x720 and scaled 800x450 renders. No live playthrough. Existing reaction and stamina limits still apply.
+
+## 2026-12-23 TAC-01 - Always-on tactics
+Removed the deployment toggle and F2 binding in src/carrion/ui/battlefields.py. Enabled tactics for new games and restarts in src/carrion/ui/skirmish.py. Updated tests/test_tactics.py and tests/test_lifecycle.py to distinguish rematches from replaying historical commands. Internal simulation still supports legacy rules. Updated README.md, docs/COMBAT_RULES.md and docs/FUTURE_FEATURES.md. Ruff, 212 tests, desktop checks and graph refresh passed. Inspected deployment controls at 1280x720 and scaled 800x450 headlessly. No manual playthrough.
+
+## 2026-12-23 WORLD-01 - Blackwater Vale travel preview
+main.py and src/carrion/ui/title.py open the session campaign via C. src/carrion/campaign/travel.py handles hourly road travel, tolls, provisions and stopping. src/carrion/ui/atlas.py renders original procedural placeholder art and six settlements, route previews and time controls. README.md and docs/FUTURE_FEATURES.md document the preview. Updated tests/test_title.py, tests/test_web.py and added tests/test_atlas.py. Ruff, 214 tests, desktop checks and graph update passed. Inspected 1280x720 and scaled 800x450 renders. No live browser playthrough. No disk save, combat encounters, weather or generated geography yet.
+
+## 2026-12-23 SAVE-01 - Campaign persistence plan
+Added plans/SAVE-01.md and linked ROADMAP.md and docs/FUTURE_FEATURES.md. Proposed journey saves, recovery, browser and desktop storage, company outcomes and world continuity. Checked links and example arithmetic. Documentation only. No runtime tests or implementation.
+
+## 2026-12-23 WORLD-01 - Regional camera and travel scenery
+main.py passes wheel cursor coordinates. src/carrion/ui/atlas.py adds camera tracking, zoom, drag, projected town picking, time lighting and party markers. src/carrion/rendering/vale.py draws original prototype terrain and buildings using the existing project models. Updated tests/test_atlas.py, README.md and docs/FUTURE_FEATURES.md. Checked 1280x720 close view and 800x450 overview headlessly. Ruff, 215 tests, desktop checks and graph update passed. No live playthrough. The 2D region still uses fixed road travel.
+
+## 2026-12-23 WORLD-01 - Road bandits
+src/carrion/campaign/bandits.py defines two patrols, interception, evasion, ambush rosters and one-time settlement. main.py, src/carrion/ui/atlas.py and src/carrion/ui/skirmish.py connect the map, encounter prompt, tactical fight and return. Updated tests/test_atlas.py, README.md and docs/FUTURE_FEATURES.md. Ruff, 217 tests, desktop checks and graph update passed. Inspected native and scaled encounter renders and simulated a headless Bridge Wolves victory through arrival. Fixed patrol roads, fresh squads and session-only outcomes. No live browser playthrough.
+
+## 2026-12-23 WORLD-01 - Party orders and six patrols
+src/carrion/campaign/bandits.py adds four gangs. src/carrion/campaign/travel.py and src/carrion/ui/atlas.py add hourly road waypoints, automatic halts, turning back, town redirection and marker spacing. Updated tests/test_atlas.py, README.md and docs/FUTURE_FEATURES.md. Verified all patrols both ways, food and toll accounting, and headless native detail and 800x450 overview. Ruff, 219 tests, desktop checks and graph update passed. No live playthrough. Orders snap to completed hours and remain road-bound.
+
+## 2026-12-23 WORLD-01 - Point movement and party vision
+src/carrion/campaign/overland.py adds shared coordinates, bridge paths, cross-country movement, forage and night sight. src/carrion/campaign/bandits.py adds local detection and interception. src/carrion/rendering/vale.py shares river geometry. src/carrion/ui/atlas.py handles ground orders, sight shading, patrol rings and warnings. Updated tests/test_atlas.py, README.md and docs/FUTURE_FEATURES.md. Ruff, 222 tests, desktop checks and graph refresh passed. Inspected headless 1280x720 and 800x450 renders. No manual playthrough. Sight is radial without terrain occlusion. Bandits still follow their patrol roads.
+
+## 2026-12-24 - Static Vercel deployment configuration
+Added vercel.json for a static Pygbag build and extraction to dist/site. Updated tools/build_web.py to retain combat WAV files and README.md with deployment checks. The remote build script at 2c291d9 predates the local audio staging. Ruff, desktop checks, 222 tests and graph refresh passed. Uncached build timed out after 75 seconds. A temporary offline test using the existing HTML and favicon verified extraction, index and APK integrity with current sources. No live deployment, clean Linux install or browser sound test.
+
 ## 2026-12-24 - Vercel static game build
 Added vercel.json, updated tools/build_web.py to permit WAV assets and documented deployment in README.md. Local checks passed on the development workspace, including 222 tests and offline archive extraction. The uncached build timed out. Production deployment remains unverified.
+
+## 2026-12-24 - Synchronize playable build with GitHub
+Prepared the local game, combat audio, weapon art, browser builder, tests, plans and runtime documentation on top of 6931144. Preserved the earlier remote Vercel entry above. Excluded machine settings, standalone art studies and generated build folders. Ruff, 222 tests and desktop checks passed locally. Live deployment not verified.

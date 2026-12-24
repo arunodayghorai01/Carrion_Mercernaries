@@ -83,11 +83,14 @@ def test_skirmish_playback(monkeypatch):
     pg.init()
     pg.display.set_mode((1280, 720))
 
-    def field(kind, weapon=""):
+    def field(kind, weapon="", *, shielded=False):
         def team():
             return [Fighter((0, 0), kind, weapon=weapon) for _ in range(2)]
 
-        b = Battle(12, rosters=(team(), team()), tactics=True)
+        allies = team()
+        if shielded:
+            allies[0] = Fighter((0, 0), weapon="Short sword", offhand="Iron")
+        b = Battle(12, rosters=(allies, team()), tactics=True)
         b.tiles = Board("Greenfields")
         b.actor = 0
         b.order = [0, 3, 1, 2]
@@ -132,16 +135,15 @@ def test_skirmish_playback(monkeypatch):
             assert v.segments[-1].end == b.units[0].pos == (8, 8)
             frames(v, [0.05, 0.32, 0.5, 0.7, 0.94])
         for seed in (1, 2, 4):
-            b = field("Swordsman")
+            b = field("Swordsman", shielded=True)
             b.rng.seed(seed)
             v = View(b)
             v.issue(Command(0, "move", cell=(7, 7)))
-            assert [s.source for s in v.segments] == [3, 1, None]
-            first, second, move = v.segments
-            assert first.start == first.end == second.start == second.end == move.start == (8, 8)
-            assert move.end == (7, 7)
+            assert [s.source for s in v.segments] == [3, 1]
+            first, second = v.segments
+            assert first.start == first.end == second.start == second.end == (8, 8)
+            assert b.units[0].pos == (8, 8)
             assert sample(v.segments, first.seconds + 0.01)[0] is second
-            assert sample(v.segments, first.seconds + second.seconds + 0.01)[0] is move
             old = v.before[0]
             assert mover_pose(old, v.segments, first, first.contact - 0.01).hp == old.hp
             after = mover_pose(old, v.segments, first, first.contact)
@@ -190,7 +192,7 @@ def test_skirmish_playback(monkeypatch):
             if weapon == "Bow":
                 assert not v.segments and not b.reactions
             else:
-                assert [s.source for s in v.segments] == [1, None]
+                assert [s.source for s in v.segments] == [1]
                 assert v.segments[0].seconds == track(v.before[1], False).seconds
                 frames(v, [0.05, 0.2, 0.4, 0.6, 0.8, 0.95])
     finally:
@@ -351,3 +353,69 @@ def test_recruit_identity_and_armour_layers() -> None:
     assert (
         len({pg.image.tobytes(layer.subsurface((0, 0, 74, 40)), "RGBA") for layer in layers}) == 1
     )
+
+
+def test_turn_highlight_lifts_bust_above_fixed_base() -> None:
+    from carrion.animation.poses import draw_pose
+
+    f = Fighter((1, 1), "Swordsman")
+
+    def frame(t: float) -> pg.Surface:
+        s = pg.Surface((160, 180), pg.SRCALPHA)
+        draw_pose(s, 0, f, f, V(80, 145), V(1, 0), 0, turn_time=t)
+        return s
+
+    low, high = frame(0), frame(0.775)
+    assert low.get_bounding_rect().top - high.get_bounding_rect().top == 10
+    base = pg.Rect(63, 149, 34, 6)
+    assert pg.image.tobytes(low.subsurface(base), "RGBA") == pg.image.tobytes(
+        high.subsurface(base), "RGBA"
+    )
+    assert pg.image.tobytes(low, "RGBA") == pg.image.tobytes(frame(1.55), "RGBA")
+
+
+def test_painted_weapon_grips_and_spear_slide() -> None:
+    from carrion.rendering.weapons import SPECS, blade, bow_frame, source
+
+    assert set(SPECS) == set(WEAPONS)
+    hand = V(110, 110)
+    for name in SPECS:
+        cut = source(name)
+        assert cut.get_height() > cut.get_width() and cut.get_at((0, 0)).a < 90
+        for facing in (-1, 1):
+            frame = pg.Surface((220, 220), pg.SRCALPHA)
+            if name == "Bow":
+                bow_frame(frame, hand, V(facing, 0))
+            else:
+                blade(frame, hand, V(facing, 0), 45, name, False, 82, facing=facing)
+            assert frame.get_at((110, 110)).a > 80
+    bounds = []
+    for length in (35, 65):
+        frame = pg.Surface((220, 220), pg.SRCALPHA)
+        blade(frame, hand, V(1, 0), length, "Spear", False, 82)
+        bounds.append(frame.get_bounding_rect(min_alpha=100))
+    assert bounds[0].move(30, 0) == bounds[1]
+
+
+def test_sword_hand_anchors_follow_hilt(monkeypatch):
+    from carrion.rendering import miniatures, weapons
+
+    grips = []
+
+    def capture(surface, grip, axis, facing, boss, support=False):
+        grips.append((grip.copy(), axis.copy(), facing, support))
+
+    monkeypatch.setattr(weapons, "fist", capture)
+    monkeypatch.setattr(miniatures, "fist", capture)
+    for side in (0, 1):
+        for sword in ("Short sword", "Claymore"):
+            grips.clear()
+            fighter = Fighter((7, 7), weapon=sword)
+            miniatures.armed(side, fighter, .1, True, None, False, None, False, False, "walk")
+            lead, axis, facing, support = grips[-1]
+            assert not support and facing == 1 - 2 * side
+            if sword == "Claymore":
+                assert len(grips) == 2
+                assert grips[0] == (lead - axis * 12, axis, facing, True)
+            else:
+                assert len(grips) == 1

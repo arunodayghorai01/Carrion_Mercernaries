@@ -82,17 +82,19 @@ def test_delegation_pause_replay_and_restart(tactics):
     assert not b.play(Command(b.actor, "rest"))
     assert v.handle(key(pg.K_r), (0, 0)) == "restart"
     fresh = v.restart(b.seed)
-    expected = Battle(b.seed, rosters=setup, preset=b.preset, tactics=tactics)
+    expected = Battle(b.seed, rosters=setup, preset=b.preset, tactics=True)
     assert fresh.b.units == expected.units and fresh.b.ap == expected.ap
     assert fresh.b.order == expected.order and fresh.b.tiles == expected.tiles
-    assert fresh.b.tactics == tactics and fresh.speed == 2 and fresh.muted
+    assert fresh.b.tactics and fresh.speed == 2 and fresh.muted
     assert not (fresh.spectator or fresh.auto or fresh.orders.history or fresh.orders.jobs)
     assert not (fresh.delay or fresh.paused or fresh.notes or fresh.b.hits or fresh.b.commands)
     assert not (fresh.b.log or fresh.b.bleeder or fresh.b.visited or fresh.b.reactions)
+    # Historical command streams must replay under their original rules.
+    replay = fresh.b if tactics else Battle(b.seed, rosters=setup, preset=b.preset, tactics=False)
     for c in b.commands:
-        assert fresh.b.play(c)
-    assert fresh.b.results() == report and fresh.b.hits == b.hits
-    assert fresh.b.log == b.log
+        assert replay.play(c)
+    assert replay.results() == report and replay.hits == b.hits
+    assert replay.log == b.log
 
 
 def test_bleed_and_pursuit_results():

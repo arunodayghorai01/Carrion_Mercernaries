@@ -27,7 +27,7 @@ def cycle(fighters: list[Fighter], mouse, button: int):
                 continue
             if f.boss and row:
                 return
-            if attr == "offhand" and f.weapon == "Bow":
+            if attr == "offhand" and f.two_handed:
                 return
             step = -1 if button == 3 or mouse[0] < rect.x + 150 else 1
             options = list(items) + ([BOSS, warden.WARDEN] if side and row == 0 else [])
@@ -95,7 +95,7 @@ def draw(screen, label, team, t, mouse, begin, design_note=""):
             label(name, r.x + 15, r.y + 10, 16, ASH)
             if j and f.boss:
                 label(getattr(f, key), r.centerx + 51, r.centery, 17, ASH, True)
-            elif j == 3 and f.weapon == "Bow":
+            elif j == 3 and f.two_handed:
                 label("Two-handed", r.centerx + 51, r.centery, 16, ASH, True)
             else:
                 label("<", r.x + 132, r.centery, 19, GOLD, True)

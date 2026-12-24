@@ -9,6 +9,8 @@ import pygame as pg
 from carrion.combat.duel import Fighter
 from carrion.combat.gear import BOSS
 from carrion.combat.skirmish import NAMES
+from carrion.rendering.hands import bracer, fist
+from carrion.rendering.weapons import blade, bow_frame
 
 D = pg.draw
 V = pg.Vector2
@@ -29,7 +31,7 @@ def model(f: Fighter) -> int:
         return 6
     if f.callsign in RECRUITS:
         return RECRUITS[f.callsign]
-    return {"Sword": 0, "Spear": 1, "Bow": 2, "Axe": 3, "Short sword": 4, "Mace": 5}[f.weapon]
+    return {"Claymore": 0, "Spear": 1, "Bow": 2, "Axe": 3, "Short sword": 4, "Mace": 5}[f.weapon]
 
 
 @lru_cache(maxsize=2)
@@ -224,24 +226,21 @@ def armed(
     if not body_only:
         pos = V(centre, bottom - width * 0.28)
         if not hide_weapon:
-            # Import here because the attack renderer also consumes the torso.
-            from carrion.animation.attacks import blade, shaft
-
-            hand = pos + V(sign * width * 0.34, 2)
-            shaft(s, pos + V(sign * width * 0.19, -5), hand, (110, 85, 61), 8)
+            offset = {"Bow": 36, "Mace": 31, "Axe": 27, "Claymore": 25}.get(f.weapon, 28)
+            hand = pos + V(sign * (offset if not f.boss else width * 0.34), -3)
+            bracer(s, pos + V(sign * width * 0.11, 6), hand)
             pole = f.weapon == "Spear"
             raised = f.wall if braced is None else braced
-            axis = V(0, -1).rotate(sign * ((10 if raised else 15) + wave * 4))
+            tilt = {"Axe": 2, "Mace": 10, "Bow": 8, "Spear": 14}.get(f.weapon, 20)
+            axis = V(0, -1).rotate(sign * ((8 if raised else tilt) + wave * 2))
             if f.weapon == "Bow":
-                pts = [hand - axis * 25, hand + V(sign * 8, 0), hand + axis * 30]
-                D.lines(s, INK, False, pts, 5)
-                D.lines(s, (187, 133, 65), False, pts, 3)
-                D.line(s, LIGHT, pts[0], pts[2], 1)
+                bow_frame(s, hand, axis.rotate(90) * sign)
             else:
-                blade(s, hand, axis, 52 if pole else 37, f.weapon, f.boss, 75 if pole else 0)
-            D.circle(s, INK, hand, 6)
-            D.circle(s, (138, 106, 73), hand, 4)
-            D.line(s, LIGHT, hand - V(2, 2), hand + V(2, -2))
+                reach = {"Claymore": 55, "Short sword": 32, "Mace": 36, "Axe": 38, "Spear": 54}[
+                    f.weapon
+                ]
+                blade(s, hand, axis, reach, f.weapon, f.boss, 75 if pole else 0, facing=sign, shoulder=pos)
+            fist(s, hand, axis, sign, f.boss)
         if f.shield and not hide_shield:
             disc = shield(side, f.offhand == "Iron", round(width * 0.51))
             s.blit(disc, disc.get_rect(center=pos + V(sign * (3 if f.guard else -width * 0.27), 0)))

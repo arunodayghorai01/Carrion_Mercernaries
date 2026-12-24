@@ -14,7 +14,7 @@ BRASS = (159, 119, 66)
 DIM = (222, 212, 190)
 PAGES = {
     "pause": ("Continue Game", "Settings", "Exit Game"),
-    "home": ("Skirmish", "Duel", "Field Manual", "Settings", "Quit Game"),
+    "home": ("Skirmish", "Field Manual", "Settings", "Campaign   [C]", "Quit Game"),
     "settings": ("Battle sound", "Battle speed", "Embers", "Key bindings", "Save settings", "Back"),
     "keys": (*LABELS, "Restore defaults", "Save keys", "Back"),
     "quit": ("Stay", "Quit Game"),
@@ -82,7 +82,7 @@ class Title:
             return [pg.Rect(62 + i * 140, 166, 132, 40) for i in range(3)] + [
                 pg.Rect(62, 572, 380, 48)
             ]
-        y = {"pause": 272, "home": 296, "settings": 265, "quit": 348}[self.page]
+        y = {"pause": 272, "home": 296, "settings": 265, "quit": len(PAGES["home"]) - 148}[self.page]
         return [pg.Rect(68, y + i * 56, 380, 48) for i in range(len(PAGES[self.page]))]
 
     def back(self) -> None:
@@ -94,7 +94,7 @@ class Title:
             self.index = 1 if self.page == "settings" else 2
             self.page = "pause"
             return
-        self.index = {"settings": 3, "manual": 2, "quit": 4}[self.page]
+        self.index = {"settings": 2, "manual": 1, "quit": len(PAGES["home"]) - 1}[self.page]
         self.page = "home"
 
     def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> str:
@@ -129,9 +129,12 @@ class Title:
             else:
                 self.back()
             return ""
-        if self.page == "home" and key in (pg.K_k, pg.K_d):
-            self.index = int(key == pg.K_d)
-            return ("skirmish", "duel")[self.index]
+        if self.page == "home" and key == pg.K_c:
+            self.index = 3
+            return "campaign"
+        if self.page == "home" and key == pg.K_k:
+            self.index = 0
+            return "skirmish"
         if key in (pg.K_DOWN, pg.K_UP, pg.K_LEFT, pg.K_RIGHT, pg.K_TAB):
             self.index = (self.index + (-1 if key in (pg.K_LEFT, pg.K_UP) else 1)) % len(
                 PAGES[self.page]
@@ -152,9 +155,11 @@ class Title:
             self.page = "settings" if self.index == 1 else "quit"
             self.index = 0
         elif self.page == "home":
-            if self.index < 2:
-                return ("skirmish", "duel")[self.index]
-            self.page = ("manual", "settings", "quit")[self.index - 2]
+            if self.index == 0:
+                return "skirmish"
+            if self.index == 3:
+                return "campaign"
+            self.page = {1: "manual", 2: "settings", 4: "quit"}[self.index]
             self.index = 0
         elif self.page == "quit":
             if self.index:
@@ -234,9 +239,9 @@ class Title:
             text(
                 (
                     "Command a company of 1 to 8 soldiers.",
-                    "Equip a fighter for single combat.",
                     "Learn the controls and morale rules.",
                     "Adjust skirmish defaults and menu effects.",
+                    "Explore Blackwater Vale. Session only.",
                     "Return to the desktop.",
                 )[self.index],
                 75,
