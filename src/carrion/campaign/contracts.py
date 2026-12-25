@@ -1,0 +1,141 @@
+"""Static jobs and company-local, single-use contract records."""
+
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Template:
+    key: str
+    title: str
+    issuer: str
+    fallback: str
+    target: str
+    reward: int
+    hours: int | None = None
+
+
+ROLL = Template("sealed-roll", "The Sealed Roll", "dunmere", "dunmere", "greyford", 24, 8)
+SASH = Template("red-sash", "The Red Sash", "eastbank", "eastbank", "sashes", 35)
+JOBS = {job.key: job for job in (ROLL, SASH)}
+
+
+@dataclass
+class Contract:
+    id: str
+    template: str
+    issuer: str
+    fallback: str
+    target: str
+    accepted: int | None = None
+    deadline: int | None = None
+    progress: int = 0
+    branch: str = ""
+    escrow: int = 0
+    events: list[str] = field(default_factory=list)
+    receipt: str = ""
+
+    @classmethod
+    def offer(cls, job: Template) -> "Contract":
+        return cls(job.key + ":1", job.key, job.issuer, job.fallback, job.target)
+
+    def accept(self, hour: int) -> bool:
+        if self.accepted is not None or self.branch:
+            return False
+        self.accepted = hour
+        duration = JOBS[self.template].hours
+        self.deadline = hour + duration if duration else None
+        self.events.append(self.id + ":accepted")
+        return True
+
+    def close(self, branch: str, event: str) -> bool:
+        if self.branch or event in self.events:
+            return False
+        if branch == "paid" and self.accepted is None:
+            return False
+        self.events.append(event)
+        self.branch = branch
+        if branch == "paid":
+            self.progress = 1
+            self.receipt = self.id + ":paid"
+        return True
+
+    def stage(self, hour: int, location: str = "") -> str:
+        if self.branch:
+            return self.branch
+        if self.accepted is None:
+            return "offered"
+        if self.deadline is not None and hour > self.deadline:
+            return "expired"
+        return "ready" if location == self.target else "active"
+
+
+def offers() -> dict[str, Contract]:
+    return {key: Contract.offer(job) for key, job in JOBS.items()}
+
+
+def legacy(deadline: int | None, paid: bool, ending: str, cleared: bool) -> dict[str, Contract]:
+    if type(paid) is not bool or paid != (ending == "paid") or (paid and deadline is None):
+        raise ValueError("Inconsistent delivery receipt")
+    records = offers()
+    roll = records[ROLL.key]
+    if deadline is not None:
+        if type(deadline) is not int or (ending and not paid):
+            raise ValueError("Invalid parcel deadline")
+        roll.accept(deadline - 8)
+    if ending:
+        roll.close(ending, roll.id + ":" + ending)
+    if cleared:
+        records[SASH.key].close("unavailable", "sashes:cleared")
+    return records
+
+
+def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Contract]:
+    """Reconstruct legal transitions and reject inconsistent or duplicated receipts."""
+    records = offers()
+    if raw.keys() != records.keys():
+        raise ValueError("Invalid contract list")
+    for key, expected in records.items():
+        row = raw[key]
+        if row.keys() != Contract.__dataclass_fields__.keys():
+            raise ValueError("Invalid contract fields")
+        obj = Contract(**row)
+        if any(type(n) is not int for n in (obj.progress, obj.escrow)):
+            raise ValueError("Invalid progress")
+        if obj.deadline is not None and type(obj.deadline) is not int:
+            raise ValueError("Invalid deadline")
+        if obj.accepted is not None:
+            if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
+                raise ValueError("Invalid acceptance")
+            expected.accept(obj.accepted)
+        if obj.branch:
+            if obj.branch == "refused" and obj.accepted is not None:
+                raise ValueError("Already accepted")
+            if key == ROLL.key:
+                if obj.branch not in ("refused", "abandoned", "returned", "paid"):
+                    raise ValueError("Invalid delivery")
+                if obj.branch == "returned" and obj.deadline is not None and hour <= obj.deadline:
+                    raise ValueError("Not expired")
+                expected.close(obj.branch, expected.id + ":" + obj.branch)
+            else:
+                if obj.branch not in ("refused", "abandoned", "paid", "unavailable"):
+                    raise ValueError("Invalid bounty")
+                if obj.branch == "paid":
+                    event = obj.events[-1]
+                    if not event.startswith("battle:") or not 1 <= int(event[7:]) <= battles:
+                        raise ValueError("Invalid battle receipt")
+                elif obj.branch == "unavailable":
+                    if obj.accepted is not None:
+                        raise ValueError("Already accepted")
+                    event = "sashes:cleared"
+                else:
+                    if obj.branch == "abandoned" and obj.accepted is None:
+                        raise ValueError("Never accepted")
+                    event = expected.id + ":" + obj.branch
+                expected.close(obj.branch, event)
+        if obj != expected:
+            raise ValueError("Inconsistent contract")
+    if records[SASH.key].branch not in ("refused", "abandoned") and cleared != bool(
+        records[SASH.key].branch
+    ):
+        raise ValueError("Target and bounty disagree")
+    return records

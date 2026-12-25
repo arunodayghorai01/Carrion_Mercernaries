@@ -18,6 +18,7 @@ from carrion.campaign.company import (
     market_id,
     prices_at,
 )
+from carrion.campaign.contracts import ROLL, SASH
 from carrion.campaign.travel import TOWNS, Journey
 
 ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
@@ -140,6 +141,8 @@ class Visit:
             items = []
             if t.town == 0:
                 items.append(("inn", "The Black Reed   /   Recruit"))
+            if t.town == 3:
+                items.append(("bounty", "Bounty   /   " + SASH.title))
             if t.town < 2:
                 items.extend(
                     [
@@ -181,6 +184,16 @@ class Visit:
             ]
         if p == "rest":
             return [("sleep", "Confirm rest   /   2 rations")]
+        if p == "journal":
+            return [("ledger", "View " + SASH.title)]
+        if p == "ledger":
+            return [("journal", "View " + ROLL.title)]
+        if p == "bounty" and not c.bounty.branch:
+            if c.bounty.accepted is None:
+                return [("accept", "Accept bounty"), ("close_bounty", "Refuse bounty")]
+            return [("close_bounty", "Abandon bounty")]
+        if p == "close_bounty":
+            return [("end_bounty", "Confirm / Close contract permanently")]
         if p == "decline":
             return [("confirm_decline", "Confirm / Close this contract permanently")]
         if p == "job" and not c.parcel_end:
@@ -202,13 +215,15 @@ class Visit:
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
         p, t, c = self.page, self.t, self.c
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
-            if p in ("town", "journal") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("weapons", "suits", "shields", "slots"):
                 self.page = "kit"
             if p == "kit":
                 self.page = "party"
+            if p == "close_bounty":
+                self.page = "bounty"
             if p == "decline":
                 self.page = "job"
             self.index, self.notice = 0, ""
@@ -241,6 +256,14 @@ class Visit:
             self.page, self.index = "kit", 0
         elif action == "hire":
             self.notice = c.hire(t, p)
+        elif action in ("accept", "end_bounty"):
+            choice = (
+                "accept"
+                if action == "accept"
+                else ("refuse" if c.bounty.accepted is None else "abandon")
+            )
+            self.notice = c.bounty_action(t, choice)
+            self.page, self.index = "bounty", 0
         elif action == "confirm_decline":
             self.notice = c.decline(t)
             self.page, self.index = "job", 0
@@ -293,13 +316,22 @@ class Visit:
                     f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[self.market]} crowns",
                 ]
         elif p in ("job", "journal", "decline"):
-            title = "The Sealed Roll"
+            title = ROLL.title
             lines = ["Dunmere to Greyford   /   24 crowns", c.journal(t)]
             if p == "decline":
                 lines = [
                     "Close the job without payment?",
                     "Esc cancels. Any parcel returns to Dunmere.",
                 ]
+        elif p in ("bounty", "ledger", "close_bounty"):
+            title = SASH.title
+            status = c.bounty.stage(t.hour).capitalize()
+            lines = [
+                f"Issuer   /   Eastbank    /    {status}",
+                "No deadline   /   Patrol fee 35 crowns",
+            ]
+            if p == "close_bounty":
+                lines = ["Close the bounty permanently?", "Esc cancels. No penalty."]
         elif p == "rest":
             title = "Rest until dawn"
             hours = (6 - t.hour) % 24 or 24
@@ -337,7 +369,7 @@ class Visit:
         pg.draw.line(s, GOLD, (754, 72), (754, 720))
         pg.draw.line(s, GOLD, (0, 71), (1280, 71))
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
-        text(s, "JOURNAL" if p == "journal" else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -379,6 +411,20 @@ class Visit:
                 else:
                     result = "Pack capacity exceeded"
                 text(s, f"{label} at {price}  /  {result}", 804, 516 + i * 28, 18, GOLD)
+        if p in ("ledger", "bounty"):
+            details = [
+                "Defeat the Red Sashes on the road",
+                "between Eastbank and Saltwick.",
+                "The patrol fee is the bounty. Paid once.",
+                {
+                    "paid": f"Receipt   /   {SASH.reward} crowns",
+                    "offered": "Visit Eastbank for the contract.",
+                    "active": "Victory settles the bounty automatically.",
+                    "unavailable": "The patrol was already defeated.",
+                }.get(c.bounty.stage(t.hour), "Contract closed without payment."),
+            ]
+            for i, line in enumerate(details):
+                text(s, line, 804, 364 + i * 36, 18, PAPER)
         if p in ("journal", "job"):
             due = "Within 8 hours of acceptance"
             if c.deadline is not None:
@@ -406,8 +452,8 @@ class Visit:
             s,
             self.notice
             or (
-                "Journal   /   Travel paused"
-                if p == "journal"
+                "Enter   /   Next job     Travel paused"
+                if p in ("journal", "ledger")
                 else "Up / Down   Choose      Enter   Select"
             ),
             804,
@@ -416,7 +462,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p == "journal":
+        if p in ("journal", "ledger"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

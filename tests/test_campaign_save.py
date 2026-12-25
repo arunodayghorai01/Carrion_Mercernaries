@@ -246,6 +246,7 @@ def test_arrive_then_work_autosaves(tmp_path, monkeypatch):
     assert not list(tmp_path.rglob("*.sqlite3"))
     a.target = 1
     a.patrols.defeated.update(GANGS)
+    a.company.bounty.close("unavailable", "sashes:cleared")
     press(a, pg.K_RETURN)
     a.update(20)
     b = Atlas(persist=True)
@@ -381,7 +382,8 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy = json.loads(state.encode())
     legacy["schema"] = 4
     legacy["company"].pop("trade_revision")
-    legacy["company"].pop("parcel_end")
+    legacy["company"].pop("contracts")
+    legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
     legacy["company"]["stalls"].pop()
     assert decode(json.dumps(legacy)) == state
@@ -447,7 +449,8 @@ def test_journal_outcomes(tmp_path, ending):
     if ending == "paid":
         old = json.loads(a.snapshot().encode())
         old["schema"] = 6
-        old["company"].pop("parcel_end")
+        old["company"].pop("contracts")
+        old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
         old["schema"] = 7
         old["company"]["parcel_end"] = "refused"

@@ -6,12 +6,13 @@ from math import isfinite
 
 from .bandits import GANGS, Patrols
 from .company import CANDIDATES, FOUNDERS, PRICES, TRADER_CASH, TRADER_STOCK, Company, issue
+from .contracts import legacy, restore
 from .overland import TICKS, XY, March, Point
 from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 7, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 8, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -72,10 +73,11 @@ def point(pair: list[float]) -> Point:
     return x, y
 
 
-def company(data: dict) -> Company:
+def company(data: dict, hour: int, cleared: bool) -> Company:
     check(data.keys() == Company.__dataclass_fields__.keys())
     c = Company(**data)
     number(c.battles)
+    c.contracts = restore(data["contracts"], hour, cleared, c.battles)
     number(c.trade_revision)
     check(c.parcel_end in ("", "refused", "abandoned", "returned", "paid"))
     check(c.paid == (c.parcel_end == "paid"))
@@ -125,6 +127,16 @@ def decode(raw: str) -> Snapshot:
             old = data["company"]
             check("parcel_end" not in old)
             old["parcel_end"] = "paid" if old["paid"] else ""
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 7:
+            old = data["company"]
+            check("contracts" not in old)
+            jobs = legacy(
+                old.pop("deadline"),
+                old.pop("paid"),
+                old.pop("parcel_end"),
+                "sashes" in data["patrols"]["defeated"],
+            )
+            old["contracts"] = {key: asdict(job) for key, job in jobs.items()}
         if type(data["schema"]) is int and 1 <= data["schema"] <= 4:
             old = data["company"]
             check("trade_revision" not in old)
@@ -161,6 +173,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 6
         if type(data["schema"]) is int and data["schema"] == 6:
             data["schema"] = 7
+        if type(data["schema"]) is int and data["schema"] == 7:
+            data["schema"] = 8
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
@@ -209,7 +223,7 @@ def decode(raw: str) -> Snapshot:
         return Snapshot(
             trip,
             march,
-            company(data["company"]),
+            company(data["company"], trip.hour, GANG_IDS["sashes"] in patrols.defeated),
             patrols,
             TOWN_IDS.index(data["target"]),
             data["free"],

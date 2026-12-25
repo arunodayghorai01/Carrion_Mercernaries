@@ -6,7 +6,7 @@ from carrion.combat.results import Report
 from carrion.combat.skirmish import Battle
 
 from .bandits import Gang, field_party
-from .snapshot import Snapshot
+from .snapshot import GANG_IDS, Snapshot
 
 
 @dataclass(frozen=True)
@@ -49,6 +49,13 @@ class Encounter:
                     absent.append(key)
             outcome = report.outcome
         note = state.patrols.resolve(state.trip, outcome)
+        if outcome == "Victory" and self.gang == GANG_IDS["sashes"]:
+            # Patrols.resolve already credited the fee. Record the same event only.
+            job = company.bounty
+            if job.accepted is None:
+                job.close("unavailable", "sashes:cleared")
+            else:
+                job.close("paid", f"battle:{self.battle_id}")
         company.battles = self.battle_id
         company.recovering.extend(absent)
         if absent:

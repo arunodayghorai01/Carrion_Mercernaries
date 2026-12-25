@@ -46,7 +46,7 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 7
+    assert json.loads(saved)["schema"] == 8
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved
@@ -125,7 +125,8 @@ def test_gear_swap_withdrawal_and_legacy_upgrade():
     old["company"].pop("owners")
     old["company"].pop("formation")
     old["company"].pop("trade_revision")
-    old["company"].pop("parcel_end")
+    old["company"].pop("contracts")
+    old["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     old["company"]["cash"].pop()
     old["company"]["stalls"].pop()
     state = decode(json.dumps(old))
@@ -158,7 +159,8 @@ def test_order_reserves_recovery_and_board():
     legacy["schema"] = 3
     legacy["company"].pop("formation")
     legacy["company"].pop("trade_revision")
-    legacy["company"].pop("parcel_end")
+    legacy["company"].pop("contracts")
+    legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
     legacy["company"]["stalls"].pop()
     state = decode(json.dumps(legacy))
@@ -187,3 +189,63 @@ def test_order_reserves_recovery_and_board():
         data["company"]["formation"] = bad
         with pytest.raises(ValueError):
             decode(json.dumps(data))
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_red_sash_receipt_not_a_second_payout(accepted):
+    from carrion.campaign.contracts import SASH
+    from carrion.campaign.snapshot import GANG_IDS
+
+    atlas = Atlas()
+    atlas.trip.town = 3
+    if accepted:
+        for k in (pg.K_t, pg.K_RETURN, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE):
+            atlas.handle(pg.event.Event(pg.KEYDOWN, key=k), (0, 0))
+        assert atlas.company.bounty.accepted == atlas.trip.hour
+    state = atlas.snapshot()
+    gang = GANG_IDS[SASH.target]
+    state.patrols.contact = gang
+    state = decode(state.encode())
+    encounter, battle = deploy(state)
+    for unit, side in zip(battle.units, battle.side, strict=True):
+        if side:
+            unit.hp = 0
+    report = battle.results()
+    before = state.trip.gold
+    encounter.apply(state, report)
+    for _ in range(2):
+        state = decode(state.encode())
+        assert not encounter.apply(state, report)
+        assert state.trip.gold == before + gang.reward == before + SASH.reward
+        assert state.company.bounty_action(state.trip, "accept") == "Unavailable"
+        job = state.company.bounty
+        assert job.branch == ("paid" if accepted else "unavailable")
+        assert bool(job.receipt) == accepted
+    inconsistent = json.loads(state.encode())
+    inconsistent["patrols"]["defeated"] = []
+    with pytest.raises(ValueError):
+        decode(json.dumps(inconsistent))
+    for key, value in [
+        ("id", "bad"),
+        ("issuer", "unknown"),
+        ("events", job.events * 2),
+        ("receipt", "fake"),
+    ]:
+        data = json.loads(state.encode())
+        data["company"]["contracts"][SASH.key][key] = value
+        with pytest.raises(ValueError):
+            decode(json.dumps(data))
+
+
+def test_bounty_conditions_and_alternatives():
+    for action in ("refuse", "abandon"):
+        a = Atlas()
+        c, t = a.company, a.trip
+        assert c.bounty_action(t, "accept") == "Unavailable"
+        t.town = 3
+        if action == "abandon":
+            c.bounty_action(t, "accept")
+        c.bounty_action(t, action)
+        loaded = decode(a.snapshot().encode())
+        assert loaded.company.bounty.branch == ("refused" if action == "refuse" else "abandoned")
+        assert loaded.trip.gold == 120

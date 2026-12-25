@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 
+from carrion.campaign.contracts import ROLL, SASH, Contract, offers
 from carrion.campaign.travel import Journey
 from carrion.combat.gear import DEFAULTS
 
@@ -107,8 +108,7 @@ class Company:
         )
     )
     cash: list[int] = field(default_factory=lambda: [100, 100, TRADER_CASH])
-    deadline: int | None = None
-    paid: bool = False
+    contracts: dict[str, Contract] = field(default_factory=offers)
     next_pay: int = 30
     arrears: int = 0
     recovering: list[str] = field(default_factory=list)
@@ -116,7 +116,40 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
-    parcel_end: str = ""
+
+    @property
+    def roll(self) -> Contract:
+        return self.contracts[ROLL.key]
+
+    @property
+    def bounty(self) -> Contract:
+        return self.contracts[SASH.key]
+
+    @property
+    def deadline(self) -> int | None:
+        return self.roll.deadline if self.roll.branch in ("", "paid") else None
+
+    @property
+    def paid(self) -> bool:
+        return self.roll.branch == "paid"
+
+    @property
+    def parcel_end(self) -> str:
+        return self.roll.branch
+
+    def bounty_action(self, trip: Journey, action: str) -> str:
+        job = self.bounty
+        if trip.stops or trip.town != 3 or job.branch:
+            return "Unavailable"
+        if action == "accept" and job.accept(trip.hour):
+            return "Bounty accepted"
+        if action == "refuse" and job.accepted is None:
+            job.close("refused", job.id + ":refused")
+            return "Bounty refused"
+        if action == "abandon" and job.accepted is not None:
+            job.close("abandoned", job.id + ":abandoned")
+            return "Bounty abandoned"
+        return "Unavailable"
 
     @property
     def reserves(self) -> tuple[str, ...]:
@@ -332,8 +365,8 @@ class Company:
             return "Unavailable"
         if self.deadline is not None and trip.hour > self.deadline:
             return "Return the overdue parcel"
-        self.parcel_end = "refused" if self.deadline is None else "abandoned"
-        self.deadline = None
+        outcome = "refused" if self.deadline is None else "abandoned"
+        self.roll.close(outcome, self.roll.id + ":" + outcome)
         return self.journal(trip)
 
     def parcel(self, trip: Journey) -> str:
@@ -342,19 +375,17 @@ class Company:
         if self.deadline is None and trip.town == 0:
             if self.load >= CAPACITY:
                 return "Make room for the sealed parcel"
-            self.deadline = trip.hour + 8
+            self.roll.accept(trip.hour)
             return "Parcel collected. Reach Greyford in 8 hours."
         if self.deadline is not None:
             if trip.hour > self.deadline:
                 if trip.town == 0:
-                    self.deadline = None
-                    self.parcel_end = "returned"
+                    self.roll.close("returned", self.roll.id + ":returned")
                     return "Parcel returned without payment"
                 return "Too late. Return the parcel to Dunmere."
-            if trip.town == 1:
-                self.paid = True
-                self.parcel_end = "paid"
-                trip.gold += 24
+            if trip.town == 1 and self.roll.stage(trip.hour, "greyford") == "ready":
+                if self.roll.close("paid", self.roll.id + ":paid"):
+                    trip.gold += ROLL.reward
                 return "Parcel delivered   /   +24 crowns"
         return "Collect in Dunmere, deliver in Greyford"
 
