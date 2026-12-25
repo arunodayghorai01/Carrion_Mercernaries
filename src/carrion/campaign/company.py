@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from carrion.campaign.travel import Journey
+from carrion.combat.gear import DEFAULTS
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,24 @@ CANDIDATES = {
     "ines": Recruit("Ines Vale", "Spearman", 30, 4, "Former ferry guard"),
     "beric": Recruit("Beric Fenward", "Archer", 24, 6, "Former gamekeeper"),
 }
+
+
+def issue(keys: tuple[str, ...] = tuple(FOUNDERS)) -> dict[str, str]:
+    return {
+        f"{key}:{slot}": key
+        for key in keys
+        for slot, item in enumerate(
+            DEFAULTS[FOUNDERS[key] if key in FOUNDERS else CANDIDATES[key].kind]
+        )
+        if item != "None"
+    }
+
+
+def item_name(item: str) -> str:
+    key, slot = item.split(":")
+    return DEFAULTS[FOUNDERS[key] if key in FOUNDERS else CANDIDATES[key].kind][int(slot)]
+
+
 # Each town quotes its asking price and its offer for a single unit.
 PRICES = {
     "Linen": ((5, 3), (9, 7)),
@@ -45,6 +64,58 @@ class Company:
     arrears: int = 0
     recovering: list[str] = field(default_factory=list)
     battles: int = 0
+    owners: dict[str, str] = field(default_factory=issue)
+
+    @property
+    def members(self) -> tuple[str, ...]:
+        return (*FOUNDERS, *self.hired)
+
+    def kit(self, key: str) -> tuple[str, str, str]:
+        slots = ["None", "None", "None"]
+        for item, owner in self.owners.items():
+            if owner == key:
+                slots[int(item[-1])] = item_name(item)
+        return slots[0], slots[1], slots[2]
+
+    def validate_gear(self) -> None:
+        if not isinstance(self.owners, dict) or self.owners.keys() != issue(self.members).keys():
+            raise ValueError("Missing or unknown equipment")
+        occupied = set()
+        for item, owner in self.owners.items():
+            if owner == "stash" and item.endswith(":2"):
+                continue
+            slot = (owner, item[-1])
+            if owner not in self.members or slot in occupied:
+                raise ValueError("Invalid equipment owner")
+            occupied.add(slot)
+        for key in self.members:
+            weapon, _, shield = self.kit(key)
+            if weapon in ("Claymore", "Bow") and shield != "None":
+                raise ValueError("Two hands required")
+
+    def equip(self, key: str, item: str) -> str:
+        if key not in self.members or item not in self.owners:
+            raise ValueError("Unknown soldier or item")
+        owner = self.owners[item]
+        if item.endswith(":2") and owner == key:
+            self.owners[item] = "stash"
+            return "Shield stowed"
+        if item.endswith(":2") and self.kit(key)[0] in ("Claymore", "Bow"):
+            return "Two hands required"
+        for other, current in self.owners.items():
+            if current == key and other[-1] == item[-1]:
+                self.owners[other] = owner
+        self.owners[item] = key
+        note = "Equipment updated"
+        for shield, soldier in self.owners.items():
+            if (
+                shield.endswith(":2")
+                and soldier != "stash"
+                and self.kit(soldier)[0] in ("Claymore", "Bow")
+            ):
+                self.owners[shield] = "stash"
+                note = "Two hands required / Shield stowed"
+        return note
 
     @property
     def available(self) -> tuple[str, ...]:
@@ -73,6 +144,7 @@ class Company:
             return "Not enough crowns"
         trip.gold -= recruit.fee
         self.hired.append(key)
+        self.owners.update(issue((key,)))
         return recruit.name + " joined the company"
 
     def trade(self, trip: Journey, item: str, quantity: int, *, buy: bool) -> str:

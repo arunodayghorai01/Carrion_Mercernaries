@@ -6,6 +6,7 @@ import pygame as pg
 import pytest
 
 from carrion.campaign.bandits import GANGS
+from carrion.campaign.company import issue
 from carrion.campaign.encounter import deploy
 from carrion.campaign.snapshot import decode
 from carrion.ui.atlas import Atlas
@@ -17,6 +18,7 @@ def contact():
     state = decode(V1.read_text(encoding="utf8"))
     assert state.company.battles == 0 and not state.company.recovering
     state.company.hired.append("beric")
+    state.company.owners.update(issue(("beric",)))
     state.patrols.contact = GANGS[0]
     return state
 
@@ -43,7 +45,7 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 2
+    assert json.loads(saved)["schema"] == 3
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved
@@ -90,7 +92,6 @@ def test_defeat_and_invalid_recovery_data():
             decode(json.dumps(data))
 
 
-
 def test_mixed_casualties_keep_identity_across_slot_changes():
     state = contact()
     encounter, battle = deploy(state)
@@ -114,3 +115,32 @@ def test_mixed_casualties_keep_identity_across_slot_changes():
         loaded.trip.tick()
     loaded.company.rest(loaded.trip)
     assert len(loaded.company.available) == 5
+
+
+def test_gear_swap_withdrawal_and_legacy_upgrade():
+    state = contact()
+    old = json.loads(state.encode())
+    old["schema"] = 2
+    old["company"].pop("owners")
+    state = decode(json.dumps(old))
+    c = state.company
+    assert "stowed" in c.equip("ines", "founder-1:0")
+    assert c.owners["ines:2"] == "stash"
+    assert c.equip("ines", "ines:2") == "Two hands required"
+    c.equip("founder-1", "ines:2")
+    c.equip("ines", "founder-3:1")
+    encounter, battle = deploy(state)
+    for slot, key in encounter.slots:
+        unit = battle.units[slot]
+        assert (unit.weapon, unit.suit, unit.offhand) == c.kit(key)
+    encounter.apply(state, None)
+    loaded = decode(state.encode()).company
+    assert loaded.owners == c.owners
+    assert loaded.kit("ines") == ("Claymore", "Leather", "None")
+    assert loaded.kit("founder-1") == ("Spear", "Chainmail", "Wood")
+    assert set(loaded.owners) == set(issue(loaded.members))
+    for bad in ({"ines:2": "ines"}, {"ines:0": "ines"}, {"ines:1": "ghost"}, {"extra": "stash"}):
+        data = json.loads(state.encode())
+        data["company"]["owners"].update(bad)
+        with pytest.raises(ValueError):
+            decode(json.dumps(data))

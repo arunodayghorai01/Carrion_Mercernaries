@@ -16,6 +16,7 @@ class Encounter:
     seed: int
     hour: int
     slots: tuple[tuple[int, str], ...]
+    ownership: tuple[tuple[str, str], ...]
 
     def apply(self, state: Snapshot, report: Report | None) -> str:
         company = state.company
@@ -25,6 +26,7 @@ class Encounter:
             self.battle_id != company.battles + 1
             or state.patrols.contact != self.gang
             or state.trip.hour != self.hour
+            or self.ownership != tuple(sorted(company.owners.items()))
             or company.available != tuple(key for _, key in self.slots)
         ):
             raise ValueError("Stale encounter")
@@ -59,7 +61,15 @@ def deploy(state: Snapshot) -> tuple[Encounter, Battle]:
     if gang is None:
         raise ValueError("No active contact")
     keys = state.company.available
-    battle = field_party(gang, state.trip.hour, keys)
+    state.company.validate_gear()
+    battle = field_party(gang, state.trip.hour, keys, tuple(state.company.kit(k) for k in keys))
     allies = [i for i, side in enumerate(battle.side) if side == 0]
     slots = tuple(zip(allies, keys, strict=True))
-    return Encounter(state.company.battles + 1, gang, battle.seed, state.trip.hour, slots), battle
+    return Encounter(
+        state.company.battles + 1,
+        gang,
+        battle.seed,
+        state.trip.hour,
+        slots,
+        tuple(sorted(state.company.owners.items())),
+    ), battle

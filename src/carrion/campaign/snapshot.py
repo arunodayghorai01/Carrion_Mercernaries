@@ -5,13 +5,13 @@ from dataclasses import asdict, dataclass
 from math import isfinite
 
 from .bandits import GANGS, Patrols
-from .company import CANDIDATES, FOUNDERS, PRICES, Company
+from .company import CANDIDATES, FOUNDERS, PRICES, Company, issue
 from .overland import TICKS, XY, March, Point
 from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 2, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 3, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -102,6 +102,7 @@ def company(data: dict) -> Company:
     if c.deadline is not None:
         number(c.deadline)
     check(type(c.paid) is bool and (not c.paid or c.deadline is not None))
+    c.validate_gear()
     return c
 
 
@@ -111,9 +112,18 @@ def decode(raw: str) -> Snapshot:
         data = json.loads(raw)
         if type(data["schema"]) is int and data["schema"] == 1:
             old = data["company"]
-            check(old.keys() == Company.__dataclass_fields__.keys() - {"recovering", "battles"})
+            check(
+                old.keys()
+                == Company.__dataclass_fields__.keys() - {"recovering", "battles", "owners"}
+            )
             old.update(recovering=[], battles=0)
             data["schema"] = 2
+        if type(data["schema"]) is int and data["schema"] == 2:
+            old = data["company"]
+            check(old.keys() == Company.__dataclass_fields__.keys() - {"owners"})
+            check(isinstance(old["hired"], list) and len(old["hired"]) <= len(CANDIDATES))
+            old["owners"] = issue((*FOUNDERS, *old["hired"]))
+            data["schema"] = 3
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

@@ -121,16 +121,19 @@ def ambush(gang: Gang, hour: int, recruits: tuple[str, ...] = ()) -> Battle:
     return field_party(gang, hour, (*FOUNDERS, *recruits))
 
 
-def field_party(gang: Gang, hour: int, keys: tuple[str, ...]) -> Battle:
+def field_party(
+    gang: Gang, hour: int, keys: tuple[str, ...], kits: tuple[tuple[str, str, str], ...] = ()
+) -> Battle:
     if not keys:
         raise ValueError("No ready soldiers")
     allies = []
-    for key in keys:
+    for index, key in enumerate(keys):
+        kit = kits[index] if kits else ()
         if key in FOUNDERS:
-            allies.append(Fighter((0, 0), FOUNDERS[key]))
+            allies.append(Fighter((0, 0), FOUNDERS[key], *kit))
             continue
         recruit = CANDIDATES[key]
-        allies.append(Fighter((0, 0), recruit.kind, callsign=recruit.name))
+        allies.append(Fighter((0, 0), recruit.kind, *kit, callsign=recruit.name))
     foes = [
         Fighter((0, 0), kind, callsign=name)
         for kind, name in zip(

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pygame as pg
 
-from carrion.campaign.company import CANDIDATES, FOUNDERS, PRICES, Company
+from carrion.campaign.company import CANDIDATES, FOUNDERS, PRICES, Company, item_name
 from carrion.campaign.travel import TOWNS, Journey
 
 ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
@@ -63,6 +63,12 @@ def row(i: int) -> pg.Rect:
     return pg.Rect(804, 229 + i * 57, 425, 47)
 
 
+def member_name(key: str) -> str:
+    if key == "stash":
+        return "Stash"
+    return FOUNDERS[key] if key in FOUNDERS else CANDIDATES[key].name
+
+
 class Visit:
     def __init__(self, trip: Journey, company: Company):
         self.t = trip
@@ -71,9 +77,40 @@ class Visit:
         self.index = 0
         self.notice = ""
         self.qty = 1
+        self.selected = ""
 
     def options(self) -> list[tuple[str, str]]:
         t, c, p = self.t, self.c, self.page
+        if p == "party":
+            return [
+                (
+                    "member:" + key,
+                    member_name(key)
+                    + " / "
+                    + c.kit(key)[0]
+                    + (" / Needs rest" if key in c.recovering else ""),
+                )
+                for key in c.members
+            ]
+        if p == "kit":
+            return [
+                ("weapons", "Swap weapon"),
+                ("suits", "Swap armour"),
+                ("shields", "Manage shields"),
+            ]
+        if p in ("weapons", "suits", "shields"):
+            slot = ("weapons", "suits", "shields").index(p)
+            return [
+                (
+                    "item:" + item,
+                    item_name(item)
+                    + " / "
+                    + member_name(owner)
+                    + (" / Stow" if slot == 2 and owner == self.selected else ""),
+                )
+                for item, owner in sorted(c.owners.items())
+                if int(item[-1]) == slot
+            ]
         if p == "town":
             items = []
             if t.town == 0:
@@ -127,6 +164,10 @@ class Visit:
             if p == "town":
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
+            if p in ("weapons", "suits", "shields"):
+                self.page = "kit"
+            if p == "kit":
+                self.page = "party"
             self.index, self.notice = 0, ""
             return False
         opts = self.options()
@@ -146,7 +187,13 @@ class Visit:
             return False
         action = opts[self.index][0]
         self.notice = ""
-        if action == "hire":
+        if action.startswith("member:"):
+            self.selected = action.split(":")[1]
+            self.page, self.index = "kit", 0
+        elif action.startswith("item:"):
+            self.notice = c.equip(self.selected, action[5:])
+            self.page, self.index = "kit", 0
+        elif action == "hire":
             self.notice = c.hire(t, p)
         elif action == "parcel":
             self.notice = c.parcel(t)
@@ -209,6 +256,15 @@ class Visit:
                 if not c.paid and c.deadline is not None and t.hour + hours > c.deadline
                 else "Wake at 06:00",
             ]
+        elif p in ("kit", "weapons", "suits", "shields"):
+            title = member_name(self.selected)
+            weapon, suit, shield = c.kit(self.selected)
+            lines = [
+                f"{weapon}   /   {suit}   /   Shield: {shield}",
+                "Choose another owner to swap."
+                if p != "kit"
+                else "Two-handed weapons stow shields.",
+            ]
         elif p == "party":
             title = "The company"
             lines = [
@@ -264,17 +320,6 @@ class Visit:
                 512,
                 18,
             )
-        if p == "party":
-            names = [
-                kind + ("   /   Needs rest" if key in c.recovering else "")
-                for key, kind in FOUNDERS.items()
-            ] + [
-                CANDIDATES[k].name + "   /   "
-                + ("Needs rest" if k in c.recovering else CANDIDATES[k].kind)
-                for k in c.hired
-            ]
-            for i, name in enumerate(names):
-                text(s, name, 805, 243 + i * 48)
         if c.deadline is not None and not c.paid and p == "town":
             text(
                 s,
