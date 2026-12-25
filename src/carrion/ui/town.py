@@ -181,11 +181,19 @@ class Visit:
             ]
         if p == "rest":
             return [("sleep", "Confirm rest   /   2 rations")]
-        if p == "job" and not c.paid:
+        if p == "decline":
+            return [("confirm_decline", "Confirm / Close this contract permanently")]
+        if p == "job" and not c.parcel_end:
             if c.deadline is None:
-                return [("parcel", "Accept sealed parcel")] if not t.town else []
+                return (
+                    [("parcel", "Accept sealed parcel"), ("decline", "Refuse job")]
+                    if not t.town
+                    else []
+                )
             if t.hour > c.deadline:
                 return [("parcel", "Return late parcel")] if not t.town else []
+            if not t.town:
+                return [("decline", "Abandon and return parcel")]
             return [("parcel", "Deliver   /   Collect 24 crowns")] if t.town == 1 else []
         return []
 
@@ -194,13 +202,15 @@ class Visit:
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
         p, t, c = self.page, self.t, self.c
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
-            if p == "town" or (self.road and p == "market"):
+            if p in ("town", "journal") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("weapons", "suits", "shields", "slots"):
                 self.page = "kit"
             if p == "kit":
                 self.page = "party"
+            if p == "decline":
+                self.page = "job"
             self.index, self.notice = 0, ""
             return False
         opts = self.options()
@@ -231,6 +241,9 @@ class Visit:
             self.page, self.index = "kit", 0
         elif action == "hire":
             self.notice = c.hire(t, p)
+        elif action == "confirm_decline":
+            self.notice = c.decline(t)
+            self.page, self.index = "job", 0
         elif action == "parcel":
             self.notice = c.parcel(t)
         elif action in ("plus", "minus"):
@@ -279,18 +292,14 @@ class Visit:
                     f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[self.market][p]}",
                     f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[self.market]} crowns",
                 ]
-        elif p == "job":
+        elif p in ("job", "journal", "decline"):
             title = "The Sealed Roll"
-            status = "Collect in Dunmere   /   8 hours to deliver"
-            if c.paid:
-                status = "Delivered   /   Payment received"
-            elif c.deadline is not None:
-                status = (
-                    f"Parcel aboard   /   {c.deadline - t.hour} hours left"
-                    if t.hour <= c.deadline
-                    else "Late   /   Return parcel to Dunmere"
-                )
-            lines = ["Dunmere to Greyford    ·    24 crowns", status]
+            lines = ["Dunmere to Greyford   /   24 crowns", c.journal(t)]
+            if p == "decline":
+                lines = [
+                    "Close the job without payment?",
+                    "Esc cancels. Any parcel returns to Dunmere.",
+                ]
         elif p == "rest":
             title = "Rest until dawn"
             hours = (6 - t.hour) % 24 or 24
@@ -327,7 +336,8 @@ class Visit:
         s.blit(art if art is not None else pg.transform.smoothscale(world, (754, 648)), (0, 72))
         pg.draw.line(s, GOLD, (754, 72), (754, 720))
         pg.draw.line(s, GOLD, (0, 71), (1280, 71))
-        text(s, "ROAD TRADER" if self.road else TOWNS[t.town].upper(), 36, 19, 26, GOLD)
+        heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
+        text(s, "JOURNAL" if p == "journal" else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -369,6 +379,19 @@ class Visit:
                 else:
                     result = "Pack capacity exceeded"
                 text(s, f"{label} at {price}  /  {result}", 804, 516 + i * 28, 18, GOLD)
+        if p in ("journal", "job"):
+            due = "Within 8 hours of acceptance"
+            if c.deadline is not None:
+                due = f"Due day {1 + c.deadline // 24} at {c.deadline % 24:02}:00"
+            details = [
+                "Issuer   /   Dunmere",
+                "Deliver the sealed roll to Greyford.",
+                due,
+                "Late or leaving early? Return it to Dunmere.",
+                "No fee for refusal, abandonment or late return.",
+            ]
+            for i, line in enumerate(details):
+                text(s, line, 804, 364 + i * 36, 18, GOLD if not i else PAPER)
         if c.deadline is not None and not c.paid and p == "town":
             text(
                 s,
@@ -379,8 +402,22 @@ class Visit:
                 19,
                 GOLD,
             )
-        text(s, self.notice or "Up / Down   Choose      Enter   Select", 804, 580, 19, GOLD)
+        text(
+            s,
+            self.notice
+            or (
+                "Journal   /   Travel paused"
+                if p == "journal"
+                else "Up / Down   Choose      Enter   Select"
+            ),
+            804,
+            580,
+            19,
+            GOLD,
+        )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
+        if p == "journal":
+            back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"
         button(s, BACK, back)

@@ -289,6 +289,15 @@ class Atlas:
             self.drag = None
             self.pending_slot = "Save" if k == pg.K_F5 else "Load"
             return False
+        if k == pg.K_j or (
+            e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+            and pg.Rect(260, 653, 172, 42).collidepoint(pos)
+        ):
+            self.speed = 0
+            self.drag = None
+            self.visit = Visit(t, self.company)
+            self.visit.page = "journal"
+            return False
         if (
             not self.march
             and (not t.stops or trader_here(t))
@@ -651,7 +660,7 @@ class Atlas:
                 554,
                 16,
             )
-        label(s, "Click road or town" if t.stops else "Click map to move", 346, 675)
+        label(s, "Journal   [J]", 346, 675)
         if not m and trader_here(t):
             button(s, ENTER, "Road trader   [T]", True)
         elif not m and not t.stops:

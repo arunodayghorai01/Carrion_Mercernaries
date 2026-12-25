@@ -381,6 +381,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy = json.loads(state.encode())
     legacy["schema"] = 4
     legacy["company"].pop("trade_revision")
+    legacy["company"].pop("parcel_end")
     legacy["company"]["cash"].pop()
     legacy["company"]["stalls"].pop()
     assert decode(json.dumps(legacy)) == state
@@ -398,3 +399,57 @@ def test_market_revision_and_legacy_load(tmp_path):
     for s in (state, restored):
         s.company.checkout(s.trip, cart, buy=False, quote=s.company.quote(s.trip))
     assert restored == state and state.company.load == 0 and t.gold == 110
+
+
+@pytest.mark.parametrize("ending", ["paid", "returned", "refused", "abandoned"])
+def test_journal_outcomes(tmp_path, ending):
+    a = Atlas()
+    t, c = a.trip, a.company
+    if ending == "refused":
+        press(a, pg.K_t, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN)
+        assert a.visit.page == "decline" and not c.parcel_end
+        press(a, pg.K_ESCAPE)
+        assert not c.parcel_end and not c.load
+        press(a, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE)
+    else:
+        c.parcel(t)
+        assert c.load == 1 and c.deadline == 16
+        if ending == "paid":
+            assert t.depart(1)
+            t.tick()
+            a.speed = 1
+            press(a, pg.K_j)
+            a.update(10)
+            assert a.visit.page == "journal" and not a.speed and t.hour == 9
+            press(a, pg.K_ESCAPE)
+            while t.stops:
+                t.tick()
+            t.hour = 16
+            c.parcel(t)
+        elif ending == "abandoned":
+            press(a, pg.K_t, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
+        else:
+            t.hour = 17
+            expired = decode(a.snapshot().encode())
+            assert expired.company.journal(expired.trip).startswith("Expired")
+            assert expired.company.load == 1
+            c.parcel(t)
+    assert c.parcel_end == ending and c.load == 0
+    assert t.gold == (144 if ending == "paid" else 120)
+    path = tmp_path / "journal.db"
+    save(path, a.snapshot())
+    for _ in range(2):
+        restored = load(path)[0]
+        assert restored.company.journal(restored.trip) == c.journal(t)
+        restored.company.parcel(restored.trip)
+        restored.company.decline(restored.trip)
+        assert restored == a.snapshot()
+    if ending == "paid":
+        old = json.loads(a.snapshot().encode())
+        old["schema"] = 6
+        old["company"].pop("parcel_end")
+        assert decode(json.dumps(old)).company.parcel_end == "paid"
+        old["schema"] = 7
+        old["company"]["parcel_end"] = "refused"
+        with pytest.raises(ValueError):
+            decode(json.dumps(old))

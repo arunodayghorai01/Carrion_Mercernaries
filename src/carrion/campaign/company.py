@@ -116,6 +116,7 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    parcel_end: str = ""
 
     @property
     def reserves(self) -> tuple[str, ...]:
@@ -312,8 +313,31 @@ class Company:
             trip, {item: quantity}, buy=buy, quote=self.quote(trip) if quote is None else quote
         )
 
+    def journal(self, trip: Journey) -> str:
+        if self.parcel_end:
+            return {
+                "paid": "Delivered / 24 crowns received",
+                "refused": "Refused / No fee",
+                "abandoned": "Abandoned / Parcel returned without fee",
+                "returned": "Expired / Parcel returned without fee",
+            }[self.parcel_end]
+        if self.deadline is None:
+            return "Offered / Collect in Dunmere"
+        if trip.hour > self.deadline:
+            return "Expired / Return to Dunmere without fee"
+        return f"Active / {self.deadline - trip.hour}h left"
+
+    def decline(self, trip: Journey) -> str:
+        if trip.stops or trip.town != 0 or self.parcel_end:
+            return "Unavailable"
+        if self.deadline is not None and trip.hour > self.deadline:
+            return "Return the overdue parcel"
+        self.parcel_end = "refused" if self.deadline is None else "abandoned"
+        self.deadline = None
+        return self.journal(trip)
+
     def parcel(self, trip: Journey) -> str:
-        if trip.stops or self.paid:
+        if trip.stops or self.parcel_end or self.paid:
             return "No outstanding payment"
         if self.deadline is None and trip.town == 0:
             if self.load >= CAPACITY:
@@ -324,10 +348,12 @@ class Company:
             if trip.hour > self.deadline:
                 if trip.town == 0:
                     self.deadline = None
+                    self.parcel_end = "returned"
                     return "Parcel returned without payment"
                 return "Too late. Return the parcel to Dunmere."
             if trip.town == 1:
                 self.paid = True
+                self.parcel_end = "paid"
                 trip.gold += 24
                 return "Parcel delivered   /   +24 crowns"
         return "Collect in Dunmere, deliver in Greyford"

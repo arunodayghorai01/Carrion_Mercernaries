@@ -11,7 +11,7 @@ from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 6, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 7, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -77,6 +77,9 @@ def company(data: dict) -> Company:
     c = Company(**data)
     number(c.battles)
     number(c.trade_revision)
+    check(c.parcel_end in ("", "refused", "abandoned", "returned", "paid"))
+    check(c.paid == (c.parcel_end == "paid"))
+    check(not c.parcel_end or c.paid or c.deadline is None)
     check(
         isinstance(c.recovering, list)
         and len(set(c.recovering)) == len(c.recovering)
@@ -118,6 +121,10 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 6:
+            old = data["company"]
+            check("parcel_end" not in old)
+            old["parcel_end"] = "paid" if old["paid"] else ""
         if type(data["schema"]) is int and 1 <= data["schema"] <= 4:
             old = data["company"]
             check("trade_revision" not in old)
@@ -152,6 +159,8 @@ def decode(raw: str) -> Snapshot:
             old["stalls"].append(dict.fromkeys(PRICES, TRADER_STOCK))
             old["cash"].append(TRADER_CASH)
             data["schema"] = 6
+        if type(data["schema"]) is int and data["schema"] == 6:
+            data["schema"] = 7
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
