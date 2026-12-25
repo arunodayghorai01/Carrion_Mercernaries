@@ -14,6 +14,9 @@ class Recruit:
     story: str
 
 
+# These IDs belong to the company for its lifetime, independent of combat slots.
+FOUNDERS = {"founder-1": "Swordsman", "founder-2": "Spearman", "founder-3": "Archer"}
+
 CANDIDATES = {
     "ines": Recruit("Ines Vale", "Spearman", 30, 4, "Former ferry guard"),
     "beric": Recruit("Beric Fenward", "Archer", 24, 6, "Former gamekeeper"),
@@ -40,6 +43,12 @@ class Company:
     paid: bool = False
     next_pay: int = 30
     arrears: int = 0
+    recovering: list[str] = field(default_factory=list)
+    battles: int = 0
+
+    @property
+    def available(self) -> tuple[str, ...]:
+        return tuple(key for key in (*FOUNDERS, *self.hired) if key not in self.recovering)
 
     @property
     def wages(self) -> int:
@@ -112,4 +121,7 @@ class Company:
         trip.food -= 2
         trip.hour += (6 - trip.hour) % 24 or 24
         self.settle(trip)
+        if self.recovering:
+            self.recovering.clear()
+            return "Dawn   /   Payroll recorded. Recruits recovered."
         return "Dawn   /   Payroll recorded"

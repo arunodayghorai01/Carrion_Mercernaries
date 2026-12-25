@@ -101,7 +101,7 @@ def test_bad_payloads_and_future_version(tmp_path):
     with closing(sqlite3.connect(path)) as db, db:
         db.execute(
             "INSERT INTO quicksave(body) VALUES (?)",
-            (json.dumps(dict(json.loads(a.encode()), schema=2)),),
+            (json.dumps(dict(json.loads(a.encode()), schema=3)),),
         )
     with pytest.raises(Incompatible):
         load(path)

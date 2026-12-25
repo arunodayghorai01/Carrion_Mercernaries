@@ -1,0 +1,116 @@
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import pygame as pg
+import pytest
+
+from carrion.campaign.bandits import GANGS
+from carrion.campaign.encounter import deploy
+from carrion.campaign.snapshot import decode
+from carrion.ui.atlas import Atlas
+
+V1 = Path(__file__).parent / "fixtures/blackwater-v1.json"
+
+
+def contact():
+    state = decode(V1.read_text(encoding="utf8"))
+    assert state.company.battles == 0 and not state.company.recovering
+    state.company.hired.append("beric")
+    state.patrols.contact = GANGS[0]
+    return state
+
+
+@pytest.mark.parametrize("lost", [True, False])
+def test_recruit_rest_and_idempotent_reward(lost):
+    state = contact()
+    encounter, battle = deploy(state)
+    gold = state.trip.gold
+    ines = battle.units[next(i for i, k in encounter.slots if k == "ines")]
+    assert ines.callsign == "Ines Vale"
+    if lost:
+        ines.lost = True
+    else:
+        ines.hp = 0
+    for unit, side in zip(battle.units, battle.side, strict=True):
+        if side == 1:
+            unit.hp = 0
+    report = battle.results()
+    assert report.outcome == "Victory"
+    before = state.encode()
+    with pytest.raises(ValueError):
+        encounter.apply(state, replace(report, seed=0))
+    assert state.encode() == before
+    encounter.apply(state, report)
+    saved = state.encode()
+    assert json.loads(saved)["schema"] == 2
+    loaded = decode(saved)
+    assert not encounter.apply(loaded, report)
+    assert loaded.encode() == saved
+    assert loaded.trip.gold == gold + GANGS[0].reward
+    assert loaded.company.available == ("founder-1", "founder-2", "founder-3", "beric")
+    assert loaded.company.wages == 10
+    loaded.patrols.contact = GANGS[1]
+    next_encounter, _ = deploy(loaded)
+    assert next_encounter.slots[3:] == ((6, "beric"),)
+    next_encounter.apply(loaded, None)
+    assert loaded.trip.gold == gold + GANGS[0].reward - 20
+    loaded.company.rest(loaded.trip)
+    assert loaded.company.recovering == ["ines"]
+    while loaded.trip.stops:
+        loaded.trip.tick()
+    loaded.company.rest(loaded.trip)
+    assert loaded.company.available == ("founder-1", "founder-2", "founder-3", "ines", "beric")
+
+
+def test_defeat_and_invalid_recovery_data():
+    state = contact()
+    encounter, battle = deploy(state)
+    for unit, side in zip(battle.units, battle.side, strict=True):
+        if side == 0:
+            unit.hp = 0
+    encounter.apply(state, battle.results())
+    assert not state.company.available
+    assert not state.patrols.defeated
+    state.patrols.contact = GANGS[1]
+    with pytest.raises(ValueError, match="No ready"):
+        deploy(state)
+    atlas = Atlas()
+    atlas.company = state.company
+    atlas.patrols = state.patrols
+    atlas.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_f), (0, 0))
+    atlas.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), (300, 390))
+    assert not atlas.fight
+    atlas.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_e), (0, 0))
+    assert not atlas.patrols.contact
+    for invalid in (["unknown"], ["ines", "ines"]):
+        data = json.loads(state.encode())
+        data["company"]["recovering"] = invalid
+        with pytest.raises(ValueError):
+            decode(json.dumps(data))
+
+
+
+def test_mixed_casualties_keep_identity_across_slot_changes():
+    state = contact()
+    encounter, battle = deploy(state)
+    for slot, key in encounter.slots:
+        if key == "founder-1":
+            battle.units[slot].hp = 0
+        if key == "ines":
+            battle.units[slot].lost = True
+    for unit, side in zip(battle.units, battle.side, strict=True):
+        if side:
+            unit.hp = 0
+    encounter.apply(state, battle.results())
+    loaded = decode(state.encode())
+    assert loaded.company.recovering == ["founder-1", "ines"]
+    loaded.patrols.contact = GANGS[1]
+    second, battle = deploy(loaded)
+    assert tuple(key for _, key in second.slots) == ("founder-2", "founder-3", "beric")
+    assert battle.units[second.slots[0][0]].kind == "Spearman"
+    second.apply(loaded, None)
+    while loaded.trip.stops:
+        loaded.trip.tick()
+    loaded.company.rest(loaded.trip)
+    assert len(loaded.company.available) == 5

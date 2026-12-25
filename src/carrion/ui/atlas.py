@@ -248,7 +248,7 @@ class Atlas:
         if self.patrols.contact:
             click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
             if k == pg.K_f or (click and pg.Rect(258, 376, 205, 48).collidepoint(pos)):
-                self.fight = True
+                self.fight = bool(self.company.available)
             elif k == pg.K_e or (click and pg.Rect(493, 376, 205, 48).collidepoint(pos)):
                 self.notice = self.patrols.resolve(t, "Evade")
             return k == pg.K_ESCAPE
@@ -676,7 +676,8 @@ class Atlas:
             label(s, gang.name, 480, 275, 32)
             label(s, f"Three raiders     /     Bounty   {gang.reward} crowns", 480, 317)
             label(s, "Defeat or withdrawal costs up to 20 crowns", 480, 348, 16)
-            for x, title in [(258, "Fight   [F]"), (493, "Evade  +3h   [E]")]:
+            fight = "Fight   [F]" if self.company.available else "None ready"
+            for x, title in [(258, fight), (493, "Evade  +3h   [E]")]:
                 pg.draw.rect(s, "#80382b", (x, 376, 205, 48), border_radius=5)
                 label(s, title, x + 102, 400)
             label(s, "Esc   Return to menu", 480, 447, 15, GOLD)

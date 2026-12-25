@@ -5,13 +5,13 @@ from dataclasses import asdict, dataclass
 from math import isfinite
 
 from .bandits import GANGS, Patrols
-from .company import CANDIDATES, PRICES, Company
+from .company import CANDIDATES, FOUNDERS, PRICES, Company
 from .overland import TICKS, XY, March, Point
 from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 1, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 2, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -75,6 +75,12 @@ def point(pair: list[float]) -> Point:
 def company(data: dict) -> Company:
     check(data.keys() == Company.__dataclass_fields__.keys())
     c = Company(**data)
+    number(c.battles)
+    check(
+        isinstance(c.recovering, list)
+        and len(set(c.recovering)) == len(c.recovering)
+        and set(c.recovering) <= set(c.hired).union(FOUNDERS)
+    )
     check(
         isinstance(c.hired, list)
         and len(set(c.hired)) == len(c.hired)
@@ -103,6 +109,11 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and data["schema"] == 1:
+            old = data["company"]
+            check(old.keys() == Company.__dataclass_fields__.keys() - {"recovering", "battles"})
+            old.update(recovering=[], battles=0)
+            data["schema"] = 2
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

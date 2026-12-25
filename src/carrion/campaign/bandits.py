@@ -6,7 +6,7 @@ from math import dist
 from carrion.combat.duel import Fighter
 from carrion.combat.skirmish import Battle
 
-from .company import CANDIDATES
+from .company import CANDIDATES, FOUNDERS
 from .overland import Point, bank, road_point, sight
 from .travel import Journey, route
 
@@ -118,8 +118,17 @@ class Patrols:
 
 
 def ambush(gang: Gang, hour: int, recruits: tuple[str, ...] = ()) -> Battle:
-    allies = [Fighter((0, 0), kind) for kind in ("Swordsman", "Spearman", "Archer")]
-    for key in recruits:
+    return field_party(gang, hour, (*FOUNDERS, *recruits))
+
+
+def field_party(gang: Gang, hour: int, keys: tuple[str, ...]) -> Battle:
+    if not keys:
+        raise ValueError("No ready soldiers")
+    allies = []
+    for key in keys:
+        if key in FOUNDERS:
+            allies.append(Fighter((0, 0), FOUNDERS[key]))
+            continue
         recruit = CANDIDATES[key]
         allies.append(Fighter((0, 0), recruit.kind, callsign=recruit.name))
     foes = [

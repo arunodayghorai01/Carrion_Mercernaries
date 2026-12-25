@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pygame as pg
 
-from carrion.campaign.company import CANDIDATES, PRICES, Company
+from carrion.campaign.company import CANDIDATES, FOUNDERS, PRICES, Company
 from carrion.campaign.travel import TOWNS, Journey
 
 ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
@@ -212,7 +212,7 @@ class Visit:
         elif p == "party":
             title = "The company"
             lines = [
-                f"{3 + len(c.hired)} fighters    /    {c.wages} crowns daily",
+                f"{len(c.available)} ready    /    {c.wages} crowns daily",
                 f"Unpaid wages    {c.arrears} crowns",
             ]
             scene = "road"
@@ -265,8 +265,13 @@ class Visit:
                 18,
             )
         if p == "party":
-            names = ["Swordsman", "Spearman", "Archer"] + [
-                CANDIDATES[k].name + "   /   " + CANDIDATES[k].kind for k in c.hired
+            names = [
+                kind + ("   /   Needs rest" if key in c.recovering else "")
+                for key, kind in FOUNDERS.items()
+            ] + [
+                CANDIDATES[k].name + "   /   "
+                + ("Needs rest" if k in c.recovering else CANDIDATES[k].kind)
+                for k in c.hired
             ]
             for i, name in enumerate(names):
                 text(s, name, 805, 243 + i * 48)

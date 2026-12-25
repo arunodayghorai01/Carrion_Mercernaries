@@ -8,7 +8,7 @@ import pygame as pg
 if sys.platform == "emscripten":
     sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from carrion.campaign.bandits import ambush
+from carrion.campaign.encounter import deploy
 from carrion.combat.duel import Duel, Fighter
 from carrion.rendering.field import point
 from carrion.rendering.terrain import pick
@@ -65,9 +65,8 @@ async def play() -> None:
                     break
                 if atlas.fight and atlas.patrols.contact:
                     atlas.fight = False
-                    battle = ambush(
-                        atlas.patrols.contact, atlas.trip.hour, tuple(atlas.company.hired)
-                    )
+                    atlas.checkpoint()
+                    encounter, battle = deploy(atlas.snapshot())
                     back = await skirmish.run(
                         window,
                         battle.units[0],
@@ -75,11 +74,12 @@ async def play() -> None:
                         settings=menu.settings,
                         encounter=battle,
                     )
-                    outcome = battle.results().outcome if battle.over else "Withdrawal"
-                    atlas.notice = atlas.patrols.resolve(atlas.trip, outcome)
                     if not back and not WEB:
                         pg.quit()
                         return
+                    report = battle.results() if back and battle.over else None
+                    atlas.notice = encounter.apply(atlas.snapshot(), report)
+                    atlas.checkpoint()
                     travelling = back
                     clock.tick()
                     area = hud.get_rect().fit(window.get_rect())
