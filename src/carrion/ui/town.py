@@ -188,11 +188,13 @@ class Visit:
             ]
         if p == "rest":
             hours = (6 - t.hour) % 24 or 24
+            food, herbs = c.meals()
+            cost = f"Rations {food}   /   Herbs {herbs}"
             if c.shortfall(t):
                 label = "Rest to wage dispute" if hours >= 3 else "Accept arrears and rest"
-                choices = [("sleep", f"{label}   /   Reserve 2 rations")]
+                choices = [("sleep", f"{label}   /   {cost}")]
             else:
-                choices = [("sleep", "Confirm rest   /   Reserve 2 rations")]
+                choices = [("sleep", f"Confirm rest   /   {cost}")]
             if hours >= 3 and not c.shortfall(t):
                 choices.append(("start_watch", "Pause one hour into second watch"))
             choices.extend(
@@ -528,7 +530,9 @@ class Visit:
             )
             text(s, "Missing materials skip that task.", 804, 548, 17)
         if p == "rest":
-            text(s, "Town shelter   /   No raid risk", 804, 468, 18, GOLD)
+            lack = max(0, c.meals()[0] - t.food)
+            shelter = f"Need {lack} more rations" if lack else "Town shelter   /   No raid risk"
+            text(s, shelter, 804, 468, 18, GOLD)
             if hours >= 3:
                 cost = "1 herb bundle" if "Cook" in c.duties[0] and c.cargo["Herbs"] else "1 ration"
                 text(s, f"Pause after {hours // 2 + 1}h   /   {cost}", 804, 502, 18)

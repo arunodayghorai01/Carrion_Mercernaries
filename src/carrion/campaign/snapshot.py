@@ -242,7 +242,7 @@ def decode(raw: str) -> Snapshot:
                 and number(camp["town"]) == trip.town
                 and number(camp["dawn"]) == start + hours
             )
-            check(trip.hour == start + hours // 2 + 1 and trip.food >= 1)
+            check(trip.hour == start + hours // 2 + 1 and trip.food >= party.meals()[0])
             check(not trip.stops and march is None and patrols.contact is None)
         return Snapshot(
             trip,

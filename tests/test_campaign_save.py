@@ -605,3 +605,28 @@ def test_wage_dispute_survives_reload_without_double_collection(tmp_path, monkey
         c.settle(t)
         c.settle(t)
         assert t.gold == 3 and not c.arrears
+
+
+@pytest.mark.parametrize("shifts,herbs,food", [([1], 1, 1), ([0, 1], 2, 0), ([0, 1], 1, 1)])
+def test_camp_meals_match_preview_on_reload(shifts, herbs, food):
+    a = Atlas()
+    t, c = a.trip, a.company
+    t.food = food
+    c.cargo["Herbs"] = herbs
+    for i in shifts:
+        c.plan_watch(i, "Cook", "founder-1")
+    assert c.meals() == (food, herbs)
+    c.start_watch(t)
+    assert c.camp is not None
+    state = decode(a.snapshot().encode())
+    assert state.company.meals() == (t.food, c.cargo["Herbs"])
+    if not t.food:
+        broken = json.loads(state.encode())
+        broken["company"]["cargo"]["Herbs"] = 0
+        with pytest.raises(ValueError):
+            decode(json.dumps(broken))
+    state.company.end_watch(state.trip, leave=False)
+    assert state.trip.food == state.company.cargo["Herbs"] == 0
+    assert state.trip.hour == 30
+    c.end_watch(t, leave=True)
+    assert t.food + c.cargo["Herbs"] == 1

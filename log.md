@@ -533,3 +533,7 @@ tests/test_campaign_save.py and tests/test_encounter.py cover migration, assignm
 src/carrion/campaign/company.py previews actual dawn payroll and pauses the second watch for a shortfall when at least three hours remain. src/carrion/ui/town.py previews payment and arrears. Leave to find funds or carry debt to dawn. Shorter rests explicitly show the debt choice up front.
 
 tests/test_campaign_save.py verifies both decisions across repeated desktop reloads, completed work, healing and later debt collection once. 62 focused local tests and 57 isolated passed. Ruff and pip check clean. Graphify refreshed. Inspected headless main.py with temporary saves at build/wages4-800.png and build/wages6-1280.png. Full suite deferred for prior telemetry review. No hardware or live WASM run. Next strengthen interrupted watch handling and regional supply dependencies.
+
+## 2026-12-25 - CAM-08 meal reservations
+
+src/carrion/campaign/company.py, snapshot.py and src/carrion/ui/town.py count only outstanding watches, substituting available herbs for assigned cooks. The preview and save validator now agree when the first watch uses the last ration. tests/test_campaign_save.py checks partial and fully supplied cooks, short stocks, early departure, resume and invalid remaining meals. 65 focused local tests and 60 isolated passed. Ruff and pip check clean, Graphify refreshed. Inspected temporary headless main.py at build/meals4-800.png and build/meals6-1280.png. Hardware, WASM and the full suite remain unverified. Next CAM-09 finite production and shipment accounting.

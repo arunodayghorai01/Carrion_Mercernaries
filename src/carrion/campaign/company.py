@@ -427,6 +427,12 @@ class Company:
         self.check_duties(plan)
         self.duties = plan
 
+    def meals(self) -> tuple[int, int]:
+        """Count only unfinished watches. A cook can substitute one bundle per meal."""
+        remaining = self.duties[1:] if self.camp is not None else self.duties
+        herbs = min(self.cargo["Herbs"], sum("Cook" in roles for roles in remaining))
+        return len(remaining) - herbs, herbs
+
     def _complete_watch(self, trip: Journey, index: int) -> None:
         roles = self.duties[index]
         # Use only stock present at the start of this watch.
@@ -452,8 +458,8 @@ class Company:
     def start_watch(self, trip: Journey) -> str:
         """Complete one watch and stop an hour into the next, before dawn."""
         hours = (6 - trip.hour) % 24 or 24
-        if self.camp is not None or trip.stops or trip.food < 2 or hours < 3:
-            return "Watches require three hours and two rations"
+        if self.camp is not None or trip.stops or trip.food < self.meals()[0] or hours < 3:
+            return "Need three hours and supplies for both watches"
         self.check_duties(self.duties)
         self.camp = {"town": trip.town, "start": trip.hour, "dawn": trip.hour + hours}
         trip.hour += hours // 2 + 1
@@ -469,7 +475,7 @@ class Company:
             self.camp = None
             self.duties = [{}, {}]
             return "Camp closed. No further rations used."
-        if not trip.food or trip.hour >= self.camp["dawn"]:
+        if trip.food < self.meals()[0] or trip.hour >= self.camp["dawn"]:
             return "Cannot finish this watch"
         self.check_duties(self.duties)
         trip.hour = self.camp["dawn"]
@@ -481,8 +487,8 @@ class Company:
     def rest(self, trip: Journey) -> str:
         if self.camp is not None:
             return "Resume or leave the second watch"
-        if trip.stops or trip.food < 2:
-            return "Rest requires two rations in town"
+        if trip.stops or trip.food < self.meals()[0]:
+            return "Need supplies for both watches in town"
         self.check_duties(self.duties)
         if any(self.duties) and ((6 - trip.hour) % 24 or 24) < 3:
             return "Clear duties or allow at least three hours"
