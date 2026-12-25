@@ -298,3 +298,79 @@ def test_portable_campaign(tmp_path):
     with pytest.raises(Incompatible):
         import_slot(new, portable, "Future")
     assert latest(new) == (expected, False)
+
+
+def exercise_repeated_journey(roundtrip):
+    from carrion.campaign.encounter import deploy
+
+    state = Snapshot(Journey(), None, Company(), Patrols(), 1, False, None)
+    c, t = state.company, state.trip
+    c.hire(t, "ines")
+    c.equip("ines", "founder-1:0")
+    c.assign("founder-2", None)
+    owners = c.owners.copy()
+
+    def resume(original):
+        for _ in range(2):
+            restored = roundtrip(original)
+            assert restored == original
+            assert restored.company.owners == owners
+            assert restored.company.reserves == ("founder-2",)
+            original = restored
+        return original
+
+    c.parcel(t)
+    assert t.depart(1)
+    for _ in range(6):
+        t.tick()
+    c.parcel(t)
+    state = resume(state)
+    state.company.parcel(state.trip)
+    assert state.trip.gold == 114
+    state.company.rest(state.trip)
+    state = resume(state)
+    state.company.settle(state.trip)
+    assert state.trip.gold == 110 and state.company.next_pay == 54
+    state.target = 3
+    assert state.trip.depart(3)
+    state = resume(state)
+    state.trip.tick()
+    assert state.trip.gold == 98
+    state = resume(state)
+    while state.trip.stops:
+        state.trip.tick()
+    assert (state.trip.gold, state.trip.hour, state.trip.town) == (98, 36, 3)
+    state.patrols.contact = GANGS[0]
+    encounter, battle = deploy(state)
+    for unit, side in zip(battle.units, battle.side, strict=True):
+        if side:
+            unit.hp = 0
+    report = battle.results()
+    encounter.apply(state, report)
+    state = resume(state)
+    assert not encounter.apply(state, report)
+    assert state.trip.gold == 98 + GANGS[0].reward
+    state.free = True
+    state.march = March(XY[3], [])
+    assert state.march.order(XY[0], 0)
+    for _ in range(13):
+        state.march.tick(state.trip)
+    path = state.march.path.copy()
+    state.march.path.clear()
+    state.march.town = None
+    restored = resume(state)
+    for s in (state, restored):
+        assert s.march.order(XY[0], 0) and path
+        while s.march.path:
+            s.march.tick(s.trip)
+    assert state == restored
+
+
+def test_repeated_desktop_journey(tmp_path):
+    path = tmp_path / "repeat.db"
+
+    def roundtrip(state):
+        save(path, state)
+        return load(path)[0]
+
+    exercise_repeated_journey(roundtrip)

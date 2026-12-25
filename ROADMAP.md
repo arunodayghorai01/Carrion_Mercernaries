@@ -81,3 +81,7 @@ Confirmed rules for MAP-02: ruined houses are inaccessible, fences cannot be vau
 | v1.0 | Campaign polish, accessibility, performance and distribution |
 
 These are planning targets. Squads currently persist through rematches only while the editor stays open.
+
+## 2026-12-25 - CAM-01 Repeated resumes
+
+tests/test_campaign_save.py resumes each boundary twice in SQLite with permanent gear and reserves. Replaying delivery, payroll and victory leaves balances unchanged. The 12-crown toll is paid once and a halted overland march finishes identically. Local tests/test_browser_save.py runs the same journey through Python browser recovery. 42 focused tests passed locally and 37 on isolated checkpoint sources. Ruff clean. Browser runtime, hardware and full suite remain unverified due to missing WASM runtime and earlier telemetry review. Next CAM-06 fixed quotes and load limits.
