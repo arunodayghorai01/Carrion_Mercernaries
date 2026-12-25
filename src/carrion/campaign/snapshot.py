@@ -11,7 +11,7 @@ from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 3, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 4, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -102,6 +102,12 @@ def company(data: dict) -> Company:
     if c.deadline is not None:
         number(c.deadline)
     check(type(c.paid) is bool and (not c.paid or c.deadline is not None))
+    check(
+        isinstance(c.formation, list)
+        and 1 <= len(c.formation) <= 8
+        and len(set(c.formation)) == len(c.formation)
+        and set(c.formation) <= set(c.members)
+    )
     c.validate_gear()
     return c
 
@@ -114,16 +120,23 @@ def decode(raw: str) -> Snapshot:
             old = data["company"]
             check(
                 old.keys()
-                == Company.__dataclass_fields__.keys() - {"recovering", "battles", "owners"}
+                == Company.__dataclass_fields__.keys()
+                - {"recovering", "battles", "owners", "formation"}
             )
             old.update(recovering=[], battles=0)
             data["schema"] = 2
         if type(data["schema"]) is int and data["schema"] == 2:
             old = data["company"]
-            check(old.keys() == Company.__dataclass_fields__.keys() - {"owners"})
+            check(old.keys() == Company.__dataclass_fields__.keys() - {"owners", "formation"})
             check(isinstance(old["hired"], list) and len(old["hired"]) <= len(CANDIDATES))
             old["owners"] = issue((*FOUNDERS, *old["hired"]))
             data["schema"] = 3
+        if type(data["schema"]) is int and data["schema"] == 3:
+            old = data["company"]
+            check(old.keys() == Company.__dataclass_fields__.keys() - {"formation"})
+            check(isinstance(old["hired"], list) and len(old["hired"]) <= len(CANDIDATES))
+            old["formation"] = [*FOUNDERS, *old["hired"]]
+            data["schema"] = 4
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

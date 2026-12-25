@@ -85,18 +85,28 @@ class Visit:
             return [
                 (
                     "member:" + key,
-                    member_name(key)
+                    (f"{i + 1}. " if key in c.formation else "Reserve / ")
+                    + member_name(key)
                     + " / "
                     + c.kit(key)[0]
                     + (" / Needs rest" if key in c.recovering else ""),
                 )
-                for key in c.members
+                for i, key in enumerate((*c.formation, *c.reserves))
+            ]
+        if p == "slots":
+            return [
+                (f"slot:{i}", f"{i + 1}. {member_name(key)}") for i, key in enumerate(c.formation)
             ]
         if p == "kit":
             return [
                 ("weapons", "Swap weapon"),
                 ("suits", "Swap armour"),
                 ("shields", "Manage shields"),
+                ("slots", "Swap deployment slot"),
+                (
+                    "reserve",
+                    "Join formation" if self.selected in c.reserves else "Move to reserves",
+                ),
             ]
         if p in ("weapons", "suits", "shields"):
             slot = ("weapons", "suits", "shields").index(p)
@@ -164,7 +174,7 @@ class Visit:
             if p == "town":
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
-            if p in ("weapons", "suits", "shields"):
+            if p in ("weapons", "suits", "shields", "slots"):
                 self.page = "kit"
             if p == "kit":
                 self.page = "party"
@@ -190,6 +200,9 @@ class Visit:
         if action.startswith("member:"):
             self.selected = action.split(":")[1]
             self.page, self.index = "kit", 0
+        elif action == "reserve" or action.startswith("slot:"):
+            self.notice = c.assign(self.selected, None if action == "reserve" else int(action[5:]))
+            self.page, self.index = "party", 0
         elif action.startswith("item:"):
             self.notice = c.equip(self.selected, action[5:])
             self.page, self.index = "kit", 0
@@ -255,6 +268,12 @@ class Visit:
                 "Warning: parcel will be late"
                 if not c.paid and c.deadline is not None and t.hour + hours > c.deadline
                 else "Wake at 06:00",
+            ]
+        elif p == "slots":
+            title = "Deployment order"
+            lines = [
+                member_name(self.selected) + " / Choose a slot",
+                "Wounded soldiers sit out until rested.",
             ]
         elif p in ("kit", "weapons", "suits", "shields"):
             title = member_name(self.selected)

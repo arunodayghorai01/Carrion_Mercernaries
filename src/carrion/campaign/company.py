@@ -65,6 +65,34 @@ class Company:
     recovering: list[str] = field(default_factory=list)
     battles: int = 0
     owners: dict[str, str] = field(default_factory=issue)
+    formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
+
+    @property
+    def reserves(self) -> tuple[str, ...]:
+        return tuple(key for key in self.members if key not in self.formation)
+
+    def assign(self, key: str, slot: int | None) -> str:
+        if key not in self.members:
+            raise ValueError("Unknown soldier")
+        order = self.formation
+        if slot is None:
+            if key in order:
+                if len(order) == 1 or self.available == (key,):
+                    return "Keep one soldier in the field"
+                order.remove(key)
+                return "Moved to reserves"
+            if len(order) >= 8:
+                return "Formation full"
+            order.append(key)
+            return "Added to formation"
+        if type(slot) is not int or not 0 <= slot < len(order):
+            raise ValueError("Invalid formation slot")
+        if key in order:
+            order[order.index(key)] = order[slot]
+        elif key in self.recovering and self.available == (order[slot],):
+            return "Keep one ready soldier in the field"
+        order[slot] = key
+        return "Formation updated"
 
     @property
     def members(self) -> tuple[str, ...]:
@@ -119,7 +147,7 @@ class Company:
 
     @property
     def available(self) -> tuple[str, ...]:
-        return tuple(key for key in (*FOUNDERS, *self.hired) if key not in self.recovering)
+        return tuple(key for key in self.formation if key not in self.recovering)
 
     @property
     def wages(self) -> int:
@@ -144,6 +172,8 @@ class Company:
             return "Not enough crowns"
         trip.gold -= recruit.fee
         self.hired.append(key)
+        if len(self.formation) < 8:
+            self.formation.append(key)
         self.owners.update(issue((key,)))
         return recruit.name + " joined the company"
 

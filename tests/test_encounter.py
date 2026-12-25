@@ -18,6 +18,7 @@ def contact():
     state = decode(V1.read_text(encoding="utf8"))
     assert state.company.battles == 0 and not state.company.recovering
     state.company.hired.append("beric")
+    state.company.formation.append("beric")
     state.company.owners.update(issue(("beric",)))
     state.patrols.contact = GANGS[0]
     return state
@@ -45,7 +46,7 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 3
+    assert json.loads(saved)["schema"] == 4
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved
@@ -122,6 +123,7 @@ def test_gear_swap_withdrawal_and_legacy_upgrade():
     old = json.loads(state.encode())
     old["schema"] = 2
     old["company"].pop("owners")
+    old["company"].pop("formation")
     state = decode(json.dumps(old))
     c = state.company
     assert "stowed" in c.equip("ines", "founder-1:0")
@@ -142,5 +144,38 @@ def test_gear_swap_withdrawal_and_legacy_upgrade():
     for bad in ({"ines:2": "ines"}, {"ines:0": "ines"}, {"ines:1": "ghost"}, {"extra": "stash"}):
         data = json.loads(state.encode())
         data["company"]["owners"].update(bad)
+        with pytest.raises(ValueError):
+            decode(json.dumps(data))
+
+
+def test_order_reserves_recovery_and_board():
+    state = contact()
+    legacy = json.loads(state.encode())
+    legacy["schema"] = 3
+    legacy["company"].pop("formation")
+    state = decode(json.dumps(legacy))
+    c = state.company
+    assert tuple(c.formation) == c.members
+    c.assign("beric", 0)
+    c.assign("ines", None)
+    c.recovering.append("founder-2")
+    loaded = decode(state.encode())
+    party = loaded.company
+    assert party.reserves == ("ines",)
+    assert party.owners == c.owners and party.wages == 10
+    encounter, battle = deploy(loaded)
+    assert tuple(key for _, key in encounter.slots) == ("beric", "founder-3", "founder-1")
+    assert battle.units[0].callsign == "Beric Fenward"
+    assert len({u.pos for u in battle.units}) == len(battle.units)
+    assert all(battle.tiles[u.pos] != "Rock" for u in battle.units)
+    party.assign("ines", 0)
+    assert party.reserves == ("beric",)
+    with pytest.raises(ValueError, match="Stale"):
+        encounter.apply(loaded, None)
+    party.assign("beric", None)
+    assert not party.reserves
+    for bad in ([], ["ines", "ines"], ["ghost"]):
+        data = json.loads(state.encode())
+        data["company"]["formation"] = bad
         with pytest.raises(ValueError):
             decode(json.dumps(data))
