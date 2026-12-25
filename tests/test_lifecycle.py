@@ -44,7 +44,8 @@ def test_duel_report_and_fresh_rematch():
 
 
 @pytest.mark.parametrize("tactics", [False, True])
-def test_delegation_pause_replay_and_restart(tactics):
+def test_delegation_pause_replay_and_restart(tactics, monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     pg.font.init()
     setup = team(6), team(8)
     b = Battle(3, rosters=setup, preset="Greenfields", tactics=tactics)

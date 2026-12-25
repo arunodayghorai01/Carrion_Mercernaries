@@ -1,0 +1,161 @@
+"""Versioned Blackwater Vale snapshots. No renderer, clock or storage dependencies."""
+
+import json
+from dataclasses import asdict, dataclass
+from math import isfinite
+
+from .bandits import GANGS, Patrols
+from .company import CANDIDATES, PRICES, Company
+from .overland import TICKS, XY, March, Point
+from .travel import ROADS, Journey
+
+TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
+GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
+VERSION = {"schema": 1, "world": "blackwater-vale", "roads": 1, "rules": 1}
+
+
+@dataclass
+class Snapshot:
+    trip: Journey
+    march: March | None
+    company: Company
+    patrols: Patrols
+    target: int
+    free: bool
+    waypoint: int | None
+
+    def encode(self) -> str:
+        t, p = self.trip, self.patrols
+        trip = asdict(t)
+        trip.update(town=TOWN_IDS[t.town], stops=[TOWN_IDS[i] for i in t.stops])
+        march = asdict(self.march) if self.march else None
+        if march and self.march and self.march.town is not None:
+            march["town"] = TOWN_IDS[self.march.town]
+        ids = {gang: key for key, gang in GANG_IDS.items()}
+        data = dict(
+            VERSION,
+            trip=trip,
+            march=march,
+            company=asdict(self.company),
+            target=TOWN_IDS[self.target],
+            free=self.free,
+            waypoint=self.waypoint,
+            patrols={
+                "passed": p.passed,
+                "contact": ids[p.contact] if p.contact else None,
+                "defeated": sorted(ids[g] for g in p.defeated),
+                "avoided": sorted(ids[g] for g in p.avoided),
+            },
+        )
+        return json.dumps(data, allow_nan=False, sort_keys=True, separators=(",", ":"))
+
+
+class Incompatible(ValueError):
+    """A different version must not silently roll back to an older save."""
+
+
+def check(valid: bool) -> None:
+    if not valid:
+        raise ValueError("Invalid campaign data")
+
+
+def number(n: int, maximum: int = 10**9) -> int:
+    check(type(n) is int and 0 <= n <= maximum)
+    return n
+
+
+def point(pair: list[float]) -> Point:
+    check(isinstance(pair, list) and len(pair) == 2)
+    x, y = pair
+    check(all(type(n) in (int, float) and isfinite(n) for n in pair))
+    check(0 <= x <= 960 and 0 <= y <= 720)
+    return x, y
+
+
+def company(data: dict) -> Company:
+    check(data.keys() == Company.__dataclass_fields__.keys())
+    c = Company(**data)
+    check(
+        isinstance(c.hired, list)
+        and len(set(c.hired)) == len(c.hired)
+        and set(c.hired) <= CANDIDATES.keys()
+    )
+    check(
+        isinstance(c.stalls, list)
+        and isinstance(c.cash, list)
+        and len(c.stalls) == len(c.cash) == 2
+    )
+    for items in [c.cargo, *c.stalls]:
+        check(items.keys() == PRICES.keys())
+        for qty in items.values():
+            number(qty)
+    for cash in c.cash:
+        number(cash)
+    number(c.arrears)
+    check(number(c.next_pay) % 24 == 6)
+    if c.deadline is not None:
+        number(c.deadline)
+    check(type(c.paid) is bool and (not c.paid or c.deadline is not None))
+    return c
+
+
+def decode(raw: str) -> Snapshot:
+    try:
+        check(type(raw) is str and len(raw) < 200000)
+        data = json.loads(raw)
+        for key, expected in VERSION.items():
+            value = data[key]
+            if type(value) is not type(expected) or value != expected:
+                raise Incompatible("Unsupported campaign version")
+        t = data["trip"]
+        check(t.keys() == Journey.__dataclass_fields__.keys())
+        check(isinstance(t["stops"], list) and len(t["stops"]) <= len(TOWN_IDS))
+        t["town"] = TOWN_IDS.index(t["town"])
+        t["stops"] = tuple(TOWN_IDS.index(i) for i in t["stops"])
+        trip = Journey(**t)
+        number(trip.hour)
+        number(trip.food, 36)
+        number(trip.gold)
+        number(trip.progress)
+        check(type(trip.halt) is bool and type(data["free"]) is bool)
+        waypoint = data["waypoint"]
+        legs = {frozenset((a, b)): hours for a, b, hours, _ in ROADS}
+        here = trip.town
+        if not trip.stops:
+            check(not trip.progress and not trip.halt and waypoint is None)
+        for i, stop in enumerate(trip.stops):
+            hours = legs[frozenset((here, stop))]
+            if i == 0:
+                check(trip.progress < hours)
+                if waypoint is not None:
+                    check(trip.progress < number(waypoint) < hours)
+            here = stop
+        m = data["march"]
+        march = None
+        if m is not None:
+            check(not trip.stops and isinstance(m["path"], list) and len(m["path"]) <= 512)
+            town = None if m["town"] is None else TOWN_IDS.index(m["town"])
+            path = [point(q) for q in m["path"]]
+            check(town is None or bool(path and path[-1] == XY[town]))
+            march = March(point(m["pos"]), path, town, number(m["ticks"], TICKS - 1))
+        p = data["patrols"]
+        check(type(p["passed"]) is bool)
+        check(isinstance(p["avoided"], list) and isinstance(p["defeated"], list))
+        patrols = Patrols(
+            defeated={GANG_IDS[i] for i in p["defeated"]},
+            avoided={GANG_IDS[i] for i in p["avoided"]},
+            contact=None if p["contact"] is None else GANG_IDS[p["contact"]],
+            passed=p["passed"],
+        )
+        check(patrols.contact not in patrols.defeated)
+        return Snapshot(
+            trip,
+            march,
+            company(data["company"]),
+            patrols,
+            TOWN_IDS.index(data["target"]),
+            data["free"],
+            waypoint,
+        )
+    except (KeyError, IndexError, TypeError, AttributeError, OverflowError, RecursionError) as exc:
+        raise ValueError("Invalid campaign data") from exc

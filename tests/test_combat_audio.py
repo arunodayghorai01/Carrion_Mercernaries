@@ -91,9 +91,35 @@ def test_accelerated_steps_do_not_stack(monkeypatch):
     monkeypatch.setattr(pg.mixer, "get_init", lambda: (44100, -16, 2))
     audio = CombatAudio()
     audio.cache.update({("step", n): None for n in range(4)})
-    audio.pending = [(0, "step"), (.19, "step"), (.38, "step"), (.57, "step")]
-    audio.advance(.25, False, .06)
-    audio.advance(.4, False, .04)
+    audio.pending = [(0, "step"), (0.19, "step"), (0.38, "step"), (0.57, "step")]
+    audio.advance(0.25, False, 0.06)
+    audio.advance(0.4, False, 0.04)
     assert audio.take["step"] == 1
-    audio.advance(.6, False, .25)
+    audio.advance(0.6, False, 0.25)
     assert audio.take["step"] == 2
+
+
+def test_output_loss_and_reconnect(monkeypatch):
+    audio = CombatAudio()
+    played = []
+
+    class Device:
+        def play(self):
+            raise pg.error("Audio device disconnected")
+
+    class Restored:
+        def play(self):
+            played.append("restored")
+
+    monkeypatch.setattr(pg.mixer, "get_init", lambda: (44100, -16, 2))
+    audio.cache["clash", 0] = Device()
+    audio.pending = [(0, "clash"), (1, "clash"), (2, "clash")]
+    audio.advance(0, False)
+    assert not audio.cache
+    monkeypatch.setattr(pg.mixer, "get_init", lambda: None)
+    audio.advance(1, False)
+    assert audio.pending == [(2, "clash")]
+    monkeypatch.setattr(pg.mixer, "get_init", lambda: (44100, -16, 2))
+    audio.cache["clash", 1] = Restored()
+    audio.advance(2, False)
+    assert played == ["restored"]

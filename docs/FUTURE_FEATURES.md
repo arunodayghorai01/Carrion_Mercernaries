@@ -488,3 +488,13 @@ The acting figure rises and falls over a stationary base with a gold ring and ch
 - UX-01 (2026-12-23) — Gloved grips replace circular hand markers. Checked mirrored sword grips, single and paired hand counts and rendered previews at native and smaller scales. See docs/BATTLE_ANIMATIONS.md.
 
 - UX-01 (2026-12-23) — First playable [full-width HUD](skirmish-hud.png) with [scrolling ability cards](skirmish-tray.png), contextual route warnings, optional Details and pinned End Turn. Check pointer, wheel and Page Up/Down routing independently of map zoom and initiative. Future unlock progression and new abilities are separate proposals. Live browser and accessibility review remain open.
+
+## Campaign planning · 25 December 2026
+
+Proposed scope only. [Campaign sequence and checks](../plans/CAMPAIGN.md) connects SAVE-01, GEAR-01, CAMP-01, WORLD-01, JOB-01, MEM-01 and POL-01. The CAM numbers are planning references within those features. Existing milestone status is unchanged.
+
+The first proposed acceptance trip is Dunmere to Greyford with recruitment, equipment, a sealed delivery, trade, camp and reload. See [content and branching quests](../plans/CAMPAIGN-CONTENT.md) and [art production and approvals](../plans/CAMPAIGN-ART.md). Review the map and settlement compositions before commissioning variants. No new gameplay or assets have been approved.
+
+## 25 December 2026 - CAM-03 to CAM-08 prototype
+
+CAMP-01, WORLD-01 and JOB-01 now have a local [two-town prototype](../plans/CAMPAIGN-PROGRESS.md). Recruitment, market transfers, one delivery, roster inspection, ambush reinforcements and rest have automated coverage. SAVE-01, durable battle consequences, browser validation and production art remain open. No milestone promoted.

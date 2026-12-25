@@ -123,3 +123,17 @@ Each JSON row includes pacing by weapon, armour and shield. Action counts record
 20 December 2026. The same 300 A3 scenarios finished with 1,653 deaths, 754 exits and 2,859 rounds. Report damage and kill credit reconciled against fighter health and simulation totals. No stalls or rejected commands. Overkill now logs the HP actually lost, so older textual replay digests may change.
 
 tests/test_lifecycle.py checks a full duel, the round cap, Greenfields seed 3 in 6v8 standard and tactical modes, repeated names, handoffs, pause during attack playback, speed changes, spectator completion, a fresh deployment and replay with identical reports, hit records and logs. It also checks bleeding, pursuit dismissal and saved keys. tests/test_skirmish.py covers renewed pursuit. Inspected offscreen report and controls rendering at 1280x720 and 800x450. Physical input, sound and sustained hardware timings remain A5 work.
+
+## A5 device and playback checks
+
+25 December 2026. Windows SDL, Intel Core Ultra 9 285H, Python 3.12.14, pygame-ce 2.5.8. Standard 6v8, Crow's End Village seed 3. Each phase starts at the same seeded position. Run `python tools/simulation/profile_frames.py --hidden --frames 1200` in the project environment. The harness enables test controls only during view construction and fails if playback is inactive. Counts include 20 warmup frames omitted from timing.
+
+| Phase | Commands | Median ms | p95 ms | Worst ms |
+|---|---:|---:|---:|---:|
+| Movement preview | 0 | 11.86 | 15.20 | 20.11 |
+| Spectator 1x | 29 | 12.86 | 17.76 | 39.19 |
+| Spectator 4x | 101 | 13.04 | 20.86 | 35.18 |
+
+The hidden 1920x1080 surface includes scaling from 1280x720 and SDL flip. Desktop reported 1536x960. This is a diagnostic run with other activity on the machine. Both spectator phases exceeded the provisional 16.67 ms p95 target. Update-only p95 was 0.02 ms at 1x and 4.96 ms at 4x. Repeat with a visible display, isolate rendering and scaling costs, and verify control response before sign-off.
+
+Mixer initialization returned 44100 Hz, signed 16-bit stereo. A deliberately unavailable SDL audio driver skipped due cues without crashing. A regression test simulates loss between mixer availability check and playback, then restored output. Physical listening, live hotplug and pointer checks at both sizes remain open.

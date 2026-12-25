@@ -24,7 +24,9 @@ def test_menu_routes_and_confirm_exit():
     assert title.page == "home"
     assert click(title, 3) == "campaign"
     assert press(title, pg.K_c) == "campaign"
-    click(title, 4)
+    assert click(title, 4) == "resume"
+    assert press(title, pg.K_r) == "resume"
+    click(title, 5)
     assert click(title, 1) == "quit"
 
 

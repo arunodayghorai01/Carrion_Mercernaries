@@ -24,7 +24,7 @@ from carrion.ui import action_bar
 from carrion.ui.battlefields import Selection
 from carrion.ui.controls import SKIRMISH_MENU, menu_icon
 from carrion.ui.morale import gauge
-from carrion.ui.runtime import WEB, FieldDrag, frame
+from carrion.ui.runtime import WEB, FieldDrag, autobattle_enabled, frame
 from carrion.ui.squads import Setup
 from carrion.ui.title import Settings, pause_game
 from carrion.ui.trim import leather
@@ -129,6 +129,7 @@ class View:
         self.refresh()
         self.fonts = {}
         self.orders = Orders()
+        self.test_controls = autobattle_enabled()
         self.auto = self.orders.auto
         self.seed_input: str | None = None
         self.speed, self.muted = self.settings.speed, self.settings.muted
@@ -450,6 +451,14 @@ class View:
                     return i
         return None
 
+    def show_orders(self) -> bool:
+        return (
+            self.test_controls
+            and not self.b.over
+            and self.mode != "move_mode"
+            and self.inspect in self.b.living(0)
+        )
+
     def assign(self, job: Job, target: int | None = None) -> None:
         b, i = self.b, self.inspect
         self.orders.assign(b, i, job, target)
@@ -587,7 +596,7 @@ class View:
                 return ""
             if click and FIELD.collidepoint(pos):
                 self.details = False
-        if click and self.inspect in b.living(0) and not b.over and self.mode != "move_mode":
+        if click and self.show_orders():
             for job, box in ORDER_BUTTONS.items():
                 if box.collidepoint(pos):
                     self.details = False
@@ -661,7 +670,7 @@ class View:
             self.muted = not self.muted
         if b.over:
             return ""
-        if key == pg.K_v:
+        if self.test_controls and key == pg.K_v:
             allies = b.living(0)
             manual = all(i in self.auto for i in allies)
             for i in allies:
@@ -673,7 +682,7 @@ class View:
             self.portrait_offset = 0
             self.mode = ""
             return ""
-        if key == pg.K_d and self.inspect in b.living(0):
+        if self.test_controls and key == pg.K_d and self.inspect in b.living(0):
             self.assign("manual" if self.inspect in self.auto else "auto")
             return ""
         if self.mode == "protect":
@@ -1571,11 +1580,11 @@ class View:
             15,
             GOLD,
         )
-        if self.inspect in b.living(0) and not b.over and self.mode != "move_mode":
+        if self.show_orders():
             i = self.inspect
             picking = self.mode == "protect"
             label = "Choose teammate" if picking else self.order_label(i)
-            text("ORDERS", x, 469, 14, GOLD)
+            text("TEST AI", x, 469, 14, GOLD)
             text(label, x + 85, 466, 17, BLUE)
             order = self.orders.jobs.get(i)
             default = (
@@ -1606,7 +1615,7 @@ class View:
         ):
             s.blit(leather(*box.size, box.collidepoint(mouse)), box)
             text(name, *box.center, 16, GOLD, True)
-        if self.inspect in b.living(0) and self.mode != "move_mode":
+        if self.show_orders():
             order = self.orders.jobs.get(self.inspect)
             for job, box in ORDER_BUTTONS.items():
                 active = (

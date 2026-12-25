@@ -421,3 +421,46 @@ Added vercel.json, updated tools/build_web.py to permit WAV assets and documente
 
 ## 2026-12-24 - Synchronize playable build with GitHub
 Prepared the local game, combat audio, weapon art, browser builder, tests, plans and runtime documentation on top of 6931144. Preserved the earlier remote Vercel entry above. Excluded machine settings, standalone art studies and generated build folders. Ruff, 222 tests and desktop checks passed locally. Live deployment not verified.
+
+## 2026-12-24 - Test-only auto-battle controls
+
+TestAutoBattle.cmd opts into CARRION_TEST_AUTOBATTLE=1 for the launcher session. Updated src/carrion/ui/runtime.py, skirmish.py and title.py to hide delegation controls and hints and ignore their input in ordinary desktop and browser play. README.md documents the launcher. Updated tests/test_{awareness,battlefield,lifecycle,orders,skirmish}.py for explicit opt-in and blocked inputs. 224 tests passed, UI and test lint passed, and both toolbars were visually checked. Browser mode simulated only.
+
+## 2026-12-25 - Blackwater Vale campaign and visual production planning
+
+Added plans/CAMPAIGN.md, plans/CAMPAIGN-CONTENT.md and plans/CAMPAIGN-ART.md. Linked from plans/README.md and docs/FUTURE_FEATURES.md. Proposed 12 campaign packages, six settlements, twelve services, fourteen contracts and staged asset preparation. Checked plan links, Markdown table widths, package and quest counts, fixture arithmetic and the six-hour toll-free route with travel.route. No runtime edits, asset generation, purchases or approvals. Full game tests and visual inspections were skipped for this documentation-only change. Art decisions, balance, implementation and live platform validation remain open.
+
+## 2026-12-25 - Blackwater Vale campaign concept art
+
+Created four AI-generated review mockups and provenance notes in assets/campaign/concepts/blackwater-vale, with local archive dist/Blackwater-Vale-Campaign-Art.zip. Checked the rendered images and example prices. Town crowd and clothing continuity need art review. Flattened concepts only, no gameplay or release integration.
+
+## 2026-12-25 - First town campaign journey
+
+Added src/carrion/campaign/company.py and src/carrion/ui/town.py. Updated src/carrion/ui/atlas.py, src/carrion/campaign/bandits.py and main.py for T town entry, recruits joining ambushes, finite trade, a timed delivery, roster, rest and dawn payroll. Local concept art is shown with live controls and map fallback. Added tests/test_town.py and plans/CAMPAIGN-PROGRESS.md. Updated README.md and docs/FUTURE_FEATURES.md. Fixed stale font cache during pygame reinitialisation. 227 tests passed. After final hint and price preview changes, 13 targeted tests and Ruff passed. Inspected 800x450 and 1280x720 renders. Session only, no lasting casualties, no live browser verification. Hourly campaign automation enabled, first unattended execution unverified.
+
+## 2026-12-25 - SAVE-01 desktop quickslot
+
+Added src/carrion/campaign/snapshot.py and desktop_save.py. Integrated desktop map F5/F9 confirmations in src/carrion/ui/atlas.py. Updated README.md and plans/CAMPAIGN-PROGRESS.md. Version 1 JSON stored in per-user blackwater.sqlite3 next to settings. Saves journey, off-road steps, town IDs, patrols, company, stock, payroll and delivery state. Retains previous valid revision. Loading rejects incompatible versions and pauses without advancing offline time. Tests in tests/test_campaign_save.py and tests/fixtures/blackwater-v1.json. Full suite 232 passed before final fixture test, then 19 focused tests passed including rollback. Ruff passed. Inspected map footer at 1280x720 and confirmation at 800x450. Desktop only, single slot, no live browser or mid-battle saving. Next add named slots and metadata with migration coverage.
+
+## 2026-12-25 - SAVE-01 named desktop storage
+
+src/carrion/campaign/desktop_save.py adds save_manual(path, state, campaign, name, expected_head=...) and manuals(path, campaign). Caller supplies stable campaign ID and case-sensitive slot name. Creation defaults to no overwrite. Confirm with the listed head revision. SQLite adds manual rows atomically, retains previous readable state and leaves legacy quicksave rows untouched. Listing returns decoded snapshots and UTC timestamps, flags recovery and omits unreadable or incompatible slots. No snapshot schema change.
+tests/test_campaign_save.py covers legacy database with schema-one fixture, same name across campaigns, stale confirmations, recovery and unchanged quicksave. 7 save tests and 234 full tests passed, Ruff clean, graphify-out/ refreshed locally. No visual changes or browser checks. Next add campaign identity wiring and a reversible manual slot picker with overwrite confirmation and explicit unavailable-slot feedback before Continue. F5/F9 remain quickslot only.
+
+## 2026-12-25 - SAVE-01 desktop manual picker
+
+src/carrion/ui/atlas.py and src/carrion/ui/save_picker.py add a reversible F6 map panel with named saves, revision checks, paused restore, recovery warning and mouse controls. README.md documents keys. tests/test_campaign_save.py covers a hired companion en route to Greyford, cancellation and mouse loading in a fresh Atlas. 235 pytest tests passed, Ruff clean. Inspected rendered picker at 1280x720 and confirmation at 800x450. graphify-out/ refreshed. Desktop only, single blackwater-vale campaign namespace. Unreadable slots omitted. No browser or live window check. Next add title Continue with reliable ordering across quick and manual saves, then rotating autosaves.
+
+## 2026-12-25 - SAVE-01 Continue, automatic rotation and desktop transfer
+
+main.py, src/carrion/ui/title.py, src/carrion/ui/atlas.py and src/carrion/ui/save_picker.py connect desktop Continue [R], confirmation over a live journey, disabled empty state, paused recovery and read-only F6 autosave browsing. Arrival and successful resupply settle payroll before writing. src/carrion/campaign/desktop_save.py tracks commit order in SQLite history and keeps three automatic snapshots per campaign separately from manual and quick saves. Dated legacy manual saves outrank undated legacy quicksaves. Schema-one JSON unchanged. tools/campaign_transfer.py and README.md cover create-only export and import.
+tests/test_title.py and tests/test_campaign_save.py cover keyboard/mouse routing, empty state, rotation, isolation, corrupt heads, arrival, work and older autosave loading. Full suite 238 passed. Added portable test afterwards, passed separately. Ruff clean. Fresh-process fixture import/export and paused resume at 11 with Ines passed in temporary storage. Inspected title and F6 renders at 1280x720 and 800x450. graphify-out/ refreshed. No live browser or interactive window check. Desktop UI still uses a single campaign namespace. Next implement IndexedDB transactions and browser transfer, then campaign management and persistent battle results. No art decisions changed.
+
+## 2026-12-25 - UX-01 A5 roadmap validation
+
+tools/simulation/profile_frames.py now checks actual spectator activity, resets each phase and supports configurable samples and hidden runs. src/carrion/audio/combat.py drops invalid cached sounds on device loss. tests/test_combat_audio.py reproduced the playback exception and now passes. docs/BATTLE_BASELINE.md records Windows 1080p results. Preview, 1x and 4x p95 were 15.20, 17.76 and 20.86 ms over 1200 frames each. Missing SDL driver check passed. Full pytest 240 passed, Ruff clean, graphify-out/ refreshed. No game visuals changed. A5 remains open for visible timings, physical controls and listening. Next profile render and scaling separately. Campaign checkpoint unchanged, browser persistence still pending.
+
+## 2026-12-25 - SAVE-01 isolated browser storage prototype
+
+tools/campaign_store.js exposes openValeStore(validate) with read(campaign), write(campaign, kind, slot, body, expectedRevision) and close(). Validation must return true synchronously. IndexedDB commits newest-first records per campaign, retaining two revisions per quick/manual slot and three autosaves. Expected revision defaults to create-only for quick/manual saves. Success waits for commit.
+tests/campaign_store.html passed in isolated headless Edge over loopback with a stub validator. Verified concurrent creation conflict, invalid input rejection, fallback retention, rotation, isolation and reopen. README pytest 240 passed, Ruff clean, graphify-out/ refreshed. No game visuals changed. No gameplay integration or schema change. Next bridge Pygbag to Snapshot.decode, test the actual Greyford fixture and corrupt-head recovery, then wire browser save/resume and portable transfer. Desktop checkpoint unchanged.

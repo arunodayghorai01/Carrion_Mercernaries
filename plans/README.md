@@ -19,3 +19,11 @@ Use the [roadmap](../ROADMAP.md) for milestone order, the [feature tracker](../d
 4. Update this index and the corresponding tracker and roadmap entries as their scope or status changes. Record every project change in the log.
 
 Ask the [planner agent](../.codex/agents/planner.toml) to maintain a plan. For example, “Use planner to review SIM-01 against the current build, update verified checks and list unresolved decisions.”
+
+## Blackwater Vale campaign planning · 25 December 2026
+
+- [Campaign sequence, dependencies and acceptance trip](CAMPAIGN.md)
+- [Settlement services, trade and fourteen contracts](CAMPAIGN-CONTENT.md)
+- [Visual direction, production batches and approval gates](CAMPAIGN-ART.md)
+
+Proposed for review. Begin with the travel and town compositions before producing final assets.

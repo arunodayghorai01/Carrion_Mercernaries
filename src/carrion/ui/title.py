@@ -6,7 +6,7 @@ from pathlib import Path
 import pygame as pg
 
 from carrion.ui.controls import ALLOWED, BACK, DEFAULTS, LABELS, Settings, key_name, menu_icon
-from carrion.ui.runtime import WEB, frame
+from carrion.ui.runtime import WEB, autobattle_enabled, frame
 
 GOLD = (234, 186, 107)
 IVORY = (248, 231, 199)
@@ -24,6 +24,8 @@ if WEB:
     PAGES["home"] = PAGES["home"][:-1]
     PAGES["pause"] = ("Continue Game", "Settings", "Main Menu")
     PAGES["quit"] = ("Stay", "Main Menu")
+else:
+    PAGES["home"] = (*PAGES["home"][:-1], "Continue   [R]", "Quit Game")
 GUIDE = (
     (
         ("1", "Move to a highlighted hex"),
@@ -57,6 +59,9 @@ GUIDE = (
 
 class Title:
     def __init__(self, *, paused: Settings | None = None) -> None:
+        self.can_resume = True
+        self.resume_notice = ""
+        self.confirm_resume = False
         self.in_game = paused is not None
         self.page = "pause" if self.in_game else "home"
         self.guide = 0
@@ -75,6 +80,22 @@ class Title:
         for x in range(380):
             pg.draw.line(self.ribbon, (159, 106, 41, int(94 * (1 - x / 380))), (x, 0), (x, 47))
 
+    def refresh_saves(self) -> None:
+        if WEB:
+            return
+        from sqlite3 import Error
+
+        from carrion.campaign.desktop_save import latest
+        from carrion.ui.controls import settings_path
+
+        try:
+            latest(settings_path().with_name("blackwater.sqlite3"))
+            self.can_resume = True
+            self.resume_notice = ""
+        except (Error, OSError, ValueError):
+            self.can_resume = False
+            self.resume_notice = "No readable save. Start with Campaign [C]."
+
     def boxes(self) -> list[pg.Rect]:
         if self.page == "keys":
             return [pg.Rect(68, 184 + i * 46, 380, 42) for i in range(len(PAGES["keys"]))]
@@ -82,8 +103,11 @@ class Title:
             return [pg.Rect(62 + i * 140, 166, 132, 40) for i in range(3)] + [
                 pg.Rect(62, 572, 380, 48)
             ]
-        y = {"pause": 272, "home": 296, "settings": 265, "quit": len(PAGES["home"]) - 148}[self.page]
-        return [pg.Rect(68, y + i * 56, 380, 48) for i in range(len(PAGES[self.page]))]
+        y = {"pause": 272, "home": 276, "settings": 265, "quit": 332}[self.page]
+        return [
+            pg.Rect(68, y + i * (52 if self.page == "home" else 56), 380, 48)
+            for i in range(len(PAGES[self.page]))
+        ]
 
     def back(self) -> None:
         self.notice = ""
@@ -105,6 +129,17 @@ class Title:
             e.type == pg.MOUSEBUTTONDOWN
             and (e.button == 3 or (e.button == 1 and BACK.collidepoint(pos)))
         )
+        if self.confirm_resume:
+            if back or key == pg.K_n:
+                self.confirm_resume = False
+                self.resume_notice = ""
+            elif key in (pg.K_RETURN, pg.K_y, pg.K_r) or (
+                e.type == pg.MOUSEBUTTONDOWN and e.button == 1 and self.boxes()[4].collidepoint(pos)
+            ):
+                self.confirm_resume = False
+                self.resume_notice = ""
+                return "confirmed"
+            return ""
         if self.capture:
             if back:
                 self.capture = None
@@ -129,6 +164,9 @@ class Title:
             else:
                 self.back()
             return ""
+        if self.page == "home" and not WEB and key == pg.K_r:
+            self.index = 4
+            return "resume" if self.can_resume else ""
         if self.page == "home" and key == pg.K_c:
             self.index = 3
             return "campaign"
@@ -159,7 +197,9 @@ class Title:
                 return "skirmish"
             if self.index == 3:
                 return "campaign"
-            self.page = {1: "manual", 2: "settings", 4: "quit"}[self.index]
+            if self.index == 4 and not WEB:
+                return "resume" if self.can_resume else ""
+            self.page = {1: "manual", 2: "settings", 5: "quit"}[self.index]
             self.index = 0
         elif self.page == "quit":
             if self.index:
@@ -241,7 +281,10 @@ class Title:
                     "Command a company of 1 to 8 soldiers.",
                     "Learn the controls and morale rules.",
                     "Adjust skirmish defaults and menu effects.",
-                    "Explore Blackwater Vale. Session only.",
+                    "Explore Blackwater Vale."
+                    if WEB
+                    else "Open or return to your current company.",
+                    self.resume_notice or "Load the latest compatible campaign save.",
                     "Return to the desktop.",
                 )[self.index],
                 75,
@@ -299,7 +342,10 @@ class Title:
                     bold=True,
                     spacing=2,
                 )
-                for j, (key, desc) in enumerate(GUIDE[page]):
+                rows = GUIDE[page]
+                if page == 1 and not autobattle_enabled():
+                    rows = rows[2:]
+                for j, (key, desc) in enumerate(rows):
                     if page == 0 and j < 6:
                         key = self.settings.shortcut(j)
                         if j == 5:
@@ -320,6 +366,9 @@ class Title:
                 )
                 if active:
                     pg.draw.line(s, GOLD, box.bottomleft, box.bottomright, 2)
+                continue
+            if self.page == "home" and i == 4 and not WEB and not self.can_resume:
+                text(name, box.x + 41, box.centery, 25, DIM, serif=True)
                 continue
             if active:
                 s.blit(self.ribbon, box)

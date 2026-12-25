@@ -73,7 +73,10 @@ class CombatAudio:
         self.step_wait = max(0.0, self.step_wait - dt)
         due = [cue for at, cue in self.pending if at <= elapsed]
         self.pending = [(at, cue) for at, cue in self.pending if at > elapsed]
-        if muted or not pg.mixer.get_init():
+        if not pg.mixer.get_init():
+            self.cache.clear()
+            return
+        if muted:
             return
         for cue in due:
             if cue == "step":
@@ -93,4 +96,9 @@ class CombatAudio:
                 except (OSError, pg.error):
                     self.cache[key] = None
             if sound := self.cache[key]:
-                sound.play()
+                try:
+                    sound.play()
+                except pg.error:
+                    # The device can disappear after get_init. Drop stale mixer objects.
+                    self.cache.clear()
+                    return

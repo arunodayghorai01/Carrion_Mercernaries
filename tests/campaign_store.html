@@ -1,0 +1,26 @@
+<!doctype html><body>RUNNING<script src="../tools/campaign_store.js"></script><script>
+(async () => {
+    const name = "test-" + crypto.randomUUID();
+    const open = () => openValeStore(body => body === "fixture", name);
+    const a = await open(), b = await open();
+    function check(ok) { if (!ok) throw Error("Assertion failed"); }
+    try {
+        const save = db => db.write("A", "manual", "road", "fixture");
+        const results = await Promise.allSettled([save(a), save(b)]);
+        check(results.filter(r => r.status === "fulfilled").length === 1);
+        await a.write("A", "manual", "road", "fixture", 1);
+        await a.write("A", "quick", "", "bad").then(() => { throw Error("Invalid accepted"); }, () => {});
+        for (let i = 0; i < 4; i++) await b.write("A", "auto", "", "fixture");
+        check((await a.read("B")).length === 0);
+        a.close();
+        b.close();
+        const c = await open();
+        const rows = await c.read("A");
+        c.close();
+        check(rows.map(r => r.revision).join() === "6,5,4,2,1");
+        document.body.textContent = "PASS";
+    } finally {
+        a.close(); b.close(); indexedDB.deleteDatabase(name);
+    }
+})().catch(e => document.body.textContent = "FAIL " + e);
+</script>

@@ -136,6 +136,7 @@ def test_hidden_positions_and_pursuit():
 
 
 def test_playback_and_hidden_queue(monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     import pygame as pg
 
     from carrion.ui.skirmish import View

@@ -1,0 +1,284 @@
+"""Town visit with live controls over optional local concept artwork."""
+
+from functools import lru_cache
+from pathlib import Path
+
+import pygame as pg
+
+from carrion.campaign.company import CANDIDATES, PRICES, Company
+from carrion.campaign.travel import TOWNS, Journey
+
+ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
+GOLD, PAPER, INK = "#e6bb75", "#f2e5cd", "#191b1b"
+ENTER = pg.Rect(977, 660, 267, 44)
+BACK = pg.Rect(804, 633, 425, 48)
+
+
+@lru_cache(5)
+def backdrop(scene: str) -> pg.Surface | None:
+    name, region = {
+        "inn": ("tavern", (135, 72, 1010, 865)),
+        "stall": ("market", (1260, 0, 405, 350)),
+        "ford": ("greyford", (0, 439, 510, 437)),
+        "road": ("dunmere-road", (372, 308, 627, 537)),
+        "village": ("dunmere-road", (0, 256, 560, 480)),
+    }[scene]
+    try:
+        image = pg.image.load(ART / (name + ".png"))
+        return pg.transform.smoothscale(image.subsurface(region), (754, 648))
+    except (OSError, ValueError, pg.error):
+        return None
+
+
+@lru_cache(64)
+def _font(size: int) -> pg.font.Font:
+    return pg.font.SysFont("georgia", size)
+
+
+def font(size: int) -> pg.font.Font:
+    face = _font(size)
+    try:
+        face.get_height()
+    except pg.error:
+        _font.cache_clear()
+        return _font(size)
+    return face
+
+
+def text(
+    s: pg.Surface, value: str, x: int, y: int, size: int = 21, color: str = PAPER, width: int = 430
+) -> None:
+    while size > 14 and font(size).size(value)[0] > width:
+        size -= 1
+    s.blit(font(size).render(value, True, color), (x, y))
+
+
+def button(s: pg.Surface, r: pg.Rect, name: str, active: bool = False) -> None:
+    pg.draw.rect(s, "#d7ab62" if active else "#302e29", r, border_radius=4)
+    pg.draw.rect(s, GOLD if active else "#94784f", r, 1, 4)
+    text(s, name, r.x + 16, r.y + 10, 20, INK if active else PAPER, r.w - 28)
+
+
+def row(i: int) -> pg.Rect:
+    return pg.Rect(804, 229 + i * 57, 425, 47)
+
+
+class Visit:
+    def __init__(self, trip: Journey, company: Company):
+        self.t = trip
+        self.c = company
+        self.page = "town"
+        self.index = 0
+        self.notice = ""
+        self.qty = 1
+
+    def options(self) -> list[tuple[str, str]]:
+        t, c, p = self.t, self.c, self.page
+        if p == "town":
+            items = []
+            if t.town == 0:
+                items.append(("inn", "The Black Reed   /   Recruit"))
+            if t.town < 2:
+                items.extend(
+                    [
+                        ("market", "Market   /   Trade goods"),
+                        ("job", "Contract   /   The Sealed Roll"),
+                    ]
+                )
+            return items + [
+                ("party", "Company   /   Roster"),
+                ("rest", "Camp   /   Rest until dawn"),
+            ]
+        if p == "inn":
+            return [
+                (k, r.name + ("   /   Hired" if k in c.hired else f"   /   {r.fee} crowns"))
+                for k, r in CANDIDATES.items()
+            ]
+        if p in CANDIDATES:
+            return [] if p in c.hired else [("hire", "Hire   /   " + CANDIDATES[p].name)]
+        if p == "market":
+            return [
+                (k, f"{k}     ·     {c.cargo[k]} held     /     {c.stalls[t.town][k]} in stock")
+                for k in PRICES
+            ]
+        if p in PRICES:
+            ask, bid = PRICES[p][t.town]
+            return [
+                ("plus", "Increase quantity   +"),
+                ("minus", "Decrease quantity   -"),
+                ("buy", f"Buy {self.qty}   /   Pay {ask * self.qty} crowns"),
+                ("sell", f"Sell {self.qty}   /   Receive {bid * self.qty} crowns"),
+            ]
+        if p == "rest":
+            return [("sleep", "Confirm rest   /   2 rations")]
+        if p == "job" and not c.paid:
+            if c.deadline is None:
+                return [("parcel", "Accept sealed parcel")] if not t.town else []
+            if t.hour > c.deadline:
+                return [("parcel", "Return late parcel")] if not t.town else []
+            return [("parcel", "Deliver   /   Collect 24 crowns")] if t.town == 1 else []
+        return []
+
+    def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> bool:
+        key = e.key if e.type == pg.KEYDOWN else None
+        click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+        p, t, c = self.page, self.t, self.c
+        if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
+            if p == "town":
+                return True
+            self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
+            self.index, self.notice = 0, ""
+            return False
+        opts = self.options()
+        if not opts:
+            return False
+        if key in (pg.K_UP, pg.K_DOWN, pg.K_TAB):
+            self.index = (self.index + (-1 if key == pg.K_UP else 1)) % len(opts)
+            return False
+        if click or e.type == pg.MOUSEMOTION:
+            for i in range(len(opts)):
+                if row(i).collidepoint(pos):
+                    self.index = i
+                    break
+            else:
+                return False
+        if not click and key not in (pg.K_RETURN, pg.K_KP_ENTER):
+            return False
+        action = opts[self.index][0]
+        self.notice = ""
+        if action == "hire":
+            self.notice = c.hire(t, p)
+        elif action == "parcel":
+            self.notice = c.parcel(t)
+        elif action in ("plus", "minus"):
+            self.qty = max(1, min(99, self.qty + (1 if action == "plus" else -1)))
+        elif action in ("buy", "sell"):
+            self.notice = c.trade(t, p, self.qty, buy=action == "buy")
+        elif action == "sleep":
+            self.notice = c.rest(t)
+            self.page, self.index = "town", 0
+        else:
+            self.page, self.index, self.qty = action, 0, 1
+        return False
+
+    def draw(self, s: pg.Surface, world: pg.Surface) -> None:
+        p, t, c = self.page, self.t, self.c
+        scene = "village" if t.town == 0 else "ford" if t.town == 1 else "road"
+        title = TOWNS[t.town]
+        lines = ["Choose a service", "Time stands still while you browse."]
+        if p == "inn":
+            title, scene = "The Black Reed", "inn"
+            lines = ["Available for hire", "Inspect a recruit before paying."]
+        elif p in CANDIDATES:
+            r = CANDIDATES[p]
+            title, scene = r.name, "inn" if p == "ines" else "road"
+            lines = [
+                r.kind + "   /   " + r.story,
+                f"Fee  {r.fee}     ·     Daily wage  {r.wage}     ·     "
+                + ("Hired" if p in c.hired else f"After hire  {t.gold - r.fee}"),
+            ]
+        elif p == "market" or p in PRICES:
+            title, scene = ("Market" if p == "market" else p), "stall"
+            lines = [
+                f"Merchant purse   /   {c.cash[t.town]} crowns",
+                "Select goods to buy or sell.",
+            ]
+            if p in PRICES:
+                lines = [
+                    f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[t.town][p]}",
+                    f"Quantity   {self.qty}     ·     Your purse   {t.gold} crowns",
+                ]
+        elif p == "job":
+            title = "The Sealed Roll"
+            status = "Collect in Dunmere   /   8 hours to deliver"
+            if c.paid:
+                status = "Delivered   /   Payment received"
+            elif c.deadline is not None:
+                status = (
+                    f"Parcel aboard   /   {c.deadline - t.hour} hours left"
+                    if t.hour <= c.deadline
+                    else "Late   /   Return parcel to Dunmere"
+                )
+            lines = ["Dunmere to Greyford    ·    24 crowns", status]
+        elif p == "rest":
+            title = "Rest until dawn"
+            hours = (6 - t.hour) % 24 or 24
+            lines = [
+                f"Rest {hours} hours   /   Wages due  {c.wages + c.arrears}",
+                "Warning: parcel will be late"
+                if not c.paid and c.deadline is not None and t.hour + hours > c.deadline
+                else "Wake at 06:00",
+            ]
+        elif p == "party":
+            title = "The company"
+            lines = [
+                f"{3 + len(c.hired)} fighters    /    {c.wages} crowns daily",
+                f"Unpaid wages    {c.arrears} crowns",
+            ]
+            scene = "road"
+        s.fill(INK)
+        art = backdrop(scene)
+        s.blit(art if art is not None else pg.transform.smoothscale(world, (754, 648)), (0, 72))
+        pg.draw.line(s, GOLD, (754, 72), (754, 720))
+        pg.draw.line(s, GOLD, (0, 71), (1280, 71))
+        text(s, TOWNS[t.town].upper(), 36, 19, 26, GOLD)
+        text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
+        text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
+        text(s, title, 804, 95, 36, GOLD)
+        for i, line in enumerate(lines):
+            text(s, line, 804, 152 + 31 * i, 20)
+        for i, (_, name) in enumerate(self.options()):
+            button(s, row(i), name, i == self.index)
+        if p in CANDIDATES:
+            text(s, "FIELD KIT", 804, 342, 16, GOLD)
+            pg.draw.line(s, "#806744", (804, 372), (1229, 372))
+            kit = (
+                ("Spear", "Wooden shield", "Gambeson") if p == "ines" else ("Bow", "Leather armour")
+            )
+            for i, item in enumerate(kit):
+                text(s, item, 804, 392 + i * 41)
+        if p in PRICES:
+            ask, bid = PRICES[p][t.town]
+            text(
+                s,
+                f"Buy at {ask}    /    Sell at {bid}    /    Trader has {c.cash[t.town]}",
+                804,
+                475,
+                19,
+                GOLD,
+            )
+            purchase = (
+                str(t.gold - self.qty * ask)
+                if self.qty <= c.stalls[t.town][p] and self.qty * ask <= t.gold
+                else "N/A"
+            )
+            sale = (
+                str(t.gold + self.qty * bid)
+                if self.qty <= c.cargo[p] and self.qty * bid <= c.cash[t.town]
+                else "N/A"
+            )
+            text(
+                s,
+                f"After purchase   {purchase}     /     After sale   {sale}",
+                804,
+                512,
+                18,
+            )
+        if p == "party":
+            names = ["Swordsman", "Spearman", "Archer"] + [
+                CANDIDATES[k].name + "   /   " + CANDIDATES[k].kind for k in c.hired
+            ]
+            for i, name in enumerate(names):
+                text(s, name, 805, 243 + i * 48)
+        if c.deadline is not None and not c.paid and p == "town":
+            text(
+                s,
+                "The Sealed Roll   /   "
+                + (f"{c.deadline - t.hour}h left" if t.hour <= c.deadline else "Overdue"),
+                804,
+                531,
+                19,
+                GOLD,
+            )
+        text(s, self.notice or "Up / Down   Choose      Enter   Select", 804, 580, 19, GOLD)
+        button(s, BACK, "Leave town   [Esc]" if p == "town" else "Back   [Esc]")

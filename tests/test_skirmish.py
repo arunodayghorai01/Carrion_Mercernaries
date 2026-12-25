@@ -186,7 +186,8 @@ def test_squad_editor_independent_loadouts():
     assert s.teams[0][1].hp > 0
 
 
-def test_custom_sides():
+def test_custom_sides(monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     from carrion.ui.squads import Setup
 
     s = Setup(Fighter((1, 1)))

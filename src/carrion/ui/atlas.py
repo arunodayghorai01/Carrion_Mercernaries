@@ -1,15 +1,23 @@
 """Blackwater Vale, an illustrated regional travel screen."""
 
 import itertools
-from functools import lru_cache
 from math import ceil, dist, sin
+from typing import TYPE_CHECKING
 
 import pygame as pg
 
 from carrion.campaign.bandits import Patrols
+from carrion.campaign.company import Company
 from carrion.campaign.overland import STEP, TICKS, XY, March, road_point, sight, vertex
+from carrion.campaign.snapshot import Incompatible, Snapshot
 from carrion.campaign.travel import ROADS, TOWNS, Journey, route
 from carrion.rendering.vale import landscape, model
+from carrion.ui.controls import settings_path
+from carrion.ui.runtime import WEB
+from carrion.ui.town import ENTER, Visit, button, font
+
+if TYPE_CHECKING:
+    from carrion.ui.save_picker import Picker
 
 INK = "#211f19"
 GOLD = "#ecc17a"
@@ -27,11 +35,6 @@ BUTTONS = (
 )
 
 
-@lru_cache(None)
-def font(size: int) -> pg.font.Font:
-    return pg.font.SysFont("georgia", size)
-
-
 def label(s: pg.Surface, value: str, x: int, y: int, n: int = 18, color: str = PAPER) -> None:
     img = font(n).render(value, True, color)
     s.blit(img, img.get_rect(center=(x, y)))
@@ -45,14 +48,19 @@ VIEW = pg.Rect(0, 64, 960, 576)
 
 
 class Atlas:
-    def __init__(self) -> None:
+    def __init__(self, *, persist: bool = False) -> None:
+        self.persist = persist and not WEB
         self.world = landscape(XY, [road(a, b) for a, b, _, _ in ROADS])
         self.zoom = 1.0
         self.camera = pg.Vector2(VIEW.center)
         self.follow = True
         self.drag: tuple[int, int] | None = None
         self.wagon = pg.transform.smoothscale(model("wagon"), (52, 30))
+        self.picker: Picker | None = None
+        self.pending_slot = ""
         self.trip = Journey()
+        self.company = Company()
+        self.visit: Visit | None = None
         self.march: March | None = None
         self.patrols = Patrols()
         self.fight = False
@@ -166,9 +174,77 @@ class Atlas:
         self.follow = True
         self.notice = "Marching to road marker"
 
+    def snapshot(self) -> Snapshot:
+        return Snapshot(
+            self.trip, self.march, self.company, self.patrols, self.target, self.free, self.waypoint
+        )
+
+    def resume_latest(self) -> bool:
+        from sqlite3 import Error
+
+        from carrion.campaign.desktop_save import latest
+
+        try:
+            self.restore(*latest(settings_path().with_name("blackwater.sqlite3")))
+        except (OSError, Error, ValueError):
+            self.notice = "No readable campaign save available."
+            return False
+        return True
+
+    def checkpoint(self) -> None:
+        self.company.settle(self.trip)
+        if not self.persist:
+            return
+        from sqlite3 import Error
+
+        from carrion.campaign.desktop_save import autosave
+        from carrion.ui.save_picker import CAMPAIGN
+
+        try:
+            autosave(settings_path().with_name("blackwater.sqlite3"), self.snapshot(), CAMPAIGN)
+        except (OSError, Error, ValueError):
+            self.notice = "Autosave failed. Use F6 to retry."
+            self.speed = 0
+            self.elapsed = 0
+
+    def quickslot(self, action: str) -> None:
+        from sqlite3 import Error
+
+        from carrion.campaign.desktop_save import load, save
+
+        try:
+            path = settings_path().with_name("blackwater.sqlite3")
+            if action == "Save":
+                save(path, self.snapshot())
+                self.notice = "Campaign saved"
+                return
+            loaded, recovered = load(path)
+        except FileNotFoundError:
+            self.notice = "No quicksave found"
+        except Incompatible:
+            self.notice = "Unsupported save version"
+        except (OSError, Error, ValueError, IndexError, KeyError):
+            self.notice = action + " failed. Campaign unchanged."
+        else:
+            self.restore(loaded, recovered)
+
+    def restore(self, loaded: Snapshot, recovered: bool) -> None:
+        self.speed = 0
+        self.trip, self.march, self.company = loaded.trip, loaded.march, loaded.company
+        self.patrols, self.target, self.free = loaded.patrols, loaded.target, loaded.free
+        self.waypoint = loaded.waypoint
+        self.elapsed = 0
+        self.follow = True
+        self.fight = False
+        self.notice = "Previous save recovered" if recovered else "Campaign loaded   /   Paused"
+
     def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> bool:
         t = self.trip
         k = getattr(e, "key", None) if e.type == pg.KEYDOWN else None
+        if self.visit is not None:
+            if self.visit.handle(e, pos):
+                self.visit = None
+            return False
         if self.patrols.contact:
             click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
             if k == pg.K_f or (click and pg.Rect(258, 376, 205, 48).collidepoint(pos)):
@@ -176,6 +252,55 @@ class Atlas:
             elif k == pg.K_e or (click and pg.Rect(493, 376, 205, 48).collidepoint(pos)):
                 self.notice = self.patrols.resolve(t, "Evade")
             return k == pg.K_ESCAPE
+        if self.picker:
+            loaded = self.picker.handle(e, pos, self.snapshot())
+            if self.picker.closed:
+                self.notice = self.picker.message
+                self.picker = None
+                if loaded:
+                    self.restore(loaded.state, loaded.recovered)
+            return False
+        if self.pending_slot:
+            click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+            if k == pg.K_y or (click and pg.Rect(403, 365, 218, 52).collidepoint(pos)):
+                action, self.pending_slot = self.pending_slot, ""
+                self.quickslot(action)
+            elif k in (pg.K_ESCAPE, pg.K_n) or (
+                click and pg.Rect(659, 365, 218, 52).collidepoint(pos)
+            ):
+                self.pending_slot = ""
+            return False
+        if not WEB and (
+            k == pg.K_F6
+            or (
+                e.type == pg.MOUSEBUTTONDOWN
+                and e.button == 1
+                and pg.Rect(620, 697, 324, 23).collidepoint(pos)
+            )
+        ):
+            from carrion.ui.save_picker import Picker
+
+            self.speed = 0
+            self.drag = None
+            self.picker = Picker(settings_path().with_name("blackwater.sqlite3"))
+            return False
+        if not WEB and k in (pg.K_F5, pg.K_F9):
+            self.speed = 0
+            self.drag = None
+            self.pending_slot = "Save" if k == pg.K_F5 else "Load"
+            return False
+        if (
+            not self.march
+            and not t.stops
+            and (
+                k == pg.K_t
+                or (e.type == pg.MOUSEBUTTONDOWN and e.button == 1 and ENTER.collidepoint(pos))
+            )
+        ):
+            self.speed = 0
+            self.drag = None
+            self.visit = Visit(t, self.company)
+            return False
         if e.type == pg.MOUSEWHEEL and VIEW.collidepoint(pos):
             offset = pg.Vector2(pos) - VIEW.center
             anchor = self.camera + offset / self.zoom
@@ -246,7 +371,8 @@ class Atlas:
         elif k == pg.K_f:
             self.free = not self.free
         elif k == pg.K_b:
-            t.provision()
+            if t.provision():
+                self.checkpoint()
         elif k == pg.K_x:
             self.target = t.town
         elif k == pg.K_RETURN and t.depart(self.target, self.free):
@@ -256,6 +382,13 @@ class Atlas:
         return False
 
     def update(self, dt: float) -> None:
+        if self.pending_slot or self.picker:
+            return
+        if self.visit is None:
+            self.advance(dt)
+        self.company.settle(self.trip)
+
+    def advance(self, dt: float) -> None:
         if self.patrols.contact:
             return
         self.elapsed += dt * self.speed
@@ -271,6 +404,7 @@ class Atlas:
                     self.march = None
                     self.patrols.passed = False
                     self.patrols.avoided.clear()
+                    self.checkpoint()
                 else:
                     self.patrols.scout(m.pos, t.hour + m.ticks / TICKS)
                 if not m.path or self.patrols.contact:
@@ -281,7 +415,10 @@ class Atlas:
         while self.elapsed >= 1 and self.trip.stops:
             self.elapsed -= 1
             self.notice = ""
+            previous = self.trip.town
             self.patrols.tick(self.trip)
+            if previous != self.trip.town:
+                self.checkpoint()
             if self.waypoint == self.trip.progress:
                 self.waypoint = None
                 self.speed = 0
@@ -299,6 +436,9 @@ class Atlas:
 
     def draw(self, s: pg.Surface) -> None:
         t = self.trip
+        if self.visit is not None:
+            self.visit.draw(s, self.world)
+            return
         s.fill(INK)
 
         hours, toll, path = route(t.town, self.target, self.free)
@@ -512,8 +652,13 @@ class Atlas:
                 16,
             )
         label(s, "Click road or town" if t.stops else "Click map to move", 346, 675)
-        label(s, "Session only", 1110, 682, 16, GOLD)
+        if not m and not t.stops:
+            button(s, ENTER, "Enter " + TOWNS[t.town] + "   [T]", True)
+        else:
+            label(s, "Session only" if WEB else "Blackwater Vale", 1110, 682, 16, GOLD)
 
+        if not WEB and not self.patrols.contact:
+            label(s, "F6   Saves    /    F5   Quicksave    /    F9   Quickload", 782, 708, 15, GOLD)
         if spotted and not self.patrols.contact:
             pg.draw.rect(s, "#712820", (715, 77, 224, 34), border_radius=5)
             label(s, "Spotted by bandits", 827, 94, 17)
@@ -535,3 +680,22 @@ class Atlas:
                 pg.draw.rect(s, "#80382b", (x, 376, 205, 48), border_radius=5)
                 label(s, title, x + 102, 400)
             label(s, "Esc   Return to menu", 480, 447, 15, GOLD)
+
+        if self.pending_slot:
+            veil = pg.Surface(s.get_size(), pg.SRCALPHA)
+            veil.fill((8, 10, 12, 160))
+            s.blit(veil, (0, 0))
+            panel = pg.Rect(346, 235, 588, 230)
+            pg.draw.rect(s, INK, panel, 0, 8)
+            pg.draw.rect(s, GOLD, panel, 2, 8)
+            label(s, self.pending_slot + " campaign?", 640, 282, 30, GOLD)
+            message = (
+                "Replace the desktop quicksave?"
+                if self.pending_slot == "Save"
+                else "Unsaved progress will be lost."
+            )
+            label(s, message, 640, 329, 20)
+            button(s, pg.Rect(403, 365, 218, 52), self.pending_slot + "   [Y]", True)
+            button(s, pg.Rect(659, 365, 218, 52), "Cancel   [Esc]")
+        if self.picker:
+            self.picker.draw(s)

@@ -1,0 +1,300 @@
+import json
+import sqlite3
+from contextlib import closing
+
+import pygame as pg
+import pytest
+
+from carrion.campaign.bandits import GANGS, Patrols
+from carrion.campaign.company import Company
+from carrion.campaign.desktop_save import load, save
+from carrion.campaign.overland import XY, March
+from carrion.campaign.snapshot import Incompatible, Snapshot, decode
+from carrion.campaign.travel import Journey
+from carrion.ui.atlas import Atlas
+
+
+def press(a, *keys):
+    for k in keys:
+        assert not a.handle(pg.event.Event(pg.KEYDOWN, key=k), (0, 0))
+
+
+def test_restart_to_greyford(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas()
+    c, t = a.company, a.trip
+    c.hire(t, "ines")
+    c.trade(t, "Linen", 2, buy=True)
+    c.parcel(t)
+    a.target = 1
+    press(a, pg.K_RETURN)
+    a.update(3.6)
+    press(a, pg.K_F5)
+    a.update(10)
+    assert t.hour == 11
+    press(a, pg.K_y)
+    b = Atlas()
+    press(b, pg.K_F9, pg.K_y)
+    b.update(10)
+    assert b.elapsed == b.speed == 0
+    assert b.snapshot() == a.snapshot()
+    press(b, pg.K_SPACE)
+    b.update(3)
+    t, c = b.trip, b.company
+    c.parcel(t)
+    c.trade(t, "Linen", 2, buy=False)
+    c.rest(t)
+    press(b, pg.K_F5, pg.K_y)
+    press(a, pg.K_F9, pg.K_y)
+    a.company.parcel(a.trip)
+    a.update(0)
+    assert (a.trip.food, a.trip.gold, a.trip.hour) == (28, 114, 30)
+    assert a.snapshot() == b.snapshot()
+
+
+def test_toll_and_halt():
+    t = Journey()
+    assert t.depart(3)
+    for _ in range(7):
+        t.tick()
+    t.halt = True
+    a = Snapshot(t, None, Company(), Patrols(passed=True), 3, False, 4)
+    b = decode(a.encode())
+    assert a == b
+    for _ in range(5):
+        b.trip.tick()
+    assert (b.trip.hour, b.trip.food, b.trip.gold) == (20, 24, 108)
+
+
+def test_partial_march():
+    m = March(XY[0], [])
+    assert m.order(XY[3], 3)
+    a = Snapshot(
+        Journey(), m, Company(), Patrols({GANGS[1]}, GANGS[0], False, {GANGS[2]}), 3, True, None
+    )
+    for _ in range(13):
+        m.tick(a.trip)
+    b = decode(a.encode())
+    assert a == b and b.march.ticks == 13
+    while m.path:
+        m.tick(a.trip)
+        b.march.tick(b.trip)
+    assert a == b
+
+
+def test_bad_payloads_and_future_version(tmp_path):
+    path = tmp_path / "test.db"
+    a = Snapshot(Journey(), None, Company(), Patrols(), 1, False, None)
+    for field, key, value in [
+        ("trip", "town", "other"),
+        ("trip", "food", True),
+        ("trip", "stops", ["eastbank"]),
+        ("company", "cash", [-1, 8]),
+        ("company", "hired", ["ines", "ines"]),
+        ("patrols", "contact", "ghost"),
+    ]:
+        data = json.loads(a.encode())
+        data[field][key] = value
+        with pytest.raises(ValueError):
+            decode(json.dumps(data))
+    save(path, a)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "INSERT INTO quicksave(body) VALUES (?)",
+            (json.dumps(dict(json.loads(a.encode()), schema=2)),),
+        )
+    with pytest.raises(Incompatible):
+        load(path)
+    with pytest.raises(Incompatible):
+        save(path, a)
+
+
+def test_recovery_and_cancel(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas()
+    press(a, pg.K_F9, pg.K_y)
+    assert a.trip.gold == 120 and "No quicksave" in a.notice
+    press(a, pg.K_F5, pg.K_y)
+    a.trip.gold = 75
+    press(a, pg.K_F9, pg.K_ESCAPE)
+    assert a.trip.gold == 75
+    press(a, pg.K_F5, pg.K_y)
+    path = next(tmp_path.rglob("*.sqlite3"))
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE quicksave SET body='{' WHERE revision=2")
+    press(a, pg.K_F9, pg.K_y)
+    assert a.trip.gold == 120 and "recovered" in a.notice
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE quicksave SET body='{'")
+    a.trip.gold = 12
+    press(a, pg.K_F9, pg.K_y)
+    assert a.trip.gold == 12 and "failed" in a.notice
+
+
+def test_schema_one_fixture_and_failed_rotation(tmp_path):
+    from pathlib import Path
+
+    raw = (Path(__file__).parent / "fixtures/blackwater-v1.json").read_text(encoding="utf8")
+    state = decode(raw)
+    assert state.trip.hour == 11 and state.trip.stops == (1,)
+    assert state.company.hired == ["ines"] and state.company.deadline == 16
+    path = tmp_path / "rollback.db"
+    save(path, state)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TRIGGER fail_rotation BEFORE DELETE ON quicksave "
+            "BEGIN SELECT RAISE(ABORT, 'interrupted'); END"
+        )
+    state.trip.tick()
+    save(path, state)
+    state.trip.tick()
+    with pytest.raises(sqlite3.Error):
+        save(path, state)
+    assert load(path)[0].trip.hour == 12
+
+
+def test_manual_upgrade_and_recovery(tmp_path):
+    from pathlib import Path
+
+    from carrion.campaign.desktop_save import manuals, save_manual
+
+    path = tmp_path / "old.db"
+    raw = (Path(__file__).parent / "fixtures/blackwater-v1.json").read_text(encoding="utf8")
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE quicksave(revision INTEGER PRIMARY KEY, body TEXT NOT NULL)")
+        db.execute("INSERT INTO quicksave VALUES(7,?)", (raw,))
+    assert manuals(path, "vale") == []
+    state, _ = load(path)
+    save_manual(path, state, "vale", "Bridge")
+    (first,) = manuals(path, "vale")
+    assert first.saved_utc.endswith("Z") and first.state == state
+    state.trip.tick()
+    save_manual(path, state, "other", "Bridge")
+    with pytest.raises(FileExistsError):
+        save_manual(path, state, "vale", "Bridge")
+    save_manual(path, state, "vale", "Bridge", expected_head=first.head)
+    with pytest.raises(FileExistsError):
+        save_manual(path, state, "vale", "Bridge", expected_head=first.head)
+    (latest,) = manuals(path, "vale")
+    assert latest.state.trip.hour == 12
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE manual SET body='{' WHERE revision=?", (latest.head,))
+        assert db.execute("SELECT * FROM quicksave").fetchall() == [(7, raw)]
+    (backup,) = manuals(path, "vale")
+    assert backup.recovered and backup.state == first.state and backup.head == latest.head
+    assert manuals(path, "other")[0].state == state
+    assert load(path) == (first.state, False)
+
+
+def test_picker_resume_and_cancel(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas()
+    a.company.hire(a.trip, "ines")
+    a.target = 1
+    press(a, pg.K_RETURN)
+    expected = a.snapshot().encode()
+    press(a, pg.K_F6, pg.K_n)
+    a.update(10)
+    for ch in "Vale":
+        a.handle(pg.event.Event(pg.KEYDOWN, key=ord(ch.lower()), unicode=ch), (0, 0))
+    press(a, pg.K_RETURN)
+    assert a.picker is None and a.snapshot().encode() == expected
+    b = Atlas()
+    click = pg.event.Event(pg.MOUSEBUTTONDOWN, button=1)
+    b.handle(click, (765, 708))
+    assert b.picker.rows[0].name == "Vale"
+    press(b, pg.K_s, pg.K_ESCAPE)
+    b.handle(click, (720, 550))
+    assert b.picker.mode == "Load"
+    b.handle(click, (720, 550))
+    assert b.snapshot().encode() == expected and b.speed == 0 and b.picker is None
+
+
+def test_continue_rotation_and_recovery(tmp_path, monkeypatch):
+    from carrion.campaign.desktop_save import autosave, latest, save_manual
+    from carrion.ui.controls import settings_path
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas(persist=True)
+    assert not a.resume_latest()
+    path = settings_path().with_name("blackwater.sqlite3")
+    save(path, a.snapshot())
+    a.trip.gold = 90
+    save_manual(path, a.snapshot(), "second", "Road")
+    assert latest(path)[0].trip.gold == 90
+    for gold in range(4):
+        a.trip.gold = gold
+        autosave(path, a.snapshot(), "first")
+    autosave(path, a.snapshot(), "second")
+    with closing(sqlite3.connect(path)) as db, db:
+        assert db.execute(
+            "SELECT campaign,count(*) FROM autosave GROUP BY campaign ORDER BY campaign"
+        ).fetchall() == [("first", 3), ("second", 1)]
+        db.execute("UPDATE autosave SET body='{' WHERE revision>=4")
+    b = Atlas(persist=True)
+    assert b.resume_latest() and b.trip.gold == 2 and "recovered" in b.notice
+    assert load(path)[0].trip.gold == 120
+    b.trip.gold = 83
+    save(path, b.snapshot())
+    assert latest(path)[0].trip.gold == 83
+
+
+def test_arrive_then_work_autosaves(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas(persist=True)
+    press(a, pg.K_b)
+    assert not list(tmp_path.rglob("*.sqlite3"))
+    a.target = 1
+    a.patrols.defeated.update(GANGS)
+    press(a, pg.K_RETURN)
+    a.update(20)
+    b = Atlas(persist=True)
+    assert b.resume_latest() and b.trip.town == 1 and b.speed == 0
+    assert b.snapshot().encode() == a.snapshot().encode()
+    b.trip.gold = 0
+    press(b, pg.K_b)
+    c = Atlas()
+    assert c.resume_latest() and c.trip.hour == a.trip.hour + 12
+    assert c.snapshot().encode() == b.snapshot().encode()
+
+
+def test_auto_picker_and_empty_continue(tmp_path, monkeypatch):
+    from carrion.ui.title import Title
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    menu = Title()
+    menu.refresh_saves()
+    assert not menu.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_r), (0, 0))
+    a = Atlas(persist=True)
+    a.trip.food = 1
+    press(a, pg.K_b, pg.K_b)
+    menu.refresh_saves()
+    assert menu.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_r), (0, 0)) == "resume"
+    press(a, pg.K_F6, pg.K_RIGHT, pg.K_s)
+    assert a.picker.mode == ""
+    press(a, pg.K_RETURN, pg.K_y)
+    assert a.trip.food == 19 and a.trip.gold == 110
+
+
+def test_portable_campaign(tmp_path):
+    from pathlib import Path
+
+    from carrion.campaign.desktop_save import latest
+    from tools.campaign_transfer import export_latest, import_slot
+
+    old, new = tmp_path / "old.db", tmp_path / "new.db"
+    portable = tmp_path / "vale.json"
+    fixture = Path(__file__).parent / "fixtures/blackwater-v1.json"
+    import_slot(old, fixture, "Dunmere")
+    assert not export_latest(old, portable)
+    import_slot(new, portable, "Greyford")
+    expected = decode(fixture.read_text(encoding="utf8"))
+    assert latest(new) == (expected, False)
+    with pytest.raises(FileExistsError):
+        export_latest(old, portable)
+    with pytest.raises(FileExistsError):
+        import_slot(new, portable, "Greyford")
+    portable.write_text('{"schema":999}', encoding="utf8")
+    with pytest.raises(Incompatible):
+        import_slot(new, portable, "Future")
+    assert latest(new) == (expected, False)

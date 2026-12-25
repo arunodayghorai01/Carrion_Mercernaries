@@ -81,7 +81,8 @@ def test_reaction_and_fatigue():
     assert plan.fatigue == "Fatigued"
 
 
-def test_hidden_archer_and_cancel():
+def test_hidden_archer_and_cancel(monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     pg.init()
     b = field()
     b.units[2].pos = (19, 15)

@@ -104,7 +104,8 @@ def key(v: View, k: int) -> None:
     v.handle(pg.event.Event(pg.KEYDOWN, key=k), (0, 0))
 
 
-def test_protect_selection_and_manual_takeover():
+def test_protect_selection_and_manual_takeover(monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     pg.init()
     b = scenario()
     v = View(b)
@@ -132,7 +133,8 @@ def test_protect_selection_and_manual_takeover():
     assert not View(scenario()).orders.history
 
 
-def test_crowded_handoff_keeps_committed_attack():
+def test_crowded_handoff_keeps_committed_attack(monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     pg.init()
     b = Battle(19, rosters=tuple([Fighter((0, 0), "Swordsman") for _ in range(n)] for n in (6, 8)))
     b.actor = 0
@@ -153,7 +155,8 @@ def test_crowded_handoff_keeps_committed_attack():
     assert snapshot == (b.units, b.ap, b.commands)
 
 
-def test_playback_speeds_match():
+def test_playback_speeds_match(monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     pg.init()
 
     def run(speed: int) -> tuple:
@@ -176,7 +179,8 @@ def test_playback_speeds_match():
     assert run(1) == run(2) == run(4)
 
 
-def test_manual_axeman_moves_while_spearman_has_orders():
+def test_manual_axeman_moves_while_spearman_has_orders(monkeypatch):
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     pg.init()
     b = scenario()
     b.actor = 4
@@ -211,3 +215,22 @@ def test_protector_loses_ward_during_attack():
     assert not b.units[2].on_field and "Protect cleared" in v.message
     assert not v.orders.jobs and 0 in v.auto
     assert v.orders.history[-1] == Assignment(1, 0, "auto")
+
+
+@pytest.mark.parametrize("web", [False, True])
+def test_normal_play_blocks_auto_controls(monkeypatch, web):
+    from carrion.ui import runtime
+
+    monkeypatch.setattr(runtime, "WEB", web)
+    if web:
+        monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
+    else:
+        monkeypatch.delenv("CARRION_TEST_AUTOBATTLE", raising=False)
+    v = View(scenario())
+    assert not v.show_orders()
+    for box in ORDER_BUTTONS.values():
+        click(v, box.center)
+        assert not v.mode
+    for shortcut in (pg.K_d, pg.K_v):
+        key(v, shortcut)
+        assert not v.spectator and not v.auto and not v.orders.history

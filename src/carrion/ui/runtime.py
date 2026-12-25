@@ -1,12 +1,17 @@
 """Browser adapters kept outside combat and rendering."""
 
 import asyncio
+import os
 import sys
 
 import pygame as pg
 
 WEB = sys.platform == "emscripten"
 KEY = "carrion.settings.v1"
+
+
+def autobattle_enabled() -> bool:
+    return not WEB and os.environ.get("CARRION_TEST_AUTOBATTLE") == "1"
 
 
 async def frame(clock: pg.time.Clock) -> float:

@@ -3,7 +3,7 @@
 
 **Campaign camera** - Scroll over the map to zoom, drag with the right or middle mouse button to pan, Home to follow the company and 0 to see the region. Departing also resumes follow mode.
 
-**Campaign preview [C]** opens Blackwater Vale. Click a town or use arrow keys. F switches between fastest and toll-free routes. Enter departs, Space pauses, 1/2/3 choose 1x/2x/4x. X clears a plan or requests a stop at the next town. B buys up to 18 rations for 10 crowns, or works 12 hours when short of gold. Esc returns to the title and preserves the journey until the game closes. Travel costs one ration per hour. Progress is session only.
+**Campaign preview [C]** opens Blackwater Vale. Click a town or use arrow keys. F switches between fastest and toll-free routes. Enter departs, Space pauses, 1/2/3 choose 1x/2x/4x. X clears a plan or requests a stop at the next town. B buys up to 18 rations for 10 crowns, or works 12 hours when short of gold. Esc returns to the title and preserves the journey until the game closes. Travel costs one ration per hour. Desktop Continue [R] loads the most recent readable save paused. Confirm again if a journey is already open. Arrival and successful resupply rotate three automatic saves. F6 browses manual and automatic saves. N creates a named save (type up to 24 characters and press Enter). Browse with Left/Right, S replaces, Enter loads, Y confirms and Esc cancels. Desktop map quicksave uses F5 and quickload uses F9. Confirm with Y or cancel with Esc. Return from town to the map first. Loading resumes paused at the last simulation step. Press Space to continue travelling. The browser preview remains session only.
 
 **Party movement** - Left-click dry ground to march immediately. Click again to redirect, Space to pause or resume and X to halt. Select a town from the wilderness to enter it. Cross-country routes take public bridges. After 40 map units of movement the company consumes one ration and advances an hour. Entering town rounds up the last partial hour. With no food the party automatically forages for six hours to gain four rations. From town, select another town to plan a road journey or click an outgoing road for an hourly halt.
 
@@ -21,7 +21,7 @@ On named battlefields, automated fighters and allies under Advance can take cove
 
 Press **Q**, then click a direction or press **1-6** clockwise from east to pivot for 1 AP. Right-click cancels. Facing arrows show each fighter's front. Hover an attack to see the approach angle, hit chance and shield protection. In every skirmish, moving from a hex next to an eligible enemy melee fighter provokes a strike before the step, even when circling. Fleeing also provokes a strike. Hit or miss, the mover stays on the threatened hex for the rest of this activation. Each fighter gets one opportunity strike between activations. Adjacent matching allies form blue Shield Wall or gold Spear Line links. Side attacks deal 1.15x power and rear attacks deal 1.5x before mitigation. Both cause extra morale changes on HP damage. A rear wound also disrupts formation links until the defender's next activation. See [experimental rules](docs/COMBAT_RULES.md#experimental-skirmish-tactics).
 
-**v0.0.7 - Mercenary Commands and Delegated AI** adds [individual orders](#mercenary-orders) in skirmishes. See the [release notes](CHANGELOG.md) for verification and limitations.
+**v0.0.7 - Mercenary Commands and Delegated AI** introduced [individual orders](#auto-battle-testing), now available through the test launcher. See the [release notes](CHANGELOG.md) for verification and limitations.
 
 **Battle controls.** The bottom tray shows five cards. Use the mouse wheel over the cards, the brass arrows or Page Up / Page Down to scroll. Spearwall appears for spears, Turn appears with Tactics enabled, and Inspect opens the details panel. End Turn stays fixed. Number keys and saved bindings still activate the same commands regardless of scroll position. The wheel over the map zooms, and over portraits it scrolls initiative. Click Details or another portrait to inspect a fighter. Close with Esc. R restarts the deployment.
 
@@ -69,7 +69,11 @@ Move sideways to shoot around a fence or uphill to halve the penalty. A gold imp
 
 **Try a repeatable cover interception.** In Skirmish, set up four default Archers on each side. Select Crow's End Village and seed 3. Press V to watch the AI before issuing orders. In round 4 a wreck stops a Long Shot. See the [playtest scenario](plans/MAP-02.md#reproducible-spectator-demo).
 
-## Mercenary orders
+## Auto-battle testing
+
+Launch **TestAutoBattle.cmd** on Windows. Start a skirmish and press **V** after deployment to watch both teams fight. Press **V** again to resume manual play. **P** pauses and **F** cycles playback speed. The launcher sets CARRION_TEST_AUTOBATTLE=1 for its own session only. Normal play and browser builds hide the order buttons and disable D/V delegation.
+
+### Mercenary orders (test launcher only)
 
 In Skirmish, click a friendly portrait or fighter. If targeting a move, right-click first. Press **P** to pause while planning. Assigning a job delegates the inspected fighter immediately. The next decision uses the new order and any action already committed finishes normally.
 
@@ -98,7 +102,6 @@ The gold NOW portrait stays pinned on the left. Click it to cancel targeting and
 | 4/G, 5/Space, 6/W | Guard, end turn or brace with spear |
 | Right click | Cancel targeting |
 | Esc | Pause menu. In seed entry or a pursuit prompt, dismiss that prompt first. |
-| D / V | Toggle AI for the inspected ally / whole company |
 | P / F / M | Pause, cycle 1x/2x/4x, mute |
 | L / mouse wheel | Open log / scroll |
 | R / N / B | Restart same field, next seed, enter seed then Enter |
@@ -183,3 +186,16 @@ Remove-Item Env:CARRION_RUST
 Run the desktop smoke check with `.venv/Scripts/python.exe rust/desktop_check.py`. It uses temporary settings and dummy SDL drivers.
 
 Rebuild after changing Rust or its Python adapter. The setting applies to the current shell. Python remains the default and runs the browser build. See docs/ARCHITECTURE.md for differential tests.
+
+## Blackwater Vale town prototype
+
+Launch Play.cmd and press C, then T at a settlement. Click a service or use Up, Down and Enter. Esc returns one level. Hire Ines or Beric at Dunmere's Black Reed, buy two linen bundles, accept The Sealed Roll and leave. Press X then Right to select Greyford from Dunmere and Enter to depart. Press T at arrival, collect the fee within eight hours of acceptance and sell the linen. Rest until 06:00 costs two rations and triggers payroll. Wages accrue at dawn and are collected when off a road itinerary. Recruits join future ambushes. Quicksaves retain hires but battle injuries are not yet persistent. See plans/CAMPAIGN-PROGRESS.md.
+
+### Desktop campaign transfer
+
+From the project root, export the latest compatible save to a new file or import a validated snapshot into a new manual slot. Existing destinations are refused. The browser preview remains session-only.
+
+```powershell
+.\.venv\Scripts\python.exe tools\campaign_transfer.py export vale.json
+.\.venv\Scripts\python.exe tools\campaign_transfer.py import vale.json "Return to Greyford"
+```
