@@ -98,6 +98,15 @@ class Quote:
     goods: tuple[tuple[str, int, int, int, int], ...]
 
 
+DUTIES = {
+    "Watch": "Stand guard / Safe in town",
+    "Cook": "Use one herb bundle to save a ration",
+    "Craft": "Turn one linen bundle into bandages",
+    "Medic": "Use one bandage to treat one soldier",
+    "Repair": "Inspection only / No persistent wear",
+}
+
+
 @dataclass
 class Company:
     hired: list[str] = field(default_factory=list)
@@ -117,6 +126,7 @@ class Company:
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
     camp: dict[str, int] | None = None
+    duties: list[dict[str, str]] = field(default_factory=lambda: [{}, {}])
 
     @property
     def roll(self) -> Contract:
@@ -390,14 +400,56 @@ class Company:
                 return "Parcel delivered   /   +24 crowns"
         return "Collect in Dunmere, deliver in Greyford"
 
+    def check_duties(self, plan: list[dict[str, str]]) -> None:
+        if not isinstance(plan, list) or len(plan) != 2:
+            raise ValueError("Expected two watches")
+        for roles in plan:
+            if not isinstance(roles, dict) or not roles.keys() <= DUTIES.keys():
+                raise ValueError("Unknown duty")
+            if any(
+                type(key) is not str or key not in self.members or key in self.recovering
+                for key in roles.values()
+            ):
+                raise ValueError("Soldier absent or injured")
+            if len(set(roles.values())) != len(roles):
+                raise ValueError("Already assigned this watch")
+
+    def plan_watch(self, index: int, role: str, soldier: str | None) -> None:
+        if type(index) is not int or index not in (0, 1) or role not in DUTIES:
+            raise ValueError("Invalid watch or duty")
+        if self.camp is not None:
+            raise ValueError("Watch already underway")
+        plan = [row.copy() for row in self.duties]
+        if soldier is None:
+            plan[index].pop(role, None)
+        else:
+            plan[index][role] = soldier
+        self.check_duties(plan)
+        self.duties = plan
+
+    def _complete_watch(self, trip: Journey, index: int) -> None:
+        roles = self.duties[index]
+        # Use only stock present at the start of this watch.
+        if "Cook" in roles and self.cargo["Herbs"]:
+            self.cargo["Herbs"] -= 1
+        else:
+            trip.food -= 1
+        if "Medic" in roles and self.cargo["Bandages"] and self.recovering:
+            self.cargo["Bandages"] -= 1
+            self.recovering.pop(0)
+        if "Craft" in roles and self.cargo["Linen"]:
+            self.cargo["Linen"] -= 1
+            self.cargo["Bandages"] += 1
+
     def start_watch(self, trip: Journey) -> str:
         """Complete one watch and stop an hour into the next, before dawn."""
         hours = (6 - trip.hour) % 24 or 24
         if self.camp is not None or trip.stops or trip.food < 2 or hours < 3:
             return "Watches require three hours and two rations"
+        self.check_duties(self.duties)
         self.camp = {"town": trip.town, "start": trip.hour, "dawn": trip.hour + hours}
         trip.hour += hours // 2 + 1
-        trip.food -= 1
+        self._complete_watch(trip, 0)
         return "Second watch paused. Press T to resume or leave."
 
     def end_watch(self, trip: Journey, *, leave: bool) -> str:
@@ -405,12 +457,15 @@ class Company:
             return "No watch to resume"
         if leave:
             self.camp = None
+            self.duties = [{}, {}]
             return "Camp closed. No further rations used."
         if not trip.food or trip.hour >= self.camp["dawn"]:
             return "Cannot finish this watch"
+        self.check_duties(self.duties)
         trip.hour = self.camp["dawn"]
         self.camp = None
-        trip.food -= 1
+        self._complete_watch(trip, 1)
+        self.duties = [{}, {}]
         return self.finish_rest(trip)
 
     def rest(self, trip: Journey) -> str:
@@ -418,7 +473,12 @@ class Company:
             return "Resume or leave the second watch"
         if trip.stops or trip.food < 2:
             return "Rest requires two rations in town"
-        trip.food -= 2
+        self.check_duties(self.duties)
+        if any(self.duties) and ((6 - trip.hour) % 24 or 24) < 3:
+            return "Clear duties or allow at least three hours"
+        self._complete_watch(trip, 0)
+        self._complete_watch(trip, 1)
+        self.duties = [{}, {}]
         trip.hour += (6 - trip.hour) % 24 or 24
         return self.finish_rest(trip)
 

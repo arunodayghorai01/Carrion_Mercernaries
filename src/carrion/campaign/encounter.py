@@ -58,6 +58,10 @@ class Encounter:
                 job.close("paid", f"battle:{self.battle_id}")
         company.battles = self.battle_id
         company.recovering.extend(absent)
+        for watch in company.duties:
+            for role in list(watch):
+                if watch[role] in absent:
+                    del watch[role]
         if absent:
             note += f" / {len(absent)} need rest"
         return note

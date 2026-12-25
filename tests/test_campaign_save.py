@@ -384,6 +384,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("trade_revision")
     legacy["company"].pop("contracts")
     legacy["company"].pop("camp")
+    legacy["company"].pop("duties")
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
     legacy["company"]["stalls"].pop()
@@ -452,6 +453,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["schema"] = 6
         old["company"].pop("contracts")
         old["company"].pop("camp")
+        old["company"].pop("duties")
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
         old["schema"] = 7
@@ -500,3 +502,67 @@ def test_short_or_hungry_watch_cannot_start():
         before = (t.hour, t.food, t.gold)
         c.start_watch(t)
         assert c.camp is None and (t.hour, t.food, t.gold) == before
+
+
+@pytest.mark.parametrize("leave", [True, False])
+def test_duties_applied_once_per_completed_watch(tmp_path, leave):
+    a = Atlas()
+    t, c = a.trip, a.company
+    c.hire(t, "ines")
+    c.recovering.extend(["ines", "founder-3"])
+    c.cargo.update(Linen=2, Herbs=2, Bandages=1)
+    c.plan_watch(0, "Craft", "founder-1")
+    c.plan_watch(0, "Medic", "founder-2")
+    c.plan_watch(1, "Cook", "founder-1")
+    c.plan_watch(1, "Craft", "founder-2")
+    for key in ("ines", "unknown", "founder-1"):
+        with pytest.raises(ValueError):
+            c.plan_watch(0, "Watch", key)
+    path = tmp_path / "duties.db"
+    save(path, a.snapshot())
+    before = load(path)[0]
+    assert before.company.duties == c.duties
+    c.start_watch(t)
+    assert c.recovering == ["founder-3"]
+    assert (c.cargo["Linen"], c.cargo["Bandages"], c.cargo["Herbs"], t.food) == (1, 1, 2, 35)
+    with pytest.raises(ValueError):
+        c.plan_watch(1, "Cook", None)
+    save(path, a.snapshot())
+    for _ in range(2):
+        restored = load(path)[0]
+        assert restored == a.snapshot()
+    party, trip = restored.company, restored.trip
+    party.end_watch(trip, leave=leave)
+    assert party.duties == [{}, {}]
+    assert (party.cargo["Linen"], party.cargo["Bandages"], party.cargo["Herbs"]) == (
+        (1, 1, 2) if leave else (0, 2, 1)
+    )
+    assert (trip.gold, trip.hour, trip.food) == ((90, 20, 35) if leave else (86, 30, 35))
+    assert party.recovering == (["founder-3"] if leave else [])
+    save(path, restored)
+    for _ in range(2):
+        final = load(path)[0]
+        final.company.end_watch(final.trip, leave=False)
+        final.company.settle(final.trip)
+        assert final == restored
+    if not leave:
+        before.company.rest(before.trip)
+        assert before == restored
+
+
+def test_watch_picker_validation_and_migration():
+    a = Atlas()
+    press(a, pg.K_t, *([pg.K_DOWN] * 4), pg.K_RETURN, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN)
+    press(a, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.duties == [{"Cook": "founder-1"}, {}]
+    press(a, pg.K_UP, pg.K_RETURN, pg.K_RETURN)
+    assert "Already assigned" in a.visit.notice
+    data = json.loads(a.snapshot().encode())
+    data["company"]["duties"][0]["Watch"] = "founder-1"
+    with pytest.raises(ValueError):
+        decode(json.dumps(data))
+    data["schema"] = 9
+    data["company"].pop("duties")
+    assert decode(json.dumps(data)).company.duties == [{}, {}]
+    press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.duties == [{}, {}]

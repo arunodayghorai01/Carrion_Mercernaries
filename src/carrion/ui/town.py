@@ -8,6 +8,7 @@ import pygame as pg
 from carrion.campaign.company import (
     CANDIDATES,
     CAPACITY,
+    DUTIES,
     FOUNDERS,
     PRICES,
     TRADER,
@@ -89,6 +90,8 @@ class Visit:
         self.market = market_id(trip)
         self.road = self.market == TRADER
         self.camp_changed = False
+        self.shift = 0
+        self.role = ""
         self.page = "watch" if company.camp is not None else "market" if self.road else "town"
         self.index = 0
         self.notice = ""
@@ -184,13 +187,47 @@ class Visit:
                 ),
             ]
         if p == "rest":
-            choices = [("sleep", "Confirm rest   /   2 rations")]
+            choices = [("sleep", "Confirm rest   /   Reserve 2 rations")]
             if ((6 - t.hour) % 24 or 24) >= 3:
                 choices.append(("start_watch", "Pause one hour into second watch"))
+            choices.extend(
+                (f"shift:{i}", f"Watch {i + 1} duties   /   {len(c.duties[i])} assigned")
+                for i in range(2)
+            )
             return choices
+        if p == "duties":
+            roles = c.duties[self.shift]
+            return [
+                (
+                    "role:" + role,
+                    role + "   /   " + (member_name(roles[role]) if role in roles else "Open"),
+                )
+                for role in DUTIES
+            ]
+        if p == "worker":
+            roles = c.duties[self.shift]
+            return [
+                (
+                    "worker:" + key,
+                    member_name(key)
+                    + "   /   "
+                    + (
+                        "Recovering"
+                        if key in c.recovering
+                        else "Clear assignment"
+                        if roles.get(self.role) == key
+                        else next((r for r, worker in roles.items() if worker == key), "Available")
+                    ),
+                )
+                for key in c.members
+            ]
         if p == "watch":
             return [
-                ("resume_watch", "Resume until dawn   /   1 ration"),
+                (
+                    "resume_watch",
+                    "Resume until dawn   /   "
+                    + ("1 herb bundle" if "Cook" in c.duties[1] and c.cargo["Herbs"] else "1 ration"),
+                ),
                 ("leave_watch", "Leave early   /   No recovery"),
             ]
         if p == "journal":
@@ -231,6 +268,10 @@ class Visit:
                 self.page = "kit"
             if p == "kit":
                 self.page = "party"
+            if p == "worker":
+                self.page = "duties"
+            if p == "duties":
+                self.page = "rest"
             if p == "close_bounty":
                 self.page = "bounty"
             if p == "decline":
@@ -254,7 +295,25 @@ class Visit:
             return False
         action = opts[self.index][0]
         self.notice = ""
-        if action.startswith("member:"):
+        if action.startswith("shift:"):
+            self.shift = int(action[-1])
+            self.page, self.index = "duties", 0
+        elif action.startswith("role:"):
+            self.role = action[5:]
+            self.page, self.index = "worker", 0
+        elif action.startswith("worker:"):
+            key = action[7:]
+            try:
+                c.plan_watch(
+                    self.shift,
+                    self.role,
+                    None if c.duties[self.shift].get(self.role) == key else key,
+                )
+            except ValueError as error:
+                self.notice = str(error)
+            else:
+                self.page, self.index = "duties", list(DUTIES).index(self.role)
+        elif action.startswith("member:"):
             self.selected = action.split(":")[1]
             self.page, self.index = "kit", 0
         elif action == "reserve" or action.startswith("slot:"):
@@ -347,14 +406,27 @@ class Visit:
                 f"Issuer   /   Eastbank    /    {status}",
                 "No deadline   /   Patrol fee 35 crowns",
             ]
+            if p == "worker":
+                self.page = "duties"
+            if p == "duties":
+                self.page = "rest"
             if p == "close_bounty":
                 lines = ["Close the bounty permanently?", "Esc cancels. No penalty."]
+        elif p in ("duties", "worker"):
+            title = f"Watch {self.shift + 1}   /   " + ("Duties" if p == "duties" else self.role)
+            role = list(DUTIES)[self.index] if p == "duties" else self.role
+            lines = [
+                DUTIES[role],
+                "One duty each. Unassigned soldiers rest."
+                if p == "duties"
+                else "Select the assigned soldier again to clear.",
+            ]
         elif p == "watch":
             title = "Second watch"
             hours = c.camp["dawn"] - t.hour
             lines = [
                 f"{hours}h to dawn   /   Wages due {c.wages + c.arrears}",
-                "1 ration spent   /   Town shelter, no raid",
+                "First watch complete   /   Town shelter",
             ]
         elif p == "rest":
             title = "Rest until dawn"
@@ -435,14 +507,37 @@ class Visit:
                 else:
                     result = "Pack capacity exceeded"
                 text(s, f"{label} at {price}  /  {result}", 804, 516 + i * 28, 18, GOLD)
-        if p in ("watch", "rest"):
-            text(s, "Recovery applies only at dawn.", 804, 375, 19, GOLD)
-            if p == "rest":
-                text(s, "Town shelter   /   No raid risk", 804, 410, 19)
-                if hours >= 3:
-                    text(s, f"Pause after {hours // 2 + 1}h   /   1 ration spent", 804, 445, 19)
-            elif c.deadline is not None and not c.paid and t.hour + hours > c.deadline:
-                text(s, "Parcel overdue by dawn", 804, 410, 19, GOLD)
+        if p in ("duties", "worker"):
+            text(
+                s,
+                f"Herbs {c.cargo['Herbs']}    /    Linen {c.cargo['Linen']}    /    Bandages {c.cargo['Bandages']}",
+                804,
+                522,
+                18,
+                GOLD,
+            )
+            text(s, "Missing materials skip that task.", 804, 548, 17)
+        if p == "rest":
+            text(s, "Town shelter   /   No raid risk", 804, 468, 18, GOLD)
+            if hours >= 3:
+                cost = "1 herb bundle" if "Cook" in c.duties[0] and c.cargo["Herbs"] else "1 ration"
+                text(s, f"Pause after {hours // 2 + 1}h   /   {cost}", 804, 502, 18)
+            text(s, "Treatment each watch. Full recovery at dawn.", 804, 536, 18)
+        if p == "watch":
+            for i, roles in enumerate(c.duties):
+                text(
+                    s,
+                    ("Watch 1" if i == 0 else "Pending")
+                    + "   /   "
+                    + (", ".join(sorted(roles)) or "Rest"),
+                    804,
+                    380 + i * 38,
+                    18,
+                    GOLD,
+                )
+            text(s, "Only finished watches spend supplies.", 804, 470, 18)
+            if c.deadline is not None and not c.paid and t.hour + hours > c.deadline:
+                text(s, "Parcel overdue by dawn", 804, 510, 19, GOLD)
         if p in ("ledger", "bounty"):
             details = [
                 "Defeat the Red Sashes on the road",
