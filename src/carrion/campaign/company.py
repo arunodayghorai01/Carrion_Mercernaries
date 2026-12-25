@@ -116,6 +116,7 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    camp: dict[str, int] | None = None
 
     @property
     def roll(self) -> Contract:
@@ -389,11 +390,39 @@ class Company:
                 return "Parcel delivered   /   +24 crowns"
         return "Collect in Dunmere, deliver in Greyford"
 
+    def start_watch(self, trip: Journey) -> str:
+        """Complete one watch and stop an hour into the next, before dawn."""
+        hours = (6 - trip.hour) % 24 or 24
+        if self.camp is not None or trip.stops or trip.food < 2 or hours < 3:
+            return "Watches require three hours and two rations"
+        self.camp = {"town": trip.town, "start": trip.hour, "dawn": trip.hour + hours}
+        trip.hour += hours // 2 + 1
+        trip.food -= 1
+        return "Second watch paused. Press T to resume or leave."
+
+    def end_watch(self, trip: Journey, *, leave: bool) -> str:
+        if self.camp is None or trip.stops or trip.town != self.camp["town"]:
+            return "No watch to resume"
+        if leave:
+            self.camp = None
+            return "Camp closed. No further rations used."
+        if not trip.food or trip.hour >= self.camp["dawn"]:
+            return "Cannot finish this watch"
+        trip.hour = self.camp["dawn"]
+        self.camp = None
+        trip.food -= 1
+        return self.finish_rest(trip)
+
     def rest(self, trip: Journey) -> str:
+        if self.camp is not None:
+            return "Resume or leave the second watch"
         if trip.stops or trip.food < 2:
             return "Rest requires two rations in town"
         trip.food -= 2
         trip.hour += (6 - trip.hour) % 24 or 24
+        return self.finish_rest(trip)
+
+    def finish_rest(self, trip: Journey) -> str:
         self.settle(trip)
         if self.recovering:
             self.recovering.clear()

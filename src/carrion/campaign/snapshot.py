@@ -12,7 +12,7 @@ from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 8, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 9, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -123,6 +123,9 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 8:
+            check("camp" not in data["company"])
+            data["company"]["camp"] = None
         if type(data["schema"]) is int and 1 <= data["schema"] <= 6:
             old = data["company"]
             check("parcel_end" not in old)
@@ -175,6 +178,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 7
         if type(data["schema"]) is int and data["schema"] == 7:
             data["schema"] = 8
+        if type(data["schema"]) is int and data["schema"] == 8:
+            data["schema"] = 9
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
@@ -220,10 +225,23 @@ def decode(raw: str) -> Snapshot:
             passed=p["passed"],
         )
         check(patrols.contact not in patrols.defeated)
+        party = company(data["company"], trip.hour, GANG_IDS["sashes"] in patrols.defeated)
+        if party.camp is not None:
+            camp = party.camp
+            check(camp.keys() == {"town", "start", "dawn"})
+            start = number(camp["start"])
+            hours = (6 - start) % 24 or 24
+            check(
+                hours >= 3
+                and number(camp["town"]) == trip.town
+                and number(camp["dawn"]) == start + hours
+            )
+            check(trip.hour == start + hours // 2 + 1 and trip.food >= 1)
+            check(not trip.stops and march is None and patrols.contact is None)
         return Snapshot(
             trip,
             march,
-            company(data["company"], trip.hour, GANG_IDS["sashes"] in patrols.defeated),
+            party,
             patrols,
             TOWN_IDS.index(data["target"]),
             data["free"],

@@ -88,7 +88,8 @@ class Visit:
         self.c = company
         self.market = market_id(trip)
         self.road = self.market == TRADER
-        self.page = "market" if self.road else "town"
+        self.camp_changed = False
+        self.page = "watch" if company.camp is not None else "market" if self.road else "town"
         self.index = 0
         self.notice = ""
         self.qty = 1
@@ -183,7 +184,15 @@ class Visit:
                 ),
             ]
         if p == "rest":
-            return [("sleep", "Confirm rest   /   2 rations")]
+            choices = [("sleep", "Confirm rest   /   2 rations")]
+            if ((6 - t.hour) % 24 or 24) >= 3:
+                choices.append(("start_watch", "Pause one hour into second watch"))
+            return choices
+        if p == "watch":
+            return [
+                ("resume_watch", "Resume until dawn   /   1 ration"),
+                ("leave_watch", "Leave early   /   No recovery"),
+            ]
         if p == "journal":
             return [("ledger", "View " + SASH.title)]
         if p == "ledger":
@@ -215,7 +224,7 @@ class Visit:
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
         p, t, c = self.page, self.t, self.c
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
-            if p in ("town", "journal", "ledger") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("weapons", "suits", "shields", "slots"):
@@ -279,6 +288,14 @@ class Visit:
             else:
                 self.notice = c.trade(t, p, self.qty, buy=action == "buy", quote=self.quote)
             self.quote = c.quote(t)
+        elif action == "start_watch":
+            self.notice = c.start_watch(t)
+            self.camp_changed = c.camp is not None
+            return self.camp_changed
+        elif action in ("resume_watch", "leave_watch"):
+            self.notice = c.end_watch(t, leave=action == "leave_watch")
+            self.camp_changed = c.camp is None
+            return self.camp_changed
         elif action == "sleep":
             self.notice = c.rest(t)
             self.page, self.index = "town", 0
@@ -332,6 +349,13 @@ class Visit:
             ]
             if p == "close_bounty":
                 lines = ["Close the bounty permanently?", "Esc cancels. No penalty."]
+        elif p == "watch":
+            title = "Second watch"
+            hours = c.camp["dawn"] - t.hour
+            lines = [
+                f"{hours}h to dawn   /   Wages due {c.wages + c.arrears}",
+                "1 ration spent   /   Town shelter, no raid",
+            ]
         elif p == "rest":
             title = "Rest until dawn"
             hours = (6 - t.hour) % 24 or 24
@@ -411,6 +435,14 @@ class Visit:
                 else:
                     result = "Pack capacity exceeded"
                 text(s, f"{label} at {price}  /  {result}", 804, 516 + i * 28, 18, GOLD)
+        if p in ("watch", "rest"):
+            text(s, "Recovery applies only at dawn.", 804, 375, 19, GOLD)
+            if p == "rest":
+                text(s, "Town shelter   /   No raid risk", 804, 410, 19)
+                if hours >= 3:
+                    text(s, f"Pause after {hours // 2 + 1}h   /   1 ration spent", 804, 445, 19)
+            elif c.deadline is not None and not c.paid and t.hour + hours > c.deadline:
+                text(s, "Parcel overdue by dawn", 804, 410, 19, GOLD)
         if p in ("ledger", "bounty"):
             details = [
                 "Defeat the Red Sashes on the road",

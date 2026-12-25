@@ -243,7 +243,12 @@ class Atlas:
         k = getattr(e, "key", None) if e.type == pg.KEYDOWN else None
         if self.visit is not None:
             if self.visit.handle(e, pos):
+                changed = self.visit.camp_changed
+                if changed:
+                    self.notice = self.visit.notice
                 self.visit = None
+                if changed:
+                    self.checkpoint()
             return False
         if self.patrols.contact:
             click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
@@ -309,6 +314,15 @@ class Atlas:
             self.speed = 0
             self.drag = None
             self.visit = Visit(t, self.company)
+            return False
+        if self.company.camp is not None:
+            if k == pg.K_ESCAPE or (
+                e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+                and pg.Rect(BUTTONS[0]).collidepoint(pos)
+            ):
+                return True
+            if e.type in (pg.KEYDOWN, pg.MOUSEBUTTONDOWN):
+                self.notice = "Second watch paused. Press T to resume or leave."
             return False
         if e.type == pg.MOUSEWHEEL and VIEW.collidepoint(pos):
             offset = pg.Vector2(pos) - VIEW.center
@@ -664,7 +678,8 @@ class Atlas:
         if not m and trader_here(t):
             button(s, ENTER, "Road trader   [T]", True)
         elif not m and not t.stops:
-            button(s, ENTER, "Enter " + TOWNS[t.town] + "   [T]", True)
+            title = "Second watch" if self.company.camp is not None else "Enter " + TOWNS[t.town]
+            button(s, ENTER, title + "   [T]", True)
         else:
             label(s, "Session only" if WEB else "Blackwater Vale", 1110, 682, 16, GOLD)
 

@@ -383,6 +383,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["schema"] = 4
     legacy["company"].pop("trade_revision")
     legacy["company"].pop("contracts")
+    legacy["company"].pop("camp")
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
     legacy["company"]["stalls"].pop()
@@ -450,9 +451,52 @@ def test_journal_outcomes(tmp_path, ending):
         old = json.loads(a.snapshot().encode())
         old["schema"] = 6
         old["company"].pop("contracts")
+        old["company"].pop("camp")
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
         old["schema"] = 7
         old["company"]["parcel_end"] = "refused"
         with pytest.raises(ValueError):
             decode(json.dumps(old))
+
+
+@pytest.mark.parametrize("leave", [False, True])
+def test_interrupted_second_watch(tmp_path, monkeypatch, leave):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas(persist=True)
+    a.company.hire(a.trip, "ines")
+    a.company.recovering.append("ines")
+    press(a, pg.K_t, *([pg.K_DOWN] * 4), pg.K_RETURN, pg.K_DOWN, pg.K_RETURN)
+    assert not a.visit and a.company.camp and a.trip.hour == 20 and a.trip.food == 35
+    before = a.snapshot().encode()
+    press(a, pg.K_RETURN, pg.K_b)
+    a.update(60)
+    assert a.snapshot().encode() == before
+    b = Atlas(persist=True)
+    assert b.resume_latest() and b.snapshot().encode() == before
+    press(b, pg.K_t)
+    assert b.visit.page == "watch"
+    if leave:
+        press(b, pg.K_DOWN)
+    press(b, pg.K_RETURN)
+    assert b.company.camp is None and not b.visit
+    assert (b.trip.hour, b.trip.food, b.trip.gold) == ((20, 35, 90) if leave else (30, 34, 86))
+    assert b.company.recovering == (["ines"] if leave else [])
+    for _ in range(2):
+        restored = Atlas(persist=True)
+        assert restored.resume_latest()
+        restored.company.end_watch(restored.trip, leave=False)
+        restored.update(0)
+        assert restored.snapshot() == b.snapshot()
+    invalid = json.loads(before)
+    invalid["company"]["camp"]["dawn"] += 1
+    with pytest.raises(ValueError):
+        decode(json.dumps(invalid))
+
+
+def test_short_or_hungry_watch_cannot_start():
+    for t in (Journey(hour=5), Journey(food=1)):
+        c = Company()
+        before = (t.hour, t.food, t.gold)
+        c.start_watch(t)
+        assert c.camp is None and (t.hour, t.food, t.gold) == before
