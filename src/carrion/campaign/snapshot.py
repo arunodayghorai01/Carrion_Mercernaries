@@ -11,7 +11,7 @@ from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 4, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 5, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -76,6 +76,7 @@ def company(data: dict) -> Company:
     check(data.keys() == Company.__dataclass_fields__.keys())
     c = Company(**data)
     number(c.battles)
+    number(c.trade_revision)
     check(
         isinstance(c.recovering, list)
         and len(set(c.recovering)) == len(c.recovering)
@@ -116,6 +117,12 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 4:
+            old = data["company"]
+            check("trade_revision" not in old)
+            old["trade_revision"] = 0
+            if data["schema"] == 4:
+                data["schema"] = 5
         if type(data["schema"]) is int and data["schema"] == 1:
             old = data["company"]
             check(
@@ -136,7 +143,7 @@ def decode(raw: str) -> Snapshot:
             check(old.keys() == Company.__dataclass_fields__.keys() - {"formation"})
             check(isinstance(old["hired"], list) and len(old["hired"]) <= len(CANDIDATES))
             old["formation"] = [*FOUNDERS, *old["hired"]]
-            data["schema"] = 4
+            data["schema"] = 5
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

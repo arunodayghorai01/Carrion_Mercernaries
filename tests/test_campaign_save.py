@@ -374,3 +374,25 @@ def test_repeated_desktop_journey(tmp_path):
         return load(path)[0]
 
     exercise_repeated_journey(roundtrip)
+
+
+def test_market_revision_and_legacy_load(tmp_path):
+    state = Snapshot(Journey(), None, Company(), Patrols(), 1, False, None)
+    legacy = json.loads(state.encode())
+    legacy["schema"] = 4
+    legacy["company"].pop("trade_revision")
+    assert decode(json.dumps(legacy)) == state
+    c, t = state.company, state.trip
+    q = c.quote(t)
+    cart = {"Iron": 2, "Linen": 3}
+    c.checkout(t, cart, buy=True, quote=q)
+    assert c.load == 9 and t.gold == 89 and c.trade_revision == 1
+    path = tmp_path / "market.db"
+    save(path, state)
+    restored = load(path)[0]
+    assert restored == state
+    assert "expired" in restored.company.checkout(restored.trip, cart, buy=True, quote=q)
+    assert restored == state
+    for s in (state, restored):
+        s.company.checkout(s.trip, cart, buy=False, quote=s.company.quote(s.trip))
+    assert restored == state and state.company.load == 0 and t.gold == 110

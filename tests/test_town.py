@@ -84,3 +84,69 @@ def test_late_delivery_and_payroll():
     c.settle(t)
     c.settle(t)
     assert t.gold == 84 and c.next_pay == 78
+
+
+def test_cart_atomic_rejection_and_expiry(monkeypatch):
+    from carrion.campaign.company import PRICES
+
+    c, t = Company(), Journey()
+
+    def reject(cart, reason, *, buy=True, quote=None):
+        before = deepcopy((c, t))
+        assert reason in c.checkout(t, cart, buy=buy, quote=quote or c.quote(t))
+        assert (c, t) == before
+
+    cart = {"Linen": 1, "Iron": 1}
+    q = c.quote(t)
+    t.hour += 1
+    reject(cart, "expired", quote=q)
+    q = c.quote(t)
+    c.stalls[0]["Iron"] = 0
+    reject(cart, "expired", quote=q)
+    reject(cart, "stock")
+    c.stalls[0]["Iron"] = 8
+    q = c.quote(t)
+    monkeypatch.setitem(PRICES, "Iron", ((9, 6), (5, 3)))
+    reject(cart, "expired", quote=q)
+    reject({"Linen": 1, "Iron": True}, "Invalid")
+    t.gold = 10
+    reject(cart, "crowns")
+    t.gold = 120
+    c.parcel(t)
+    c.trade(t, "Iron", 6, buy=True)
+    assert c.load == 19
+    reject(cart, "capacity")
+    c.trade(t, "Linen", 1, buy=True)
+    assert c.load == 20
+    c.cash[0] = 1
+    reject(cart, "Merchant", buy=False)
+    reject({"Linen": 2}, "goods", buy=False)
+
+
+def test_same_stall_roundtrips_and_stale_click():
+    from carrion.campaign.company import PRICES
+    from carrion.ui.town import Visit
+
+    for town in (0, 1):
+        for item in PRICES:
+            c, t = Company(), Journey(town=town)
+            start = t.gold
+            c.trade(t, item, 1, buy=True)
+            c.trade(t, item, 1, buy=False)
+            assert t.gold < start and c.load == 0 and c.stalls[town][item] == 8
+            assert t.gold + c.cash[town] == start + 100
+    c, t = Company(), Journey()
+    v = Visit(t, c)
+
+    def click(i):
+        v.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), row(i).center)
+
+    click(1)
+    click(2)
+    click(4)
+    assert v.qty == 6
+    t.hour += 1
+    click(2)
+    assert "expired" in v.notice and c.load == 0
+    click(2)
+    assert c.load == 18 and t.gold == 72

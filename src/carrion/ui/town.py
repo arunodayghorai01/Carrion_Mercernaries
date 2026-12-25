@@ -5,7 +5,16 @@ from pathlib import Path
 
 import pygame as pg
 
-from carrion.campaign.company import CANDIDATES, FOUNDERS, PRICES, Company, item_name
+from carrion.campaign.company import (
+    CANDIDATES,
+    CAPACITY,
+    FOUNDERS,
+    PRICES,
+    WEIGHT,
+    Company,
+    Quote,
+    item_name,
+)
 from carrion.campaign.travel import TOWNS, Journey
 
 ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
@@ -78,6 +87,7 @@ class Visit:
         self.notice = ""
         self.qty = 1
         self.selected = ""
+        self.quote: Quote | None = None
 
     def options(self) -> list[tuple[str, str]]:
         t, c, p = self.t, self.c, self.page
@@ -150,11 +160,16 @@ class Visit:
             ]
         if p in PRICES:
             ask, bid = PRICES[p][t.town]
+            maximum, sale = c.limits(t, p)
             return [
-                ("plus", "Increase quantity   +"),
-                ("minus", "Decrease quantity   -"),
+                ("plus", f"Increase quantity   +    /    Buy up to {maximum}"),
+                ("minus", f"Decrease quantity   -    /    Sell up to {sale}"),
                 ("buy", f"Buy {self.qty}   /   Pay {ask * self.qty} crowns"),
                 ("sell", f"Sell {self.qty}   /   Receive {bid * self.qty} crowns"),
+                (
+                    "maximum",
+                    f"Set maximum purchase   /   {maximum}" if maximum else "No purchase available",
+                ),
             ]
         if p == "rest":
             return [("sleep", "Confirm rest   /   2 rations")]
@@ -212,13 +227,20 @@ class Visit:
             self.notice = c.parcel(t)
         elif action in ("plus", "minus"):
             self.qty = max(1, min(99, self.qty + (1 if action == "plus" else -1)))
+        elif action == "maximum":
+            self.qty = max(1, c.limits(t, p)[0])
         elif action in ("buy", "sell"):
-            self.notice = c.trade(t, p, self.qty, buy=action == "buy")
+            if self.quote is None:
+                self.notice = "Review the new quote"
+            else:
+                self.notice = c.trade(t, p, self.qty, buy=action == "buy", quote=self.quote)
+            self.quote = c.quote(t)
         elif action == "sleep":
             self.notice = c.rest(t)
             self.page, self.index = "town", 0
         else:
             self.page, self.index, self.qty = action, 0, 1
+            self.quote = c.quote(t) if action in PRICES else None
         return False
 
     def draw(self, s: pg.Surface, world: pg.Surface) -> None:
@@ -241,12 +263,12 @@ class Visit:
             title, scene = ("Market" if p == "market" else p), "stall"
             lines = [
                 f"Merchant purse   /   {c.cash[t.town]} crowns",
-                "Select goods to buy or sell.",
+                f"Pack   {c.load}/{CAPACITY}    /    Select goods to trade",
             ]
             if p in PRICES:
                 lines = [
                     f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[t.town][p]}",
-                    f"Quantity   {self.qty}     ·     Your purse   {t.gold} crowns",
+                    f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[t.town]} crowns",
                 ]
         elif p == "job":
             title = "The Sealed Roll"
@@ -314,31 +336,23 @@ class Visit:
                 text(s, item, 804, 392 + i * 41)
         if p in PRICES:
             ask, bid = PRICES[p][t.town]
-            text(
-                s,
-                f"Buy at {ask}    /    Sell at {bid}    /    Trader has {c.cash[t.town]}",
-                804,
-                475,
-                19,
-                GOLD,
-            )
-            purchase = (
-                str(t.gold - self.qty * ask)
-                if self.qty <= c.stalls[t.town][p] and self.qty * ask <= t.gold
-                else "N/A"
-            )
-            sale = (
-                str(t.gold + self.qty * bid)
-                if self.qty <= c.cargo[p] and self.qty * bid <= c.cash[t.town]
-                else "N/A"
-            )
-            text(
-                s,
-                f"After purchase   {purchase}     /     After sale   {sale}",
-                804,
-                512,
-                18,
-            )
+            maximum, sale = c.limits(t, p)
+            for i, (label, price, limit, change) in enumerate(
+                [("Buy", ask, maximum, self.qty), ("Sell", bid, sale, -self.qty)]
+            ):
+                if self.qty <= limit:
+                    result = f"{t.gold - change * price} crowns  /  Load {c.load + change * WEIGHT[p]}/{CAPACITY}"
+                elif i:
+                    result = (
+                        "Not enough goods" if self.qty > c.cargo[p] else "Merchant lacks crowns"
+                    )
+                elif self.qty > c.stalls[t.town][p]:
+                    result = "Not enough stock"
+                elif self.qty * ask > t.gold:
+                    result = "Not enough crowns"
+                else:
+                    result = "Pack capacity exceeded"
+                text(s, f"{label} at {price}  /  {result}", 804, 516 + i * 28, 18, GOLD)
         if c.deadline is not None and not c.paid and p == "town":
             text(
                 s,

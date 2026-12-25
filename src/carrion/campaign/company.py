@@ -50,6 +50,22 @@ PRICES = {
 }
 
 
+# Provisional pack units. A sealed parcel occupies one unit until delivered or returned.
+CAPACITY = 20
+WEIGHT = {"Linen": 1, "Herbs": 1, "Iron": 3, "Tools": 2, "Bandages": 1}
+
+
+@dataclass(frozen=True)
+class Quote:
+    town: int
+    hour: int
+    revision: int
+    purse: int
+    cash: int
+    load: int
+    goods: tuple[tuple[str, int, int, int, int], ...]
+
+
 @dataclass
 class Company:
     hired: list[str] = field(default_factory=list)
@@ -66,6 +82,7 @@ class Company:
     battles: int = 0
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
+    trade_revision: int = 0
 
     @property
     def reserves(self) -> tuple[str, ...]:
@@ -177,32 +194,84 @@ class Company:
         self.owners.update(issue((key,)))
         return recruit.name + " joined the company"
 
-    def trade(self, trip: Journey, item: str, quantity: int, *, buy: bool) -> str:
+    @property
+    def load(self) -> int:
+        parcel = int(self.deadline is not None and not self.paid)
+        return parcel + sum(self.cargo[key] * weight for key, weight in WEIGHT.items())
+
+    def quote(self, trip: Journey) -> Quote:
         town = trip.town
+        if trip.stops or town not in (0, 1):
+            raise ValueError("Market unavailable")
+        return Quote(
+            town,
+            trip.hour,
+            self.trade_revision,
+            trip.gold,
+            self.cash[town],
+            self.load,
+            tuple(
+                (k, *prices[town], self.stalls[town][k], self.cargo[k])
+                for k, prices in PRICES.items()
+            ),
+        )
+
+    def limits(self, trip: Journey, item: str) -> tuple[int, int]:
+        ask, bid = PRICES[item][trip.town]
+        room = max(0, CAPACITY - self.load) // WEIGHT[item]
+        return (
+            min(room, self.stalls[trip.town][item], trip.gold // ask),
+            min(self.cargo[item], self.cash[trip.town] // bid),
+        )
+
+    def checkout(self, trip: Journey, cart: dict[str, int], *, buy: bool, quote: Quote) -> str:
+        town = trip.town
+        if trip.stops or town not in (0, 1) or quote != self.quote(trip):
+            return "Quote expired. Review the new prices."
         if (
-            trip.stops
-            or town not in (0, 1)
-            or item not in PRICES
-            or type(quantity) is not int
-            or quantity <= 0
+            type(buy) is not bool
+            or not cart
+            or any(k not in PRICES or type(n) is not int or n <= 0 for k, n in cart.items())
         ):
             return "Invalid trade"
-        change = quantity if buy else -quantity
-        cost = change * PRICES[item][town][0 if buy else 1]
-        if self.stalls[town][item] < change or self.cargo[item] + change < 0:
-            return "Not enough stock"
-        if trip.gold < cost or self.cash[town] + cost < 0:
-            return "Buyer lacks crowns"
-        self.stalls[town][item] -= change
-        self.cargo[item] += change
-        trip.gold -= cost
-        self.cash[town] += cost
-        return f"{item}   {change:+d}   /   {-cost:+d} crowns"
+        stock = self.stalls[town]
+        source = stock if buy else self.cargo
+        if any(source[k] < n for k, n in cart.items()):
+            return "Not enough stock" if buy else "Not enough goods to sell"
+        if buy and self.load + sum(WEIGHT[k] * n for k, n in cart.items()) > CAPACITY:
+            return "Pack capacity exceeded"
+        total = 0
+        for k, n in cart.items():
+            ask, bid = PRICES[k][town]
+            if not 0 < bid < ask:
+                return "Invalid spread"
+            total += n * (ask if buy else -bid)
+        if trip.gold < total or self.cash[town] + total < 0:
+            return "Not enough crowns" if buy else "Merchant lacks crowns"
+        for k, n in cart.items():
+            change = n if buy else -n
+            stock[k] -= change
+            self.cargo[k] += change
+        trip.gold -= total
+        self.cash[town] += total
+        self.trade_revision += 1
+        return f"Trade complete   /   {-total:+d} crowns"
+
+    def trade(
+        self, trip: Journey, item: str, quantity: int, *, buy: bool, quote: Quote | None = None
+    ) -> str:
+        if trip.stops or trip.town not in (0, 1):
+            return "Invalid trade"
+        return self.checkout(
+            trip, {item: quantity}, buy=buy, quote=self.quote(trip) if quote is None else quote
+        )
 
     def parcel(self, trip: Journey) -> str:
         if trip.stops or self.paid:
             return "No outstanding payment"
         if self.deadline is None and trip.town == 0:
+            if self.load >= CAPACITY:
+                return "Make room for the sealed parcel"
             self.deadline = trip.hour + 8
             return "Parcel collected. Reach Greyford in 8 hours."
         if self.deadline is not None:
