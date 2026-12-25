@@ -566,3 +566,42 @@ def test_watch_picker_validation_and_migration():
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
     assert a.company.duties == [{}, {}]
+
+
+@pytest.mark.parametrize("leave", [False, True])
+def test_wage_dispute_survives_reload_without_double_collection(tmp_path, monkeypatch, leave):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas(persist=True)
+    c, t = a.company, a.trip
+    c.hire(t, "ines")
+    c.recovering.append("ines")
+    t.gold = 2
+    c.cargo["Linen"] = 1
+    c.plan_watch(1, "Craft", "founder-1")
+    assert c.shortfall(t) == 2
+    press(a, pg.K_t, *([pg.K_DOWN] * 4), pg.K_RETURN, pg.K_RETURN)
+    assert c.camp and not a.visit
+    assert (t.hour, t.food, t.gold, c.arrears, c.next_pay) == (20, 35, 2, 0, 30)
+    b = Atlas(persist=True)
+    assert b.resume_latest()
+    press(b, pg.K_t)
+    assert b.visit.page == "watch" and b.company.shortfall(b.trip) == 2
+    if leave:
+        press(b, pg.K_DOWN)
+    press(b, pg.K_RETURN)
+    for _ in range(2):
+        r = Atlas(persist=True)
+        assert r.resume_latest()
+        r.update(0)
+        assert r.snapshot() == b.snapshot()
+    c, t = r.company, r.trip
+    if leave:
+        assert (t.gold, c.arrears, t.food, c.next_pay) == (2, 0, 35, 30)
+        assert c.recovering == ["ines"] and c.cargo["Linen"] == 1
+    else:
+        assert (t.gold, c.arrears, t.food, c.next_pay) == (0, 2, 34, 54)
+        assert not c.recovering and c.cargo["Bandages"] == 1
+        t.gold = 5
+        c.settle(t)
+        c.settle(t)
+        assert t.gold == 3 and not c.arrears

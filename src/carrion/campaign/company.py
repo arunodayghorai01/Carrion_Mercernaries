@@ -441,6 +441,14 @@ class Company:
             self.cargo["Linen"] -= 1
             self.cargo["Bandages"] += 1
 
+    def dawn_payroll(self, trip: Journey) -> int:
+        dawn = trip.hour + ((6 - trip.hour) % 24 or 24)
+        paydays = max(0, 1 + (dawn - self.next_pay) // 24)
+        return self.arrears + paydays * self.wages
+
+    def shortfall(self, trip: Journey) -> int:
+        return max(0, self.dawn_payroll(trip) - trip.gold)
+
     def start_watch(self, trip: Journey) -> str:
         """Complete one watch and stop an hour into the next, before dawn."""
         hours = (6 - trip.hour) % 24 or 24
@@ -450,6 +458,8 @@ class Company:
         self.camp = {"town": trip.town, "start": trip.hour, "dawn": trip.hour + hours}
         trip.hour += hours // 2 + 1
         self._complete_watch(trip, 0)
+        if self.shortfall(trip):
+            return "Pay dispute. Press T to review wages."
         return "Second watch paused. Press T to resume or leave."
 
     def end_watch(self, trip: Journey, *, leave: bool) -> str:
@@ -476,6 +486,8 @@ class Company:
         self.check_duties(self.duties)
         if any(self.duties) and ((6 - trip.hour) % 24 or 24) < 3:
             return "Clear duties or allow at least three hours"
+        if self.shortfall(trip) and ((6 - trip.hour) % 24 or 24) >= 3:
+            return self.start_watch(trip)
         self._complete_watch(trip, 0)
         self._complete_watch(trip, 1)
         self.duties = [{}, {}]
@@ -484,7 +496,10 @@ class Company:
 
     def finish_rest(self, trip: Journey) -> str:
         self.settle(trip)
-        if self.recovering:
-            self.recovering.clear()
+        recovered = bool(self.recovering)
+        self.recovering.clear()
+        if self.arrears:
+            return f"Dawn / Unpaid wages: {self.arrears} crowns"
+        if recovered:
             return "Dawn   /   Payroll recorded. Recruits recovered."
         return "Dawn   /   Payroll recorded"

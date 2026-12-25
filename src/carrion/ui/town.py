@@ -187,8 +187,13 @@ class Visit:
                 ),
             ]
         if p == "rest":
-            choices = [("sleep", "Confirm rest   /   Reserve 2 rations")]
-            if ((6 - t.hour) % 24 or 24) >= 3:
+            hours = (6 - t.hour) % 24 or 24
+            if c.shortfall(t):
+                label = "Rest to wage dispute" if hours >= 3 else "Accept arrears and rest"
+                choices = [("sleep", f"{label}   /   Reserve 2 rations")]
+            else:
+                choices = [("sleep", "Confirm rest   /   Reserve 2 rations")]
+            if hours >= 3 and not c.shortfall(t):
                 choices.append(("start_watch", "Pause one hour into second watch"))
             choices.extend(
                 (f"shift:{i}", f"Watch {i + 1} duties   /   {len(c.duties[i])} assigned")
@@ -225,8 +230,12 @@ class Visit:
             return [
                 (
                     "resume_watch",
-                    "Resume until dawn   /   "
-                    + ("1 herb bundle" if "Cook" in c.duties[1] and c.cargo["Herbs"] else "1 ration"),
+                    ("Carry debt to dawn   /   " if c.shortfall(t) else "Resume until dawn   /   ")
+                    + (
+                        "1 herb bundle"
+                        if "Cook" in c.duties[1] and c.cargo["Herbs"]
+                        else "1 ration"
+                    ),
                 ),
                 ("leave_watch", "Leave early   /   No recovery"),
             ]
@@ -357,6 +366,9 @@ class Visit:
             return self.camp_changed
         elif action == "sleep":
             self.notice = c.rest(t)
+            if c.camp is not None:
+                self.camp_changed = True
+                return True
             self.page, self.index = "town", 0
         else:
             self.page, self.index, self.qty = action, 0, 1
@@ -406,10 +418,6 @@ class Visit:
                 f"Issuer   /   Eastbank    /    {status}",
                 "No deadline   /   Patrol fee 35 crowns",
             ]
-            if p == "worker":
-                self.page = "duties"
-            if p == "duties":
-                self.page = "rest"
             if p == "close_bounty":
                 lines = ["Close the bounty permanently?", "Esc cancels. No penalty."]
         elif p in ("duties", "worker"):
@@ -422,17 +430,19 @@ class Visit:
                 else "Select the assigned soldier again to clear.",
             ]
         elif p == "watch":
-            title = "Second watch"
+            title = "Wage dispute" if c.shortfall(t) else "Second watch"
             hours = c.camp["dawn"] - t.hour
             lines = [
-                f"{hours}h to dawn   /   Wages due {c.wages + c.arrears}",
-                "First watch complete   /   Town shelter",
+                f"{hours}h to dawn   /   Wages due {c.dawn_payroll(t)}",
+                f"Pay {t.gold} at dawn   /   Owe {c.shortfall(t)} crowns"
+                if c.shortfall(t)
+                else "First watch complete   /   Town shelter",
             ]
         elif p == "rest":
             title = "Rest until dawn"
             hours = (6 - t.hour) % 24 or 24
             lines = [
-                f"Rest {hours} hours   /   Wages due  {c.wages + c.arrears}",
+                f"Rest {hours} hours   /   Wages due  {c.dawn_payroll(t)}",
                 "Warning: parcel will be late"
                 if not c.paid and c.deadline is not None and t.hour + hours > c.deadline
                 else "Wake at 06:00",
@@ -522,7 +532,12 @@ class Visit:
             if hours >= 3:
                 cost = "1 herb bundle" if "Cook" in c.duties[0] and c.cargo["Herbs"] else "1 ration"
                 text(s, f"Pause after {hours // 2 + 1}h   /   {cost}", 804, 502, 18)
-            text(s, "Treatment each watch. Full recovery at dawn.", 804, 536, 18)
+            warning = (
+                f"Short by {c.shortfall(t)} crowns. Unpaid wages carry over."
+                if c.shortfall(t)
+                else "Treatment each watch. Full recovery at dawn."
+            )
+            text(s, warning, 804, 536, 18)
         if p == "watch":
             for i, roles in enumerate(c.duties):
                 text(
@@ -535,7 +550,15 @@ class Visit:
                     18,
                     GOLD,
                 )
-            text(s, "Only finished watches spend supplies.", 804, 470, 18)
+            text(
+                s,
+                "Leave to raise funds before payday."
+                if c.shortfall(t)
+                else "Only finished watches spend supplies.",
+                804,
+                470,
+                18,
+            )
             if c.deadline is not None and not c.paid and t.hour + hours > c.deadline:
                 text(s, "Parcel overdue by dawn", 804, 510, 19, GOLD)
         if p in ("ledger", "bounty"):
