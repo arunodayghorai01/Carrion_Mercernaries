@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import pygame as pg
 
 from carrion.campaign.bandits import Patrols
-from carrion.campaign.company import Company
+from carrion.campaign.company import Company, trader_here
 from carrion.campaign.overland import STEP, TICKS, XY, March, road_point, sight, vertex
 from carrion.campaign.snapshot import Incompatible, Snapshot
 from carrion.campaign.travel import ROADS, TOWNS, Journey, route
@@ -291,7 +291,7 @@ class Atlas:
             return False
         if (
             not self.march
-            and not t.stops
+            and (not t.stops or trader_here(t))
             and (
                 k == pg.K_t
                 or (e.type == pg.MOUSEBUTTONDOWN and e.button == 1 and ENTER.collidepoint(pos))
@@ -652,7 +652,9 @@ class Atlas:
                 16,
             )
         label(s, "Click road or town" if t.stops else "Click map to move", 346, 675)
-        if not m and not t.stops:
+        if not m and trader_here(t):
+            button(s, ENTER, "Road trader   [T]", True)
+        elif not m and not t.stops:
             button(s, ENTER, "Enter " + TOWNS[t.town] + "   [T]", True)
         else:
             label(s, "Session only" if WEB else "Blackwater Vale", 1110, 682, 16, GOLD)

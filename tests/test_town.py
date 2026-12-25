@@ -150,3 +150,70 @@ def test_same_stall_roundtrips_and_stale_click():
     assert "expired" in v.notice and c.load == 0
     click(2)
     assert c.load == 18 and t.gold == 72
+
+
+def test_trader_road_contact_and_return():
+    from carrion.campaign.company import TRADER, trader_here
+    from carrion.campaign.snapshot import decode
+
+    a = Atlas()
+    t, c = a.trip, a.company
+    a.target = 1
+
+    def key(k):
+        assert not a.handle(pg.event.Event(pg.KEYDOWN, key=k), (0, 0))
+
+    def click(r):
+        assert not a.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), r.center)
+
+    key(pg.K_RETURN)
+    a.update(3)
+    assert trader_here(t) and not a.patrols.contact
+    before = deepcopy(a.patrols)
+    click(ENTER)
+    a.update(9)
+    assert a.visit.road and t.hour == 11 and t.progress == 3
+    click(row(0))
+    click(row(2))
+    assert t.gold == 111 and c.stalls[TRADER]["Linen"] == 2 and c.cash[TRADER] == 54
+    assert c.stalls[0]["Linen"] == 8 and c.cash[0] == 100
+    key(pg.K_ESCAPE)
+    click(BACK)
+    assert not a.visit and not a.speed
+    for _ in range(2):
+        a.restore(decode(a.snapshot().encode()), False)
+        key(pg.K_t)
+        assert a.visit.road and a.trip.gold == 111 and a.company.cash[TRADER] == 54
+        key(pg.K_ESCAPE)
+        assert a.patrols == before
+    q = a.company.quote(a.trip)
+    key(pg.K_SPACE)
+    a.update(1)
+    assert not trader_here(a.trip)
+    assert "expired" in a.company.checkout(a.trip, {"Linen": 1}, buy=False, quote=q)
+    a.update(2)
+    assert a.trip.town == 1 and a.trip.hour == 14 and a.trip.gold == 111
+    assert a.trip.depart(0)
+    for _ in range(3):
+        a.trip.tick()
+    assert trader_here(a.trip) and a.company.stalls[TRADER]["Linen"] == 2
+    a.company.trade(a.trip, "Linen", 1, buy=False)
+    assert a.trip.gold == 114 and a.company.stalls[TRADER]["Linen"] == 3
+
+
+def test_trader_limits_are_atomic():
+    from carrion.campaign.company import TRADER
+
+    c, t = Company(), Journey()
+    c.cargo["Iron"] = 4
+    assert t.depart(1)
+    for _ in range(3):
+        t.tick()
+    for cart, buy in [({"Iron": 3}, False), ({"Linen": 1, "Tools": 4}, True)]:
+        before = deepcopy((t, c))
+        c.checkout(t, cart, buy=buy, quote=c.quote(t))
+        assert before == (t, c)
+    c.cash[TRADER] = 0
+    before = deepcopy((t, c))
+    c.trade(t, "Iron", 1, buy=False)
+    assert before == (t, c)

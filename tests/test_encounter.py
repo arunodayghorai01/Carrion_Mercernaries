@@ -46,7 +46,7 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 5
+    assert json.loads(saved)["schema"] == 6
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved
@@ -125,6 +125,8 @@ def test_gear_swap_withdrawal_and_legacy_upgrade():
     old["company"].pop("owners")
     old["company"].pop("formation")
     old["company"].pop("trade_revision")
+    old["company"]["cash"].pop()
+    old["company"]["stalls"].pop()
     state = decode(json.dumps(old))
     c = state.company
     assert "stowed" in c.equip("ines", "founder-1:0")
@@ -155,6 +157,8 @@ def test_order_reserves_recovery_and_board():
     legacy["schema"] = 3
     legacy["company"].pop("formation")
     legacy["company"].pop("trade_revision")
+    legacy["company"]["cash"].pop()
+    legacy["company"]["stalls"].pop()
     state = decode(json.dumps(legacy))
     c = state.company
     assert tuple(c.formation) == c.members

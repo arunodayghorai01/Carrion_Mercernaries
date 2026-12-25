@@ -381,6 +381,8 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy = json.loads(state.encode())
     legacy["schema"] = 4
     legacy["company"].pop("trade_revision")
+    legacy["company"]["cash"].pop()
+    legacy["company"]["stalls"].pop()
     assert decode(json.dumps(legacy)) == state
     c, t = state.company, state.trip
     q = c.quote(t)

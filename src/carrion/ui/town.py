@@ -10,10 +10,13 @@ from carrion.campaign.company import (
     CAPACITY,
     FOUNDERS,
     PRICES,
+    TRADER,
     WEIGHT,
     Company,
     Quote,
     item_name,
+    market_id,
+    prices_at,
 )
 from carrion.campaign.travel import TOWNS, Journey
 
@@ -82,7 +85,9 @@ class Visit:
     def __init__(self, trip: Journey, company: Company):
         self.t = trip
         self.c = company
-        self.page = "town"
+        self.market = market_id(trip)
+        self.road = self.market == TRADER
+        self.page = "market" if self.road else "town"
         self.index = 0
         self.notice = ""
         self.qty = 1
@@ -155,11 +160,14 @@ class Visit:
             return [] if p in c.hired else [("hire", "Hire   /   " + CANDIDATES[p].name)]
         if p == "market":
             return [
-                (k, f"{k}     ·     {c.cargo[k]} held     /     {c.stalls[t.town][k]} in stock")
+                (
+                    k,
+                    f"{k}     ·     {c.cargo[k]} held     /     {c.stalls[self.market][k]} in stock",
+                )
                 for k in PRICES
             ]
         if p in PRICES:
-            ask, bid = PRICES[p][t.town]
+            ask, bid = prices_at(p, self.market)
             maximum, sale = c.limits(t, p)
             return [
                 ("plus", f"Increase quantity   +    /    Buy up to {maximum}"),
@@ -186,7 +194,7 @@ class Visit:
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
         p, t, c = self.page, self.t, self.c
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
-            if p == "town":
+            if p == "town" or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("weapons", "suits", "shields", "slots"):
@@ -262,13 +270,14 @@ class Visit:
         elif p == "market" or p in PRICES:
             title, scene = ("Market" if p == "market" else p), "stall"
             lines = [
-                f"Merchant purse   /   {c.cash[t.town]} crowns",
+                f"Merchant purse   /   {c.cash[self.market]} crowns"
+                + (f"   /   Free load {c.trader_room}" if self.road else ""),
                 f"Pack   {c.load}/{CAPACITY}    /    Select goods to trade",
             ]
             if p in PRICES:
                 lines = [
-                    f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[t.town][p]}",
-                    f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[t.town]} crowns",
+                    f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[self.market][p]}",
+                    f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[self.market]} crowns",
                 ]
         elif p == "job":
             title = "The Sealed Roll"
@@ -318,7 +327,7 @@ class Visit:
         s.blit(art if art is not None else pg.transform.smoothscale(world, (754, 648)), (0, 72))
         pg.draw.line(s, GOLD, (754, 72), (754, 720))
         pg.draw.line(s, GOLD, (0, 71), (1280, 71))
-        text(s, TOWNS[t.town].upper(), 36, 19, 26, GOLD)
+        text(s, "ROAD TRADER" if self.road else TOWNS[t.town].upper(), 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -335,18 +344,25 @@ class Visit:
             for i, item in enumerate(kit):
                 text(s, item, 804, 392 + i * 41)
         if p in PRICES:
-            ask, bid = PRICES[p][t.town]
+            ask, bid = prices_at(p, self.market)
             maximum, sale = c.limits(t, p)
             for i, (label, price, limit, change) in enumerate(
                 [("Buy", ask, maximum, self.qty), ("Sell", bid, sale, -self.qty)]
             ):
                 if self.qty <= limit:
                     result = f"{t.gold - change * price} crowns  /  Load {c.load + change * WEIGHT[p]}/{CAPACITY}"
+                elif (
+                    i
+                    and self.road
+                    and self.qty <= c.cargo[p]
+                    and self.qty * WEIGHT[p] > c.trader_room
+                ):
+                    result = "Trader has no room"
                 elif i:
                     result = (
                         "Not enough goods" if self.qty > c.cargo[p] else "Merchant lacks crowns"
                     )
-                elif self.qty > c.stalls[t.town][p]:
+                elif self.qty > c.stalls[self.market][p]:
                     result = "Not enough stock"
                 elif self.qty * ask > t.gold:
                     result = "Not enough crowns"
@@ -364,4 +380,7 @@ class Visit:
                 GOLD,
             )
         text(s, self.notice or "Up / Down   Choose      Enter   Select", 804, 580, 19, GOLD)
-        button(s, BACK, "Leave town   [Esc]" if p == "town" else "Back   [Esc]")
+        back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
+        if self.road and p == "market":
+            back = "Return to road   [Esc]"
+        button(s, BACK, back)

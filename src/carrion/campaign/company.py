@@ -50,6 +50,37 @@ PRICES = {
 }
 
 
+# Greyford at 08:00, Dunmere six hours later. One persistent merchant on both legs.
+TRADER = 2
+TRADER_CASH = 45
+TRADER_STOCK = 3
+TRADER_CAPACITY = 32
+TRADER_START = 8
+LEG_HOURS = 6
+
+
+def trader_here(trip: Journey) -> bool:
+    if not trip.stops or {trip.town, trip.stops[0]} != {0, 1} or not trip.progress:
+        return False
+    phase = (trip.hour - TRADER_START) % (2 * LEG_HOURS)
+    position = trip.progress if trip.town == 0 else LEG_HOURS - trip.progress
+    return position == abs(LEG_HOURS - phase)
+
+
+def market_id(trip: Journey) -> int:
+    if trader_here(trip):
+        return TRADER
+    return trip.town if not trip.stops and trip.town in (0, 1) else -1
+
+
+def prices_at(item: str, market: int) -> tuple[int, int]:
+    if market == TRADER:
+        # Neither town can buy from or sell to the passing trader at a guaranteed profit.
+        first, second = PRICES[item]
+        return max(first[0], second[0]), min(first[1], second[1])
+    return PRICES[item][market]
+
+
 # Provisional pack units. A sealed parcel occupies one unit until delivered or returned.
 CAPACITY = 20
 WEIGHT = {"Linen": 1, "Herbs": 1, "Iron": 3, "Tools": 2, "Bandages": 1}
@@ -71,9 +102,11 @@ class Company:
     hired: list[str] = field(default_factory=list)
     cargo: dict[str, int] = field(default_factory=lambda: dict.fromkeys(PRICES, 0))
     stalls: list[dict[str, int]] = field(
-        default_factory=lambda: [dict.fromkeys(PRICES, 8) for _ in range(2)]
+        default_factory=lambda: (
+            [dict.fromkeys(PRICES, 8) for _ in range(2)] + [dict.fromkeys(PRICES, TRADER_STOCK)]
+        )
     )
-    cash: list[int] = field(default_factory=lambda: [100, 100])
+    cash: list[int] = field(default_factory=lambda: [100, 100, TRADER_CASH])
     deadline: int | None = None
     paid: bool = False
     next_pay: int = 30
@@ -200,8 +233,8 @@ class Company:
         return parcel + sum(self.cargo[key] * weight for key, weight in WEIGHT.items())
 
     def quote(self, trip: Journey) -> Quote:
-        town = trip.town
-        if trip.stops or town not in (0, 1):
+        town = market_id(trip)
+        if town < 0:
             raise ValueError("Market unavailable")
         return Quote(
             town,
@@ -210,23 +243,30 @@ class Company:
             trip.gold,
             self.cash[town],
             self.load,
-            tuple(
-                (k, *prices[town], self.stalls[town][k], self.cargo[k])
-                for k, prices in PRICES.items()
-            ),
+            tuple((k, *prices_at(k, town), self.stalls[town][k], self.cargo[k]) for k in PRICES),
         )
 
     def limits(self, trip: Journey, item: str) -> tuple[int, int]:
-        ask, bid = PRICES[item][trip.town]
+        town = market_id(trip)
+        if town < 0:
+            return 0, 0
+        ask, bid = prices_at(item, town)
+        sell = min(self.cargo[item], self.cash[town] // bid)
+        if town == TRADER:
+            sell = min(sell, self.trader_room // WEIGHT[item])
         room = max(0, CAPACITY - self.load) // WEIGHT[item]
         return (
-            min(room, self.stalls[trip.town][item], trip.gold // ask),
-            min(self.cargo[item], self.cash[trip.town] // bid),
+            min(room, self.stalls[town][item], trip.gold // ask),
+            sell,
         )
 
+    @property
+    def trader_room(self) -> int:
+        return TRADER_CAPACITY - sum(WEIGHT[k] * n for k, n in self.stalls[TRADER].items())
+
     def checkout(self, trip: Journey, cart: dict[str, int], *, buy: bool, quote: Quote) -> str:
-        town = trip.town
-        if trip.stops or town not in (0, 1) or quote != self.quote(trip):
+        town = market_id(trip)
+        if town < 0 or quote != self.quote(trip):
             return "Quote expired. Review the new prices."
         if (
             type(buy) is not bool
@@ -240,9 +280,15 @@ class Company:
             return "Not enough stock" if buy else "Not enough goods to sell"
         if buy and self.load + sum(WEIGHT[k] * n for k, n in cart.items()) > CAPACITY:
             return "Pack capacity exceeded"
+        if (
+            not buy
+            and town == TRADER
+            and sum(WEIGHT[k] * n for k, n in cart.items()) > self.trader_room
+        ):
+            return "Trader has no room"
         total = 0
         for k, n in cart.items():
-            ask, bid = PRICES[k][town]
+            ask, bid = prices_at(k, town)
             if not 0 < bid < ask:
                 return "Invalid spread"
             total += n * (ask if buy else -bid)
@@ -260,7 +306,7 @@ class Company:
     def trade(
         self, trip: Journey, item: str, quantity: int, *, buy: bool, quote: Quote | None = None
     ) -> str:
-        if trip.stops or trip.town not in (0, 1):
+        if market_id(trip) < 0:
             return "Invalid trade"
         return self.checkout(
             trip, {item: quantity}, buy=buy, quote=self.quote(trip) if quote is None else quote

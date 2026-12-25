@@ -5,13 +5,13 @@ from dataclasses import asdict, dataclass
 from math import isfinite
 
 from .bandits import GANGS, Patrols
-from .company import CANDIDATES, FOUNDERS, PRICES, Company, issue
+from .company import CANDIDATES, FOUNDERS, PRICES, TRADER_CASH, TRADER_STOCK, Company, issue
 from .overland import TICKS, XY, March, Point
 from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 5, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 6, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -90,12 +90,13 @@ def company(data: dict) -> Company:
     check(
         isinstance(c.stalls, list)
         and isinstance(c.cash, list)
-        and len(c.stalls) == len(c.cash) == 2
+        and len(c.stalls) == len(c.cash) == 3
     )
     for items in [c.cargo, *c.stalls]:
         check(items.keys() == PRICES.keys())
         for qty in items.values():
             number(qty)
+    check(c.trader_room >= 0)
     for cash in c.cash:
         number(cash)
     number(c.arrears)
@@ -144,6 +145,13 @@ def decode(raw: str) -> Snapshot:
             check(isinstance(old["hired"], list) and len(old["hired"]) <= len(CANDIDATES))
             old["formation"] = [*FOUNDERS, *old["hired"]]
             data["schema"] = 5
+        if type(data["schema"]) is int and data["schema"] == 5:
+            old = data["company"]
+            for key in ("stalls", "cash"):
+                check(isinstance(old[key], list) and len(old[key]) == 2)
+            old["stalls"].append(dict.fromkeys(PRICES, TRADER_STOCK))
+            old["cash"].append(TRADER_CASH)
+            data["schema"] = 6
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
