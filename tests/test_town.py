@@ -403,3 +403,21 @@ def test_recruit_comparison_and_equipment_handoff(monkeypatch):
     press(pg.K_RETURN, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN)
     assert a.visit.page == "kit" and a.visit.selected == "beric"
     assert t.gold == 66 and c.wages == 10 and c.kit("beric")[2] == "None"
+
+
+def test_gear_preview_includes_other_soldiers_shield_without_mutation():
+    from carrion.ui.town import equipment_preview
+
+    a = Atlas()
+    c = a.company
+    c.hire(a.trip, "ines")
+    before = a.snapshot().encode()
+    for key, item in (("ines", "founder-1:0"), ("founder-1", "ines:0")):
+        assert "Ines Vale stows" in equipment_preview(c, key, item)[1]
+    assert "Cannot" in equipment_preview(c, "founder-1", "ines:2")[0]
+    assert "Already" in equipment_preview(c, "ines", "ines:0")[0]
+    assert a.snapshot().encode() == before
+    c.equip("founder-1", "ines:0")
+    assert c.owners["ines:2"] == "stash"
+    assert "stash" in equipment_preview(c, "founder-1", "ines:2")[1]
+    c.validate_gear()

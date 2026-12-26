@@ -1,5 +1,6 @@
 """Town visit with live controls over optional local concept artwork."""
 
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -102,6 +103,31 @@ def inbound(company: Company, market: int) -> str:
         status = "Delayed until" if due > lane.arrival else "Due"
         return f"{lane.cargo} {route}   /   {status} day {1 + due // 24}, {due % 24:02}:00"
     return ""
+
+
+def equipment_preview(c: Company, soldier: str, item: str) -> tuple[str, str]:
+    """Run the swap against an isolated ownership table."""
+    preview = replace(c, owners=c.owners.copy())
+    note = preview.equip(soldier, item)
+    if preview.owners == c.owners:
+        if note == "Two hands required":
+            return "Cannot equip a shield", "Choose a one-handed weapon first."
+        return "Already equipped", "No change"
+    slot = int(item[-1])
+    name = member_name(soldier)
+    owner = c.owners[item]
+    result = f"{name} takes {item_name(item)}"
+    if owner == soldier:
+        return f"{name} stows {item_name(item)} shield", "Shield returns to the stash."
+    for key in (soldier, owner):
+        if key != "stash" and slot == 0 and c.kit(key)[2] != preview.kit(key)[2]:
+            return result, f"{member_name(key)} stows a shield to use the {preview.kit(key)[0]}."
+    if owner == "stash":
+        return result, "Replaced shield goes to the stash." if c.kit(soldier)[2] != "None" else "From the stash"
+    received = preview.kit(owner)[slot]
+    if received == "None":
+        return result, f"{member_name(owner)} loses their shield."
+    return result, f"{member_name(owner)} takes {received}"
 
 
 def regional_report(c: Company) -> list[str]:
@@ -775,6 +801,11 @@ class Visit:
         for i, (_, name) in enumerate(self.options()):
             label = f"{i + 1}.  {name}" if p == "town" else name
             button(s, row(i), label, i == self.index)
+        if p in ("weapons", "suits", "shields") and self.options():
+            item = self.options()[self.index][0].removeprefix("item:")
+            first, second = equipment_preview(c, self.selected, item)
+            text(s, first, 804, 519, 18, GOLD)
+            text(s, second, 804, 546, 18)
         if p in CANDIDATES:
             joined = p in c.hired
             weapon, suit, shield = c.kit(p) if joined else DEFAULTS[r.kind]

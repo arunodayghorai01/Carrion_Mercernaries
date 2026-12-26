@@ -249,3 +249,7 @@ Number keys open town services only. Repeated digits do not confirm purchases or
 ## 2026-12-26 - CAM-04 recruit comparisons and pay forecast
 
 Use Left and Right or the comparison button at the Black Reed to inspect current equipment, role, recovery, loyalty and daily wage against a candidate. The offer shows the next payroll, remaining funds and shield restriction, with an equipment shortcut after hire. Compared Beric with recovering reserve Ines and confirmed the 24 crown charge once, 10 due, 56 projected balance. Inspected at 1280x720 and 800x450. Campaign and desktop selection 114 passed in each copy. Ruff and pip check passed. No new traits or art assigned. Next check two-handed swaps and shield ownership previews.
+
+## 2026-12-26 - CAM-05 equipment swap preview
+
+Equipment rows simulate the operation on a separate ownership table. Preview names the recipient and warns when either soldier must stow a shield. Verified both directions, already equipped, blocked shield, stash and no snapshot change while browsing. Inspected at 800x450 and 1280x720. Campaign and desktop launch selection 115 passed locally and 115 in review. Ruff and pip check passed. Next audit food trading against the single ration counter and the existing provision action.
