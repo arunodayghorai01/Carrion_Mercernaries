@@ -58,6 +58,11 @@ class ManualSave:
     state: Snapshot
     recovered: bool
     automatic: bool = False
+    quick: bool = False
+
+    @property
+    def manual(self) -> bool:
+        return not (self.quick or self.automatic)
 
 
 def _manual(db: sqlite3.Connection, campaign: str, name: str) -> ManualSave:
@@ -223,9 +228,32 @@ def slots(path: Path, campaign: str) -> list[ManualSave]:
         return rows
     with closing(sqlite3.connect(path, timeout=1)) as db:
         db.execute("BEGIN")
-        if not db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='autosave'"
-        ).fetchone():
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "quicksave" in tables and campaign == "blackwater-vale":
+            head = None
+            for rev, body in db.execute(
+                "SELECT revision,body FROM quicksave ORDER BY revision DESC LIMIT 2"
+            ):
+                if head is None:
+                    head = rev
+                try:
+                    state = decode(body)
+                except Incompatible:
+                    break
+                except ValueError:
+                    continue
+                stamp = None
+                if "history" in tables:
+                    stamp = db.execute(
+                        "SELECT saved_utc FROM history WHERE kind='quicksave' AND revision=?",
+                        (rev,),
+                    ).fetchone()
+                rows.append(ManualSave(
+                    campaign, "Quicksave", head, stamp[0] if stamp else "", state,
+                    rev != head, quick=True,
+                ))
+                break
+        if "autosave" not in tables:
             return rows
         for rev, stamp, body in db.execute(
             "SELECT a.revision,h.saved_utc,a.body FROM autosave a JOIN history h "

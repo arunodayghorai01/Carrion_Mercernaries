@@ -50,7 +50,7 @@ class Picker:
             if not self.load_only and (key == pg.K_n or action == 0):
                 self.mode = "New"
             elif (
-                not self.load_only and row and not row.automatic
+                not self.load_only and row and row.manual
                 and (key == pg.K_s or action == 1)
             ):
                 self.mode = "Replace"
@@ -84,10 +84,15 @@ class Picker:
                         r
                         for r in slots(self.path, CAMPAIGN)
                         if r.name == row.name and r.automatic == row.automatic
+                        and r.quick == row.quick
                     ),
                     None,
                 )
-                if not current or current.head != row.head:
+                if (
+                    not current or current.head != row.head
+                    or current.state.encode() != row.state.encode()
+                    or current.recovered != row.recovered
+                ):
                     raise FileExistsError
                 self.closed = True
                 return current
@@ -139,8 +144,7 @@ class Picker:
             )
             line(
                 f"{self.index + 1} of {len(self.rows)}    /    "
-                + row.saved_utc[:16].replace("T", " ")
-                + " UTC",
+                + (row.saved_utc[:16].replace("T", " ") + " UTC" if row.saved_utc else "Undated"),
                 220,
                 21,
             )
@@ -156,7 +160,7 @@ class Picker:
                 for rect, text in zip(LEFT_RIGHT, ("<", ">"), strict=True):
                     button(s, rect, text)
                 line(
-                    ("Automatic" if row.automatic else "Manual")
+                    ("Quick" if row.quick else "Automatic" if row.automatic else "Manual")
                     + "    /    Left or Right to browse",
                     445,
                     20,
@@ -181,7 +185,7 @@ class Picker:
             if not self.load_only:
                 button(s, ACTIONS[0], "New [N]", True)
             if self.rows:
-                if not self.load_only and not self.rows[self.index].automatic:
+                if not self.load_only and self.rows[self.index].manual:
                     button(s, ACTIONS[1], "Replace [S]")
                 button(s, ACTIONS[2], "Load [Enter]")
         button(s, ACTIONS[3], ("Cancel" if self.mode else "Close") + " [Esc]")

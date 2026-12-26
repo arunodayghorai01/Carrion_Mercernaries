@@ -285,3 +285,7 @@ Browser Save and leave waits for storage acknowledgement. A simulated quota fail
 ## 2026-12-26 - SAVE-01 desktop title load
 
 F6 or the Load target opens a load-only slot picker. Continue still selects the latest save. Verified keyboard and mouse write attempts leave named revision unchanged, cancellation and confirmed entry-point load restore the paid escort journey. Inspected title and picker at 800x450. 134 focused tests passed per working and isolated copy, Ruff and pip check passed. Next audit remaining recovery scenarios and battle baseline.
+
+## 2026-12-26 - SAVE-01 quicksave recovery in desktop picker
+
+The picker now lists the Blackwater quicksave even when it is the only slot. A damaged latest revision between preview and confirmation rejected the stale choice. A second confirmation recovered the previous revision without replacing a same-named manual slot. Inspected the recovery notice at 800x450. 135 focused tests passed in each copy including desktop entry and web staging, Ruff and pip check passed. Next review crowded battle scenes.

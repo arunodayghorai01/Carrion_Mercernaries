@@ -1719,3 +1719,35 @@ def test_title_load_only_mouse_and_keys(tmp_path):
     assert picker.handle(click, ACTIONS[2].center, None) is None
     assert picker.handle(click, ACTIONS[2].center, None).head == head
     assert [row.head for row in slots(path, CAMPAIGN)] == [head]
+
+
+def test_picker_quick_recovery_collision_and_stale_confirmation(tmp_path):
+    from carrion.campaign.desktop_save import save_manual, slots
+    from carrion.ui.save_picker import CAMPAIGN, Picker
+
+    path = tmp_path / "campaign.sqlite3"
+    a = Atlas()
+    save(path, a.snapshot())
+    assert slots(path, CAMPAIGN)[0].quick
+    a.trip.gold += 5
+    save(path, a.snapshot())
+    save_manual(path, a.snapshot(), CAMPAIGN, "Quicksave")
+    picker = Picker(path)
+
+    def key(k):
+        return picker.handle(pg.event.Event(pg.KEYDOWN, key=k), (0, 0), a.snapshot())
+
+    key(pg.K_RIGHT)
+    assert picker.rows[picker.index].quick
+    key(pg.K_s)
+    assert not picker.mode
+    key(pg.K_RETURN)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE quicksave SET body='broken' WHERE revision=2")
+    assert key(pg.K_y) is None and not picker.closed
+    key(pg.K_RIGHT)
+    key(pg.K_RETURN)
+    restored = key(pg.K_y)
+    assert restored.quick and restored.recovered
+    assert restored.state.trip.gold == a.trip.gold - 5
+    assert slots(path, CAMPAIGN)[0].manual
