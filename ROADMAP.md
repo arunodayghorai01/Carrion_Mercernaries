@@ -253,3 +253,7 @@ Journal > Greyford road report shows authority, linen stock and shortage, relief
 ## 2026-12-26 - UX-01 scaled controls after deployment
 
 Normal main.run 6v8 at 800x450 and 1280x720 now exercises mouse down and release, pause, 1x/2x/4x cycle, details, action tray paging and movement selection with right-click cancellation. V and D stayed manual. No battle command issued during inspection. 109 focused tests passed locally and 109 in review. Ruff and pip check passed. SDL dummy results do not sign off live input or audio. Next audit both pursuit outcomes and restart effects.
+
+## 2026-12-26 - UX-01 full pursuit lifecycle
+
+Seed 1 Greenfields 6v8 reached the pursuit choice in standard and tactical rules using only the dedicated test harness. Both decisions passed with the modal holding state, no extra hit on release, replay parity for all hits and reports, and fresh restart without flight flags, delegation or pending audio. Battle selection 113 passed locally and 113 in review. Ruff and pip check passed. Live input and audio remain open. Next independent gap is numbered town navigation and return focus.

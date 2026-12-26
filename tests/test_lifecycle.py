@@ -192,3 +192,58 @@ def test_six_vs_eight_hidden_actors_do_not_change_intel(tactics, monkeypatch):
         return plan, frame, choice, v.message, v.journal_lines
 
     assert probe((18, 13), "Hidden West") == probe((19, 14), "Hidden East")
+
+
+@pytest.mark.parametrize("tactics", [False, True])
+@pytest.mark.parametrize("release", [False, True])
+def test_full_pursuit_choice_and_clean_restart(monkeypatch, tactics, release):
+    from carrion.ui.skirmish import END_BUTTON, PURSUE_BUTTON
+
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
+    pg.font.init()
+
+    def battle():
+        return Battle(1, rosters=(team(6), team(8)), preset="Greenfields", tactics=tactics)
+
+    b = battle()
+    v = View(b)
+    v.muted = True
+    v.handle(key(pg.K_v), (0, 0))
+    for _ in range(1500):
+        if v.offer_end or b.over:
+            break
+        v.update(1)
+    assert v.offer_end and b.hits and b.living(1)
+    previous = list(b.hits)
+    count = len(b.commands)
+    fleeing = b.living(1)
+    v.update(10)
+    assert len(b.commands) == count and b.hits == previous
+    button = END_BUTTON if release else PURSUE_BUTTON
+    for kind in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
+        v.input_event(pg.event.Event(kind, button=1), button.center)
+    assert b.over == release
+    if release:
+        assert all(b.units[j].allowed_to_flee for j in fleeing)
+        assert len(b.commands) == count + 1 and b.hits == previous
+    else:
+        assert v.pursuing and len(b.commands) == count
+        for _ in range(1500):
+            if b.over:
+                break
+            if v.offer_end:
+                v.handle(key(pg.K_ESCAPE), (0, 0))
+            v.update(1)
+        assert b.over and not any(b.units[j].allowed_to_flee for j in fleeing)
+    report = b.results()
+    for _ in range(3):
+        v.update(2)
+        assert b.results() == report
+    replay = battle()
+    for cmd in b.commands:
+        assert replay.play(cmd)
+    assert replay.hits == b.hits and replay.results() == report
+    fresh = v.restart(b.seed)
+    assert not (fresh.pursuing or fresh.offer_end or fresh.delay or fresh.audio.pending)
+    assert not (fresh.b.commands or fresh.b.hits or fresh.auto or fresh.spectator)
+    assert not any(unit.allowed_to_flee for unit in fresh.b.units)
