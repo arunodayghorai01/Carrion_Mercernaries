@@ -1,0 +1,49 @@
+<!doctype html><body>RUNNING<script src="../tools/campaign_store.js"></script><script>
+(async () => {
+    const original = window.openValeStore;
+    const name = sessionStorage.valeTest ||= "test-" + crypto.randomUUID();
+    window.openValeStore = validate => original(validate, name);
+    const body = await (await fetch("fixtures/blackwater-v1.json")).text();
+    const call = async payload => {
+        await valeQuick(JSON.stringify({id: 1, ...payload}));
+        return JSON.parse(valeReply);
+    };
+    if (!sessionStorage.written) {
+        const save = {body, valid: [body], expected: 0};
+        if ((await call(save)).result !== 1) throw Error("write");
+        if (!(await call(save)).error) throw Error("conflict");
+        if ((await call({...save, expected: 1})).result !== 2) throw Error("rotate");
+        if ((await call({...save, kind: "auto"})).result !== 3) throw Error("autosave");
+        if (!(await call({...save, kind: "auto"})).error) throw Error("stale auto");
+        sessionStorage.written = "yes";
+        location.reload();
+        return;
+    }
+    const auto = await call({kind: "auto"});
+    if (auto.result[0].revision !== 3) throw Error("auto refresh");
+    const {result} = await call({});
+    if (result.length !== 2 || result[0].revision !== 2 ||
+        result.some(r => r.body !== body)) throw Error("refresh");
+    await valeQuick(JSON.stringify({id: 2, transfer: "export", body}));
+    const link = document.querySelector("dialog a");
+    const blob = await (await fetch(link.href)).blob();
+    if (await blob.text() !== body || !link.download.endsWith(".json")) throw Error("export");
+    document.querySelector("dialog button").click();
+    if (JSON.parse(valeReply).result !== null) throw Error("cancel");
+    for (const data of [blob, new Uint8Array(200000), new Uint8Array([255])]) {
+        await valeQuick(JSON.stringify({id: 3, transfer: "import"}));
+        const input = document.querySelector("dialog input");
+        const files = new DataTransfer();
+        files.items.add(new File([data], "road.json"));
+        input.files = files.files;
+        await input.onchange();
+        const reply = JSON.parse(valeReply);
+        if (data === blob ? reply.result !== body : !reply.error) throw Error("import");
+    }
+    if ((await call({})).result[0].revision !== 2) throw Error("slot changed");
+    indexedDB.deleteDatabase(name);
+    delete sessionStorage.written;
+    delete sessionStorage.valeTest;
+    document.body.textContent = "PASS";
+})().catch(e => document.body.textContent = "FAIL " + e);
+</script>

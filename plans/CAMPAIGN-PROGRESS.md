@@ -189,3 +189,7 @@ src/carrion/campaign/bandits.py and ui/{atlas,town}.py offer T at a cross-countr
 ## 2026-12-26 - CAM-01 save after evasion
 
 Reproduced desktop Continue restoring the Bridge Wolves after evading a field raid. src/carrion/ui/atlas.py now checkpoints after Evade. tests/test_campaign_save.py loads the raid, evades through dawn and resumes twice with 86 crowns, 35 rations, 11 movement ticks and no active encounter. 94 local and 89 isolated focused tests passed, Ruff and pip check passed. No UI layout change. Next verify field interruptions through browser persistence. Full suite, physical device and WASM remain open.
+
+## 2026-12-26 - CAM-01 browser interruption recovery
+
+Reviewed local browser slot and transfer code in main.py, ui/{atlas,web_slot}, campaign/browser_save and tools/{campaign_store.js,build_web.py}. A resumes the last autosave with confirmation. S/L quicksave and I/O portable transfer remain separate. tests/test_browser_save.py and test_web.py cover the staged Python entry point, double recovery, evasion through payroll and manual slot isolation. 97 local and 97 isolated focused tests passed, Ruff, pip check and Node syntax passed. tests/web_quickslot.html passed in isolated loopback Edge. Inspected simulated browser controls and resume at 800x450. No local CDN WASM runtime available, existing dist archive untouched. Full suite and hardware remain pending. Next hidden enemy and battle lifecycle audit.

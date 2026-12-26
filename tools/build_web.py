@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def stage(target: Path) -> None:
     files = [
         "main.py",
+        "tools/campaign_store.js",
         "data/fen_warden.json",
         "assets/ui/raven.png",
         "assets/characters/company-busts.png",

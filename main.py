@@ -35,6 +35,9 @@ def run() -> None:
 
 
 async def play() -> None:
+    if WEB:
+        from carrion.ui.web_slot import flush
+
     pg.init()
     window = pg.display.set_mode((1152, 648), pg.RESIZABLE)
     pg.display.set_caption("The Carrion Company  |  v0.1.0-dev")
@@ -63,9 +66,19 @@ async def play() -> None:
                     menu.refresh_saves()
                     travelling = False
                     break
+                if WEB and atlas.web_dirty:
+                    await flush(atlas)
+                if WEB and atlas.browser_action:
+                    from carrion.ui.web_slot import quickslot
+
+                    action, atlas.browser_action = atlas.browser_action, ""
+                    await quickslot(atlas, action)
+                    break
                 if atlas.fight and atlas.patrols.contact:
                     atlas.fight = False
                     atlas.checkpoint()
+                    if WEB:
+                        await flush(atlas)
                     encounter, battle = deploy(atlas.snapshot())
                     back = await skirmish.run(
                         window,
@@ -80,6 +93,8 @@ async def play() -> None:
                     report = battle.results() if back and battle.over else None
                     atlas.notice = encounter.apply(atlas.snapshot(), report)
                     atlas.checkpoint()
+                    if WEB:
+                        await flush(atlas)
                     travelling = back
                     clock.tick()
                     area = hud.get_rect().fit(window.get_rect())
@@ -118,6 +133,8 @@ async def play() -> None:
                 break
         if travelling and atlas is not None:
             atlas.update(dt)
+            if WEB and atlas.web_dirty:
+                await flush(atlas)
             atlas.draw(hud)
         else:
             menu.draw(hud, t)

@@ -57,6 +57,8 @@ class Atlas:
         self.drag: tuple[int, int] | None = None
         self.wagon = pg.transform.smoothscale(model("wagon"), (52, 30))
         self.picker: Picker | None = None
+        self.browser_action = ""
+        self.web_dirty = False
         self.pending_slot = ""
         self.trip = Journey()
         self.company = Company()
@@ -193,6 +195,9 @@ class Atlas:
 
     def checkpoint(self) -> None:
         self.company.settle(self.trip)
+        if WEB:
+            self.web_dirty = True
+            return
         if not self.persist:
             return
         from sqlite3 import Error
@@ -270,7 +275,10 @@ class Atlas:
             click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
             if k == pg.K_y or (click and pg.Rect(403, 365, 218, 52).collidepoint(pos)):
                 action, self.pending_slot = self.pending_slot, ""
-                self.quickslot(action)
+                if WEB:
+                    self.browser_action = action
+                else:
+                    self.quickslot(action)
             elif k in (pg.K_ESCAPE, pg.K_n) or (
                 click and pg.Rect(659, 365, 218, 52).collidepoint(pos)
             ):
@@ -290,10 +298,16 @@ class Atlas:
             self.drag = None
             self.picker = Picker(settings_path().with_name("blackwater.sqlite3"))
             return False
-        if not WEB and k in (pg.K_F5, pg.K_F9):
+        if WEB and k in (pg.K_i, pg.K_o, pg.K_a):
             self.speed = 0
             self.drag = None
-            self.pending_slot = "Save" if k == pg.K_F5 else "Load"
+            self.pending_slot = {pg.K_i: "Import", pg.K_o: "Export", pg.K_a: "Resume"}[k]
+            return False
+        save_key, load_key = (pg.K_s, pg.K_l) if WEB else (pg.K_F5, pg.K_F9)
+        if k in (save_key, load_key):
+            self.speed = 0
+            self.drag = None
+            self.pending_slot = "Save" if k == save_key else "Load"
             return False
         if k == pg.K_j or (
             e.type == pg.MOUSEBUTTONDOWN and e.button == 1
@@ -710,8 +724,10 @@ class Atlas:
             title = "Second watch" if self.company.camp is not None else "Enter " + TOWNS[t.town]
             button(s, ENTER, title + "   [T]", True)
         else:
-            label(s, "Session only" if WEB else "Blackwater Vale", 1110, 682, 16, GOLD)
+            label(s, "Browser save" if WEB else "Blackwater Vale", 1110, 682, 16, GOLD)
 
+        if WEB and not self.patrols.contact:
+            label(s, "S Save   L Load   A Resume   I Import   O Export", 782, 708, 15, GOLD)
         if not WEB and not self.patrols.contact:
             label(s, "F6   Saves    /    F5   Quicksave    /    F9   Quickload", 782, 708, 15, GOLD)
         if spotted and not self.patrols.contact:
@@ -745,11 +761,13 @@ class Atlas:
             pg.draw.rect(s, INK, panel, 0, 8)
             pg.draw.rect(s, GOLD, panel, 2, 8)
             label(s, self.pending_slot + " campaign?", 640, 282, 30, GOLD)
-            message = (
-                "Replace the desktop quicksave?"
-                if self.pending_slot == "Save"
-                else "Unsaved progress will be lost."
-            )
+            message = {
+                "Save": "Replace the quicksave?",
+                "Load": "Unsaved progress will be lost.",
+                "Resume": "Replace progress with last autosave?",
+                "Import": "Replace current progress? Quicksave stays intact.",
+                "Export": "Download the current journey as JSON?",
+            }[self.pending_slot]
             label(s, message, 640, 329, 20)
             button(s, pg.Rect(403, 365, 218, 52), self.pending_slot + "   [Y]", True)
             button(s, pg.Rect(659, 365, 218, 52), "Cancel   [Esc]")
