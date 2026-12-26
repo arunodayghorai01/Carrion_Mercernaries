@@ -64,6 +64,9 @@ def main() -> None:
         v.mode = "move_mode"
         frames = []
         updates = []
+        draws = []
+        scales = []
+        flips = []
         if speed:
             if not v.spectator:
                 v.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_v), (0, 0))
@@ -81,10 +84,16 @@ def main() -> None:
                 v.update(1 / 60)
             middle = perf_counter_ns()
             v.draw(points[n % len(points)] if not speed else (0, 0))
+            drawn = perf_counter_ns()
             pg.transform.smoothscale(v.screen, window.get_size(), window)
+            scaled = perf_counter_ns()
             pg.display.flip()
+            finished = perf_counter_ns()
             if n >= 20:
-                frames.append((perf_counter_ns() - start) / 1e6)
+                frames.append((finished - start) / 1e6)
+                draws.append((drawn - middle) / 1e6)
+                scales.append((scaled - drawn) / 1e6)
+                flips.append((finished - scaled) / 1e6)
                 updates.append((middle - start) / 1e6)
         commands = len(b.commands) - before
         if speed and not commands:
@@ -93,6 +102,9 @@ def main() -> None:
         report(f"{speed}x" if speed else "preview", frames)
         if speed:
             report("update", updates)
+        report("draw", draws)
+        report("scale", scales)
+        report("flip", flips)
     pg.quit()
 
 

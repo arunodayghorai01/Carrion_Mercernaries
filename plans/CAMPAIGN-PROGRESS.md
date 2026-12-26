@@ -197,3 +197,7 @@ Reviewed local browser slot and transfer code in main.py, ui/{atlas,web_slot}, c
 ## 2026-12-26 - UX-01 hidden 6v8 battle information
 
 tests/test_lifecycle.py compares standard and tactical six-versus-eight fixtures after relocating and renaming a hidden enemy. No targeting, preview, frame, AI choice, message or journal differences in either case. 58 local and 58 isolated focused tests passed including lifecycle, controls, awareness, orders, skirmish and audio. Ruff and pip check passed. Next isolate drawing, scaling and presentation timings. Physical input, live audio and full-suite review pending.
+
+## 2026-12-26 - UX-01 6v8 performance and eligibility
+
+src/carrion/combat/skirmish.py checks a single enemy for attack eligibility. tests/test_lifecycle.py reconciles against full visibility on both sides. tools/simulation/profile_frames.py separates update, drawing, scaling and flip. docs/BATTLE_BASELINE.md records hidden 1080p runs of 1200 frames per phase per ruleset. 106 local and 106 isolated tests passed, Ruff and pip check passed. Peak phase p95 was 10.08 ms with dummy audio. Live performance, physical controls, full suite and WASM remain unverified. Next release fixtures and launch guidance.

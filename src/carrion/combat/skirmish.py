@@ -286,10 +286,25 @@ class Battle:
             danger,
         )
 
+    def known_enemy(self, side: int, j: int) -> bool:
+        """Single-target equivalent of membership in known(side), with no stale cache."""
+        if not isinstance(j, int) or not 0 <= j < len(self.units):
+            return False
+        if self.side[j] != 1 - side or not self.units[j].on_field:
+            return False
+        if not isinstance(self.tiles, Board):
+            return True
+        target = self.units[j].pos
+        return any(
+            target in self.tiles.sight(f.pos, vision(f))
+            for i, f in enumerate(self.units)
+            if self.side[i] == side and f.on_field
+        )
+
     def allowed(self, j: int, skill: bool) -> bool:
         if (
             self.over
-            or j not in self.known(self.side[self.actor])
+            or not self.known_enemy(self.side[self.actor], j)
             or self.active.routed
             or not self.clear_attack(j)
         ):

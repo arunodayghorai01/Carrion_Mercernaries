@@ -60,6 +60,9 @@ def test_delegation_pause_replay_and_restart(tactics, monkeypatch):
     for _ in range(2500):
         if b.over:
             break
+        for side in (0, 1):
+            known = b.known(side)
+            assert [j for j in range(len(b.units)) if b.known_enemy(side, j)] == known
         if v.offer_end:
             v.handle(key(pg.K_ESCAPE), (0, 0))
         v.update(1)

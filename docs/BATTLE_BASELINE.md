@@ -137,3 +137,18 @@ tests/test_lifecycle.py checks a full duel, the round cap, Greenfields seed 3 in
 The hidden 1920x1080 surface includes scaling from 1280x720 and SDL flip. Desktop reported 1536x960. This is a diagnostic run with other activity on the machine. Both spectator phases exceeded the provisional 16.67 ms p95 target. Update-only p95 was 0.02 ms at 1x and 4.96 ms at 4x. Repeat with a visible display, isolate rendering and scaling costs, and verify control response before sign-off.
 
 Mixer initialization returned 44100 Hz, signed 16-bit stereo. A deliberately unavailable SDL audio driver skipped due cues without crashing. A regression test simulates loss between mixer availability check and playback, then restored output. Physical listening, live hotplug and pointer checks at both sizes remain open.
+
+## 26 December 2026 hidden frame diagnostics
+
+Windows SDL, pygame-ce 2.5.8, Python 3.12.14, dummy audio. Run the A5 command above with 1,200 frames, then add `--tactics`. Same 6v8 seed and warmup. All durations below are milliseconds. Component percentiles are independent.
+
+| Mode | Phase | Commands | Median | p95 | Worst | Update p95 | Draw p95 | Scale p95 | Flip p95 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Standard | Preview | 0 | 5.87 | 7.76 | 11.13 | - | 4.84 | 3.16 | 0.07 |
+| Standard | 1x | 29 | 6.06 | 9.21 | 17.56 | 0.03 | 6.08 | 3.20 | 0.08 |
+| Standard | 4x | 101 | 6.13 | 9.73 | 17.79 | 2.51 | 5.44 | 3.15 | 0.08 |
+| Tactics | Preview | 0 | 6.38 | 8.47 | 14.02 | - | 5.53 | 3.43 | 0.08 |
+| Tactics | 1x | 30 | 6.01 | 8.86 | 15.70 | 0.03 | 5.69 | 3.25 | 0.07 |
+| Tactics | 4x | 100 | 5.98 | 10.08 | 16.93 | 3.65 | 5.35 | 3.28 | 0.07 |
+
+A 120-frame profile counted 6,850 full enemy scans from attack eligibility. Checking one target at a time reduced a sweep of all opposing IDs from 152 to 23 microseconds for the six and from 126 to 35 for the eight (opening position, median of five batches of 300 sweeps). The lifecycle test compares both methods through the entire battle. Short runs had mixed frame times. Machine load and hidden presentation preclude attributing a frame-rate improvement to this change. Repeat visibly on target hardware before sign-off.
