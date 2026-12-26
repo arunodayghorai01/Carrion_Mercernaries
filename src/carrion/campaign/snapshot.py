@@ -22,7 +22,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 15, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 16, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -112,6 +112,8 @@ def company(data: dict, hour: int, cleared: bool) -> Company:
     for town, entry in c.control.items():
         check(town in TOWN_IDS and isinstance(entry, list) and len(entry) == 2)
         check(number(entry[0]) > 0 and entry[1] in RULERS)
+    number(c.rival_start)
+    number(c.rival_phase, 3)
     number(c.battles)
     c.contracts = restore(data["contracts"], hour, cleared, c.battles)
     number(c.trade_revision)
@@ -166,6 +168,12 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 15:
+            for field in ["rival_start","rival_phase"]:
+                check(field not in data["company"])
+                data["company"][field] = 0
+            start = max(Company().rival_start, number(data["trip"]["hour"]) + 24)
+            data["company"]["rival_start"] = start
         if type(data["schema"]) is int and 1 <= data["schema"] <= 14:
             for field in ["control"]:
                 check(field not in data["company"])
@@ -260,6 +268,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 14
         if type(data["schema"]) is int and data["schema"] == 14:
             data["schema"] = 15
+        if type(data["schema"]) is int and data["schema"] == 15:
+            data["schema"] = 16
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

@@ -88,6 +88,15 @@ CAPACITY = 20
 PATROL_DELAY_HOURS = 72
 RESTITUTION_PER_POINT = 10
 GUILD_LOSS = 1
+RIVAL_START = 222
+SIEGE_HOURS = 24
+OCCUPATION_HOURS = 48
+REPORTS = (
+    "",
+    "Rivals contest the Greyford road.",
+    "Rivals hold Greyford. Linen delayed.",
+    "Greyford council restored. Siege lifted.",
+)
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 RULERS = {"local": "Town council", "rival": "Rival company"}
 WEIGHT = {"Linen": 1, "Herbs": 1, "Iron": 3, "Tools": 2, "Bandages": 1}
@@ -131,6 +140,8 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    rival_start: int = RIVAL_START
+    rival_phase: int = 0
     control: dict[str, list] = field(default_factory=dict)
     rescues: dict[str, int] = field(default_factory=dict)
     missed_pay: dict[str, int] = field(default_factory=dict)
@@ -297,7 +308,22 @@ class Company:
         self.heat[trip.town] = 0
         return True
 
+    def advance_rivals(self, hour: int) -> None:
+        capture = self.rival_start + SIEGE_HOURS
+        relief = capture + OCCUPATION_HOURS
+        if self.rival_phase == 0 and hour >= self.rival_start:
+            lane = self.supply["Linen"]
+            lane.advance(self.rival_start - 1, self.stalls, "Linen")
+            lane.closed_until = max(lane.closed_until, relief)
+            self.rival_phase = 1
+        for phase, at, ruler in ((1, capture, "rival"), (2, relief, "local")):
+            if self.rival_phase == phase and hour >= at:
+                revision = self.control.get("greyford", [0])[0]
+                self.transfer_control("greyford", ruler, revision + 1)
+                self.rival_phase += 1
+
     def disrupt_imports(self, hour: int, endpoints: tuple[int, int]) -> None:
+        self.advance_rivals(hour)
         for item, lane in self.supply.items():
             if 1 - ORIGINS[item] in endpoints:
                 lane.advance(hour - 1, self.stalls, item)
@@ -305,6 +331,7 @@ class Company:
 
     def settle(self, trip: Journey) -> None:
         """Dawn payroll never consumes money already committed to a road toll."""
+        self.advance_rivals(trip.hour)
         for item, lane in self.supply.items():
             lane.advance(trip.hour, self.stalls, item)
         if trip.hour >= self.next_pay:

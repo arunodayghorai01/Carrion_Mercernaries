@@ -12,6 +12,7 @@ from carrion.campaign.company import (
     FOUNDERS,
     GUILD_LOSS,
     PRICES,
+    REPORTS,
     RESTITUTION_PER_POINT,
     RULERS,
     TRADER,
@@ -439,6 +440,8 @@ class Visit:
             title += " / " + RULERS[c.ruler(t.town)]
         lines = [f"Local standing  {c.standing[t.town]}", "Time stands still while you browse."]
         if p == "town":
+            if c.rival_phase:
+                lines[1] = REPORTS[c.rival_phase]
             if c.restitution(t):
                 lines[1] = "Payment clears local heat only."
             if c.deadline is not None and not c.paid and len(self.options()) == 6:

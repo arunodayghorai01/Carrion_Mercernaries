@@ -386,7 +386,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
@@ -458,7 +458,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
-        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
+        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
             old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
@@ -570,7 +570,7 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
         data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
@@ -691,7 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
         data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
@@ -941,3 +941,39 @@ def test_greyford_changes_hands_during_delivery():
     assert saved.company.transfer_control("greyford", "local", 2)
     assert not saved.company.transfer_control("greyford", "rival", 1)
     assert saved.company.ruler(1) == "local"
+
+
+def test_autonomous_siege_mid_contract_and_relief():
+    a = Atlas()
+    t, c = a.trip, a.company
+    t.hour = 243
+    c.settle(t)
+    assert c.rival_phase == 1 and c.supply["Linen"].cargo
+    c.parcel(t)
+    assert t.depart(1)
+    for _ in range(6):
+        a.speed = 1
+        a.update(1)
+        a.restore(decode(a.snapshot().encode()), False)
+    t, c = a.trip, a.company
+    assert c.control["greyford"] == [1, "rival"] and c.rival_phase == 2
+    assert "Rival company" in c.parcel(t)
+    assert t.gold == 144 and t.provision()
+    assert t.depart(0)
+    while t.stops:
+        a.patrols.tick(t)
+    assert "complete" in c.trade(t, "Linen", 1, buy=True)
+    t.hour = 293
+    c.settle(t)
+    lane = c.supply["Linen"]
+    assert c.shortage("Linen", 1) > 0
+    delivered = lane.delivered
+    t.hour = 294
+    c.settle(t)
+    assert lane.delivered == delivered + 2
+    assert c.control["greyford"] == [2, "local"] and c.rival_phase == 3
+    for _ in range(3):
+        saved = decode(a.snapshot().encode())
+        saved.company.settle(saved.trip)
+        saved.company.parcel(saved.trip)
+        assert saved == a.snapshot()
