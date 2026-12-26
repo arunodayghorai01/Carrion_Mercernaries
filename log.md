@@ -675,3 +675,7 @@ Use Left and Right or the comparison button at the Black Reed to inspect current
 ## 2026-12-26 - CAM-05 equipment swap preview
 
 Equipment rows simulate the operation on a separate ownership table. Preview names the recipient and warns when either soldier must stow a shield. Verified both directions, already equipped, blocked shield, stash and no snapshot change while browsing. Inspected at 800x450 and 1280x720. Campaign and desktop launch selection 115 passed locally and 115 in review. Ruff and pip check passed. Next audit food trading against the single ration counter and the existing provision action.
+
+## 2026-12-26 - CAM-06 finite ration bundles and schema 19
+
+Added separate finite merchant food stores at both stalls and the travelling trader. The party uses only Journey.food. Provisional six-ration bundle costs four and sells for two. Checked stale quotes, storage bounds, both purses, no same-shop or immediate provision profit, legacy migration and desktop to Python browser to desktop recovery. Inspected at 1280x720 and 800x450. Campaign and desktop selection 119 passed locally and 119 in review. Ruff and pip check passed. No packaged WASM claim. Next review availability and restocking without duplicating the provision action.

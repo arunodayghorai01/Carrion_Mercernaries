@@ -6,6 +6,7 @@ from math import isfinite
 
 from .bandits import GANGS, Patrols
 from .company import (
+    BUNDLE_LIMIT,
     CANDIDATES,
     FOUNDERS,
     PRICES,
@@ -22,7 +23,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 18, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 19, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -147,6 +148,9 @@ def company(data: dict, hour: int, cleared: bool) -> Company:
         check(items.keys() == PRICES.keys())
         for qty in items.values():
             number(qty)
+    check(isinstance(c.ration_lots, list) and len(c.ration_lots) == len(c.stalls))
+    for lots in c.ration_lots:
+        number(lots, BUNDLE_LIMIT)
     check(c.trader_room >= 0)
     for cash in c.cash:
         number(cash)
@@ -176,6 +180,9 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 18:
+            check("ration_lots" not in data["company"])
+            data["company"]["ration_lots"] = Company().ration_lots
         if type(data["schema"]) is int and 1 <= data["schema"] <= 17:
             for field in ["residents","relief_stock"]:
                 check(field not in data["company"])
@@ -290,6 +297,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 17
         if type(data["schema"]) is int and data["schema"] == 17:
             data["schema"] = 18
+        if type(data["schema"]) is int and data["schema"] == 18:
+            data["schema"] = 19
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

@@ -31,3 +31,10 @@ Add stable fighter and item IDs, equipment ownership, stash, formation, skills, 
 ## 3. Living world
 
 Persist the generation seed, named random stream states, faction relations, moving parties, prices, active contracts, deadlines and event history. Compare an uninterrupted seven-day run against one reloaded midway. Require identical events, positions, balances and contract outcomes.
+
+
+## Schema 19 merchant ration bundles
+
+The company stores ration_lots in the same order as merchant purses (Dunmere, Greyford, road trader). Each store holds zero to twelve bundles. Migration through schema 18 initializes six, six and three bundles respectively without changing the party's food or regular cargo. Journey.food remains the only party ration counter. A successful trade updates food, merchant stores, both purses and the trade revision together. Older builds cannot load schema 19. Use a separate slot to retain a save for an older build.
+
+The schema 18 fixture in tests/fixtures/blackwater-v18.json covers migration, desktop export, browser recovery and desktop reimport.

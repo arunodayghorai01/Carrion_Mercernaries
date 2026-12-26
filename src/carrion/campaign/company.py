@@ -88,6 +88,11 @@ def prices_at(item: str, market: int) -> tuple[int, int]:
 
 # Provisional pack units. A sealed parcel occupies one unit until delivered or returned.
 CAPACITY = 20
+# Separate food stores. Three bundles must sell for less than a provision order.
+BUNDLE_SIZE = 6
+BUNDLE_BUY = 4
+BUNDLE_SELL = 2
+BUNDLE_LIMIT = 12
 PATROL_DELAY_HOURS = 72
 RESTITUTION_PER_POINT = 10
 GUILD_LOSS = 1
@@ -120,6 +125,7 @@ class Quote:
     cash: int
     load: int
     goods: tuple[tuple[str, int, int, int, int], ...]
+    provisions: tuple[int, int, int, int]
 
 
 DUTIES = {
@@ -154,6 +160,7 @@ class Company:
     passage: dict[str, str] = field(default_factory=dict)
     residents: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MERCHANTS, 0))
     relief_stock: int = 0
+    ration_lots: list[int] = field(default_factory=lambda: [6, 6, 3])
     control: dict[str, list] = field(default_factory=dict)
     rescues: dict[str, int] = field(default_factory=dict)
     missed_pay: dict[str, int] = field(default_factory=dict)
@@ -443,7 +450,44 @@ class Company:
             self.cash[town],
             self.load,
             tuple((k, *self.price(k, town), self.stalls[town][k], self.cargo[k]) for k in PRICES),
+            (trip.food, self.ration_lots[town], BUNDLE_BUY, BUNDLE_SELL),
         )
+
+    def ration_preview(
+        self, trip: Journey, *, buy: bool, quote: Quote
+    ) -> tuple[int, int, int] | str:
+        """Return resulting store lots, food and signed cost, or the rejection."""
+        town = market_id(trip)
+        if town < 0 or quote != self.quote(trip):
+            return "Quote expired. Review the new prices."
+        if type(buy) is not bool:
+            return "Invalid trade"
+        delta = 1 if buy else -1
+        total = BUNDLE_BUY if buy else -BUNDLE_SELL
+        stock = self.ration_lots[town] - delta
+        food = trip.food + delta * BUNDLE_SIZE
+        if not 0 <= stock <= BUNDLE_LIMIT:
+            return "No bundles left" if buy else "Merchant food stores full"
+        if not 0 <= food <= 36:
+            return "Not enough food storage" if buy else "Not enough rations"
+        if trip.gold < total or self.cash[town] + total < 0:
+            return "Not enough crowns" if buy else "Merchant lacks crowns"
+        return stock, food, total
+
+    def ration_trade(self, trip: Journey, *, buy: bool, quote: Quote) -> str:
+        result = self.ration_preview(trip, buy=buy, quote=quote)
+        if isinstance(result, str):
+            return result
+        stock, food, total = result
+        town = quote.town
+        self.ration_lots[town] = stock
+        trip.food = food
+        self.cash[town] += total
+        trip.gold -= total
+        if town != TRADER:
+            self.residents[MERCHANTS[town]] += 1
+        self.trade_revision += 1
+        return f"Trade complete   /   {-total:+d} crowns"
 
     def limits(self, trip: Journey, item: str) -> tuple[int, int]:
         town = market_id(trip)

@@ -386,7 +386,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock", "ration_lots"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
@@ -458,7 +458,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
-        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
+        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock", "ration_lots"):
             old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
@@ -570,7 +570,7 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock", "ration_lots"):
         data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
@@ -691,7 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock", "ration_lots"):
         data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
@@ -1418,3 +1418,87 @@ def test_road_report_tracks_siege_and_extended_shipping_delay():
         a.update(60)
         press(a, pg.K_ESCAPE)
         assert a.visit is None and before == a.snapshot().encode()
+
+
+def test_ration_migration_browser_and_desktop(tmp_path):
+    from pathlib import Path
+
+    from carrion.campaign.browser_save import recover, validate
+    from carrion.campaign.desktop_save import latest
+    from tools.campaign_transfer import export_latest, import_slot
+
+    source = Path(__file__).parent / "fixtures/blackwater-v18.json"
+    old = source.read_text(encoding="utf8")
+    a = Atlas()
+    a.restore(decode(old), False)
+    c, t = a.company, a.trip
+    assert c.ration_lots == [6, 6, 3] and (t.food, t.gold) == (12, 85)
+    assert c.owners == json.loads(old)["company"]["owners"]
+    press(a, pg.K_t, pg.K_2, pg.K_UP, pg.K_RETURN, pg.K_UP, pg.K_RETURN)
+    assert a.visit.page == "food"
+    press(a, pg.K_RETURN)
+    assert (t.food, t.gold, c.ration_lots[0]) == (18, 81, 5)
+    assert c.load == 1 and "Rations" not in c.cargo
+    path = tmp_path / "food.db"
+    save(path, a.snapshot())
+    portable = tmp_path / "food.json"
+    export_latest(path, portable)
+    body = portable.read_text(encoding="utf8")
+    assert validate(body)
+    result = recover([{"kind": "quick", "slot": "", "revision": 1, "body": body}], "quick")
+    assert result.snapshot == a.snapshot()
+    portable.write_text(result.snapshot.encode(), encoding="utf8")
+    restored = tmp_path / "restored.db"
+    import_slot(restored, portable, "Food")
+    assert latest(restored) == (a.snapshot(), False)
+    assert old == source.read_text(encoding="utf8")
+    for invalid in ([1, 2], [True, 2, 3], [-1, 2, 3], [13, 2, 3]):
+        data = json.loads(body)
+        data["company"]["ration_lots"] = invalid
+        with pytest.raises(ValueError):
+            decode(json.dumps(data))
+
+
+@pytest.mark.parametrize("market", [0, 1, 2])
+def test_finite_ration_trade_and_no_provision_loop(market):
+    a = Atlas()
+    c, t = a.company, a.trip
+    if market == 2:
+        assert t.depart(1)
+        for _ in range(3):
+            t.tick()
+    else:
+        t.town = market
+    t.food = 18
+    start = t.gold + sum(c.cash)
+    stale = c.quote(t)
+    assert "complete" in c.ration_trade(t, buy=True, quote=stale)
+    assert "complete" in c.ration_trade(t, buy=False, quote=c.quote(t))
+    assert t.food == 18 and t.gold == 118 and t.gold + sum(c.cash) == start
+    if market != 2:
+        assert t.provision()
+        for _ in range(3):
+            assert "complete" in c.ration_trade(t, buy=False, quote=c.quote(t))
+        assert (t.food, t.gold) == (18, 114)
+
+    def reject(buy, reason, quote=None):
+        before = a.snapshot().encode()
+        assert reason in c.ration_trade(t, buy=buy, quote=quote or c.quote(t))
+        assert before == a.snapshot().encode()
+
+    reject(True, "expired", stale)
+    stale = c.quote(t)
+    t.food = 36
+    reject(True, "expired", stale)
+    reject(True, "storage")
+    t.food = 0
+    reject(False, "rations")
+    t.food = 12
+    c.ration_lots[market] = 0
+    reject(True, "bundles")
+    c.ration_lots[market] = 12
+    reject(False, "full")
+    c.ration_lots[market] = 3
+    c.cash[market] = t.gold = 0
+    reject(False, "Merchant")
+    reject(True, "crowns")

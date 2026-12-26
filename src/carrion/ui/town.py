@@ -8,6 +8,9 @@ import pygame as pg
 
 from carrion.campaign.bandits import Patrols
 from carrion.campaign.company import (
+    BUNDLE_BUY,
+    BUNDLE_SELL,
+    BUNDLE_SIZE,
     CANDIDATES,
     CAPACITY,
     DUTIES,
@@ -288,9 +291,14 @@ class Visit:
                     + (" / Shortage" if c.shortage(k, self.market) else ""),
                 )
                 for k in PRICES
-            ] + [("basket", "Trade several goods")]
+            ] + [("basket", "Baskets and rations")]
         if p == "basket":
-            return [("purchase", "Buy goods"), ("sale", "Sell goods")]
+            return [("purchase", "Buy goods"), ("sale", "Sell goods"), ("food", "Trade rations")]
+        if p == "food":
+            return [
+                ("buy_food", f"Buy {BUNDLE_SIZE} rations   /   Pay {BUNDLE_BUY} crowns"),
+                ("sell_food", f"Sell {BUNDLE_SIZE} rations   /   Receive {BUNDLE_SELL} crowns"),
+            ]
         if p in ("purchase", "sale"):
             buy = p == "purchase"
             source = c.stalls[self.market] if buy else c.cargo
@@ -424,7 +432,7 @@ class Visit:
             if p in ("town", "journal", "ledger", "region", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
-            if p in ("purchase", "sale"):
+            if p in ("purchase", "sale", "food"):
                 self.cart.clear()
                 self.page = "basket"
             if p == "basket":
@@ -490,6 +498,10 @@ class Visit:
             self.cart.clear()
         elif editing and action in PRICES:
             self.adjust_cart(action, 1)
+        elif action in ("buy_food", "sell_food"):
+            if self.quote is not None:
+                self.notice = c.ration_trade(t, buy=action == "buy_food", quote=self.quote)
+            self.quote = c.quote(t)
         elif action == "checkout":
             if self.cart and self.quote is not None:
                 revision = c.trade_revision
@@ -603,7 +615,7 @@ class Visit:
             self.page, self.index = "town", 0
         else:
             self.page, self.index, self.qty = action, 0, 1
-            self.quote = c.quote(t) if action in PRICES else None
+            self.quote = c.quote(t) if action in PRICES or action == "food" else None
         return False
 
     def draw(self, s: pg.Surface, world: pg.Surface) -> None:
@@ -653,8 +665,14 @@ class Visit:
                 f"Fee  {r.fee}     ·     Daily wage  {r.wage}     ·     "
                 + ("Hired" if p in c.hired else f"After hire  {t.gold - r.fee}"),
             ]
+        elif p == "food":
+            title, scene = "Ration bundles", "stall"
+            lines = [
+                f"Food {t.food}/36   /   Merchant bundles {c.ration_lots[self.market]}",
+                f"Merchant purse {c.cash[self.market]}   /   Separate food storage",
+            ]
         elif p == "basket":
-            title, scene = "Trade several goods", "stall"
+            title, scene = "Baskets and rations", "stall"
             lines = ["Choose one side of the trade.", "Back discards unconfirmed goods."]
         elif p in ("purchase", "sale"):
             buy = p == "purchase"
@@ -941,6 +959,14 @@ class Visit:
                 f"Need {-balance} more crowns to clear the warrant"
             )
             text(s, result, 804, 494, 18)
+        if p == "food":
+            for i, buy in enumerate((True, False)):
+                outcome = c.ration_preview(t, buy=buy, quote=c.quote(t))
+                if not isinstance(outcome, str):
+                    _, food, total = outcome
+                    outcome = f"{food} rations / {t.gold - total} crowns left"
+                label = "Buy" if buy else "Sell"
+                text(s, f"{label}   /   {outcome}", 804, 381 + 36 * i, 19, GOLD)
         if p == "region":
             for i, line in enumerate(regional_report(c)):
                 text(s, line, 804, 355 + i * 35, 18, GOLD if not i else PAPER)
