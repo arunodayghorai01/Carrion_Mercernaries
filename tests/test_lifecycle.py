@@ -144,3 +144,48 @@ def test_keys_save_restart_and_bad_file(tmp_path, monkeypatch):
     assert v.restart(5).settings == settings
     (tmp_path / "CarrionCompany" / "settings.json").write_text("{broken")
     assert Settings.load() == Settings()
+
+
+@pytest.mark.parametrize("tactics", [False, True])
+def test_six_vs_eight_hidden_actors_do_not_change_intel(tactics, monkeypatch):
+    from carrion.combat.awareness import preview
+    from carrion.combat.battlefield import Board
+
+    monkeypatch.delenv("CARRION_TEST_AUTOBATTLE", raising=False)
+    pg.font.init()
+
+    def probe(location, name):
+        b = Battle(3, rosters=(team(6), team(8)), preset="Greenfields", tactics=tactics)
+        b.tiles = Board("Greenfields")
+        allies, enemies = b.living(0), b.living(1)
+        for n, index in enumerate(allies):
+            b.units[index].pos = (2, 4 + n)
+        for n, index in enumerate(enemies):
+            b.units[index].pos = (18, 3 + n)
+        hidden = enemies[-1]
+        b.units[hidden].pos = location
+        b.units[hidden].callsign = name
+        b.actor = allies[0]
+        b.order = [*allies, *enemies]
+        assert not b.known(0)
+        v = View(b)
+        v.muted = True
+        assert not v.shown(hidden) and v.target(v.point(location)) is None
+        destination = (3, 4)
+        pos = v.point(destination)
+        v.handle(key(pg.K_1), pos)
+        assert v.mode == "move_mode"
+        plan = preview(b, v.paths[destination])
+        v.draw(pos)
+        frame = pg.image.tobytes(v.screen, "RGB")
+        choice = b.decide()
+        v.handle(key(pg.K_ESCAPE), pos)
+        b.actor = hidden
+        b.order = [hidden, *allies, *enemies[:-1]]
+        v = View(b)
+        v.muted = True
+        v.issue(Command(hidden, "wait"))
+        assert b.commands and name not in v.message and name not in str(v.journal_lines)
+        return plan, frame, choice, v.message, v.journal_lines
+
+    assert probe((18, 13), "Hidden West") == probe((19, 14), "Hidden East")

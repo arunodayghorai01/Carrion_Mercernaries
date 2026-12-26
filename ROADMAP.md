@@ -209,3 +209,7 @@ Reproduced desktop Continue restoring the Bridge Wolves after evading a field ra
 ## 2026-12-26 - CAM-01 browser interruption recovery
 
 Reviewed local browser slot and transfer code in main.py, ui/{atlas,web_slot}, campaign/browser_save and tools/{campaign_store.js,build_web.py}. A resumes the last autosave with confirmation. S/L quicksave and I/O portable transfer remain separate. tests/test_browser_save.py and test_web.py cover the staged Python entry point, double recovery, evasion through payroll and manual slot isolation. 97 local and 97 isolated focused tests passed, Ruff, pip check and Node syntax passed. tests/web_quickslot.html passed in isolated loopback Edge. Inspected simulated browser controls and resume at 800x450. No local CDN WASM runtime available, existing dist archive untouched. Full suite and hardware remain pending. Next hidden enemy and battle lifecycle audit.
+
+## 2026-12-26 - UX-01 hidden 6v8 battle information
+
+tests/test_lifecycle.py compares standard and tactical six-versus-eight fixtures after relocating and renaming a hidden enemy. No targeting, preview, frame, AI choice, message or journal differences in either case. 58 local and 58 isolated focused tests passed including lifecycle, controls, awareness, orders, skirmish and audio. Ruff and pip check passed. Next isolate drawing, scaling and presentation timings. Physical input, live audio and full-suite review pending.
