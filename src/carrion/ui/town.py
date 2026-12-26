@@ -407,14 +407,26 @@ class Visit:
                 self.page = "bounty"
             if p == "decline":
                 self.page = "job"
-            self.index = 0
-            if self.page in ("market", "town"):
-                self.index = next((i for i, (key, _) in enumerate(self.options()) if key == p), 0)
+            previous = {
+                "kit": "member:" + self.selected,
+                "worker": "role:" + self.role,
+                "duties": f"shift:{self.shift}",
+                "close_bounty": "",
+                "decline": "",
+            }.get(p, p)
+            self.index = next(
+                (i for i, (action, _) in enumerate(self.options()) if action == previous), 0
+            )
             self.notice = ""
             return False
         opts = self.options()
         if not opts:
             return False
+        if p == "town" and key is not None and pg.K_1 <= key <= pg.K_9:
+            if key - pg.K_1 >= len(opts):
+                return False
+            self.index = key - pg.K_1
+            key = pg.K_RETURN
         if key in (pg.K_UP, pg.K_DOWN, pg.K_TAB):
             self.index = (self.index + (-1 if key == pg.K_UP else 1)) % len(opts)
             return False
@@ -744,7 +756,8 @@ class Visit:
         if p == "market" and (report := inbound(c, self.market)):
             text(s, report, 804, 207, 16, GOLD)
         for i, (_, name) in enumerate(self.options()):
-            button(s, row(i), name, i == self.index)
+            label = f"{i + 1}.  {name}" if p == "town" else name
+            button(s, row(i), label, i == self.index)
         if p in CANDIDATES:
             text(s, "FIELD KIT", 804, 342, 16, GOLD)
             pg.draw.line(s, "#806744", (804, 372), (1229, 372))
@@ -917,6 +930,8 @@ class Visit:
             or (
                 "Enter   /   View report     Travel paused"
                 if p in ("journal", "ledger", "region")
+                else "Number   Open service     /     Esc   Leave"
+                if p == "town"
                 else "Up / Down   Choose      Enter   Select"
             ),
             804,

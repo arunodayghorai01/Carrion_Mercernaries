@@ -343,3 +343,37 @@ def test_market_basket_controls_and_reload():
         click(5)
         assert c.load == 0 and t.gold < before[1].gold
         assert c.trade_revision == before[0].trade_revision + 2
+
+
+def test_numbered_services_pause_and_restore_selection():
+    from carrion.campaign.travel import TOWNS
+
+    a = Atlas()
+
+    def press(*keys):
+        for key in keys:
+            assert not a.handle(pg.event.Event(pg.KEYDOWN, key=key), (0, 0))
+            a.update(1)
+
+    for town in range(len(TOWNS)):
+        a.trip.town = town
+        before = a.snapshot().encode()
+        press(pg.K_t, pg.K_9)
+        assert a.visit.page == "town"
+        for index, (page, _) in enumerate(a.visit.options()):
+            press(pg.K_1 + index, pg.K_1 + index)
+            assert a.visit.page == page
+            press(pg.K_ESCAPE)
+            assert (a.visit.page, a.visit.index) == ("town", index)
+        press(pg.K_ESCAPE)
+        assert a.visit is None and before == a.snapshot().encode()
+
+    a.trip.town = 0
+    press(pg.K_t, pg.K_2, pg.K_DOWN, pg.K_RETURN, pg.K_ESCAPE)
+    assert (a.visit.page, a.visit.index) == ("market", 1)
+    press(pg.K_ESCAPE, pg.K_4, pg.K_DOWN, pg.K_RETURN, pg.K_ESCAPE)
+    assert (a.visit.page, a.visit.index) == ("party", 1)
+    press(pg.K_ESCAPE, pg.K_5, pg.K_UP, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN, pg.K_ESCAPE)
+    assert (a.visit.page, a.visit.index) == ("duties", 1)
+    press(pg.K_ESCAPE)
+    assert a.visit.options()[a.visit.index][0] == "shift:1"

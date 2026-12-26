@@ -257,3 +257,7 @@ Normal main.run 6v8 at 800x450 and 1280x720 now exercises mouse down and release
 ## 2026-12-26 - UX-01 full pursuit lifecycle
 
 Seed 1 Greenfields 6v8 reached the pursuit choice in standard and tactical rules using only the dedicated test harness. Both decisions passed with the modal holding state, no extra hit on release, replay parity for all hits and reports, and fresh restart without flight flags, delegation or pending audio. Battle selection 113 passed locally and 113 in review. Ruff and pip check passed. Live input and audio remain open. Next independent gap is numbered town navigation and return focus.
+
+## 2026-12-26 - CAM-03 numbered service navigation
+
+Number keys open town services only. Repeated digits do not confirm purchases or decisions. Escape restores service, item, roster and duty focus. Fixed a refusal-cancellation regression by retaining the default confirmation return behavior. Checked every listed service at all six towns, no elapsed time, unchanged snapshots and no re-entry. Inspected at 1280x720 and 800x450. Campaign and desktop selection 113 passed in each copy. Ruff and pip check passed. Next audit CAM-04 recruit comparisons.

@@ -189,7 +189,7 @@ Rebuild after changing Rust or its Python adapter. The setting applies to the cu
 
 ## Blackwater Vale town prototype
 
-Launch Play.cmd and press C, then T at a settlement. Click a service or use Up, Down and Enter. Esc returns one level. Hire Ines or Beric at Dunmere's Black Reed, buy two linen bundles, accept The Sealed Roll and leave. Press X then Right to select Greyford from Dunmere and Enter to depart. Press T at arrival, collect the fee within eight hours of acceptance and sell the linen. Rest until 06:00 costs two rations and triggers payroll. Wages accrue at dawn and are collected when off a road itinerary. Recruits join future ambushes. Quicksaves retain hires but battle injuries are not yet persistent. See plans/CAMPAIGN-PROGRESS.md.
+Launch Play.cmd and press C, then T at a settlement. Click a service, press its number or use Up, Down and Enter. Esc returns one level and restores the previous selection. Hire Ines or Beric at Dunmere's Black Reed, buy two linen bundles, accept The Sealed Roll and leave. Press X then Right to select Greyford from Dunmere and Enter to depart. Press T at arrival, collect the fee within eight hours of acceptance and sell the linen. Rest until 06:00 costs two rations and triggers payroll. Wages accrue at dawn and are collected when off a road itinerary. Recruits join future ambushes. Quicksaves retain hires, injuries and reserves. Review individual favors under Company. Open the journal with J for the Greyford road report. See plans/CAMPAIGN-PROGRESS.md.
 
 ### Desktop campaign transfer
 
