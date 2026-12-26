@@ -541,3 +541,7 @@ src/carrion/campaign/company.py, snapshot.py and src/carrion/ui/town.py count on
 ## 2026-12-26 - CAM-09 finite supply between Dunmere and Greyford
 
 src/carrion/campaign/{supply,company,snapshot}.py and ui/town.py track provisional linen and tools flows, schema 11 and shortage prices. tests/test_campaign_save.py and test_encounter.py cover migration, seven-day disruption, delivery and loss replay, elapsed parity and two profitable trading round trips without patrols. 68 focused local and 63 isolated tests passed, Ruff and pip check passed. Inspected headless main.py shortage list at 800x450 and quote at 1280x720. Full suite, physical display and WASM unverified. Next show inbound cargo and delays. Live raids and war still need event sources.
+
+## 2026-12-26 - CAM-09 market arrival report
+
+src/carrion/ui/town.py shows the inbound load, origin and due time or delay at the two markets. tests/test_town.py verifies both directions, trader exclusion, read-only preview and removal after delivery. 69 focused local and 64 isolated tests passed, Ruff and pip check passed. Inspected main.py at 800x450 with a simulated closure. Full suite, physical display and WASM remain unverified. Next connect road events to shipment losses and delays, then check net trading income with live travel costs and patrols.

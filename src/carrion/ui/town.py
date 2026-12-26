@@ -19,6 +19,7 @@ from carrion.campaign.company import (
     market_id,
 )
 from carrion.campaign.contracts import ROLL, SASH
+from carrion.campaign.supply import ORIGINS
 from carrion.campaign.travel import TOWNS, Journey
 
 ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
@@ -74,6 +75,20 @@ def button(s: pg.Surface, r: pg.Rect, name: str, active: bool = False) -> None:
 
 def row(i: int) -> pg.Rect:
     return pg.Rect(804, 229 + i * 57, 425, 47)
+
+
+def inbound(company: Company, market: int) -> str:
+    for item, origin in ORIGINS.items():
+        if market != 1 - origin:
+            continue
+        lane = company.supply[item]
+        route = f"{item} from {TOWNS[origin]}"
+        if not lane.cargo:
+            return f"{route}   /   No shipment in transit"
+        due = max(lane.arrival, lane.closed_until)
+        status = "Delayed until" if due > lane.arrival else "Due"
+        return f"{lane.cargo} {route}   /   {status} day {1 + due // 24}, {due % 24:02}:00"
+    return ""
 
 
 def member_name(key: str) -> str:
@@ -483,6 +498,8 @@ class Visit:
         text(s, title, 804, 95, 36, GOLD)
         for i, line in enumerate(lines):
             text(s, line, 804, 152 + 31 * i, 20)
+        if p == "market" and (report := inbound(c, self.market)):
+            text(s, report, 804, 522, 18, GOLD)
         for i, (_, name) in enumerate(self.options()):
             button(s, row(i), name, i == self.index)
         if p in CANDIDATES:

@@ -217,3 +217,22 @@ def test_trader_limits_are_atomic():
     before = deepcopy((t, c))
     c.trade(t, "Iron", 1, buy=False)
     assert before == (t, c)
+
+
+def test_inbound_report_tracks_delay_and_delivery_without_advancing_clock():
+    from carrion.ui.town import inbound
+
+    a = Atlas()
+    c, t = a.company, a.trip
+    t.hour = 30
+    c.settle(t)
+    assert inbound(c, 2) == ""
+    assert "Tools from Greyford" in inbound(c, 0)
+    assert "2 Linen from Dunmere   /   Due day 2, 12:00" == inbound(c, 1)
+    c.supply["Linen"].closed_until = 204
+    before = a.snapshot().encode()
+    assert "Delayed until day 9, 12:00" in inbound(c, 1)
+    assert before == a.snapshot().encode()
+    t.hour = 204
+    c.settle(t)
+    assert "No shipment in transit" in inbound(c, 1)
