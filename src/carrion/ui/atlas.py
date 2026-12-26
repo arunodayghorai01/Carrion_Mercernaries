@@ -235,6 +235,7 @@ class Atlas:
 
     def restore(self, loaded: Snapshot, recovered: bool) -> None:
         self.speed = 0
+        self.visit = None  # Visits hold references to the previous company and journey.
         self.trip, self.march, self.company = loaded.trip, loaded.march, loaded.company
         self.patrols, self.target, self.free = loaded.patrols, loaded.target, loaded.free
         self.waypoint = loaded.waypoint

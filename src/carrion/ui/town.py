@@ -125,6 +125,10 @@ class Visit:
         self.cart: dict[str, int] = {}
         self.quote: Quote | None = None
 
+    def memories(self) -> list[str]:
+        pairs = self.c.care.keys() | self.c.rescues.keys()
+        return sorted(pair for pair in pairs if pair.startswith(self.selected + ":"))
+
     def options(self) -> list[tuple[str, str]]:
         t, c, p = self.t, self.c, self.page
         if p == "party":
@@ -143,17 +147,22 @@ class Visit:
             return [
                 (f"slot:{i}", f"{i + 1}. {member_name(key)}") for i, key in enumerate(c.formation)
             ]
+        if p == "history":
+            rows = []
+            for pair in self.memories():
+                name = member_name(pair.split(":")[1])
+                if pair in c.care:
+                    if c.care[pair][1]:
+                        rows.append(("undo:" + pair, f"{name}   /   Undo favor   /   -1 loyalty"))
+                    else:
+                        rows.append(("favor:" + pair, f"{name}   /   Give 1 bandage   /   +1 loyalty"))
+                else:
+                    rows.append(("rescue", f"{name}   /   Rescue in battle {c.rescues[pair]}"))
+            return rows + [("kit", "Return to equipment")]
         if p == "kit":
-            favor = c.pending_favor(self.selected)
             extra = []
-            if favor:
-                medic = member_name(favor.split(":")[1])
-                extra.append(("favor:" + favor, f"Give {medic} 1 bandage   /   +1 loyalty"))
-            else:
-                for pair in sorted(c.care):
-                    if pair.startswith(self.selected + ":"):
-                        extra.append(("undo:" + pair, "Undo favor   /   +1 bandage, -1 loyalty"))
-                        break
+            if self.memories() or self.selected in c.missed_pay:
+                extra.append(("history", "Shared history and favors"))
             return [
                 ("weapons", "Swap weapon"),
                 ("suits", "Swap armour"),
@@ -363,7 +372,7 @@ class Visit:
                 self.page = "basket"
             if p == "basket":
                 self.page = "market"
-            if p in ("weapons", "suits", "shields", "slots"):
+            if p in ("weapons", "suits", "shields", "slots", "history"):
                 self.page = "kit"
             if p == "kit":
                 self.page = "party"
@@ -419,13 +428,15 @@ class Visit:
                 self.quote = c.quote(t)
             else:
                 self.notice = "Choose goods first"
+        elif action == "rescue":
+            self.notice = "Rescue remembered. Loyalty already counted."
         elif action.startswith("undo:"):
             self.notice = "Bandage returned" if c.undo_favor(action[5:]) else "Check pack space"
-            self.index = 0
+            self.page, self.index = "kit", 0
         elif action.startswith("favor:"):
             done = c.repay_care(action[6:])
             self.notice = "Favor returned. Loyalty +1" if done else "Need a bandage"
-            self.index = 0
+            self.page, self.index = "kit", 0
         elif action == "theft":
             self.quote = c.quote(t)
             self.page, self.index = "theft", 0
@@ -667,18 +678,19 @@ class Visit:
                 if p != "kit"
                 else "Two-handed weapons stow shields.",
             ]
-            if p == "kit":
-                favor = c.pending_favor(self.selected)
-                if favor:
-                    lines[1] = "Treated by " + member_name(favor.split(":")[1])
-                else:
-                    prefix = self.selected + ":"
-                    helper = next((k.split(":")[1] for k in c.rescues if k.startswith(prefix)), "")
-                    history = "Rescued by " + member_name(helper) if helper else "Favors returned"
-                    if self.selected in c.missed_pay:
-                        history = "Wages overdue" if c.arrears else "Back pay settled"
-                    if helper or self.selected in c.missed_pay or c.loyalty(self.selected):
-                        lines[1] = f"{history}   /   Loyalty {c.loyalty(self.selected):+d}"
+            if p == "kit" and (self.memories() or self.selected in c.missed_pay):
+                lines[1] = f"Loyalty {c.loyalty(self.selected):+d}   /   See shared history"
+        elif p == "history":
+            title = member_name(self.selected)
+            wages = ""
+            if self.selected in c.missed_pay:
+                day = 1 + c.missed_pay[self.selected] // 24
+                status = "Overdue" if c.arrears else "Settled"
+                wages = f"Missed pay day {day}   /   {status}"
+            lines = [
+                f"Loyalty {c.loyalty(self.selected):+d}   /   Bandages {c.cargo['Bandages']}",
+                wages or "Select a companion to review shared events.",
+            ]
         elif p == "party":
             title = "The company"
             lines = [
@@ -803,6 +815,16 @@ class Visit:
             )
             if c.deadline is not None and not c.paid and t.hour + hours > c.deadline:
                 text(s, "Parcel overdue by dawn", 804, 510, 19, GOLD)
+        if p == "history" and self.index < len(self.memories()):
+            pair = self.memories()[self.index]
+            if pair in c.care:
+                hour, returned = c.care[pair]
+                status = "Favor returned" if returned else "Favor pending"
+                text(s, f"Treated day {1 + hour // 24} at {hour % 24:02}:00 / {status}", 804, 515, 18)
+                if returned:
+                    text(s, "Undo returns one bandage to the pack.", 804, 542, 18)
+            if pair in c.rescues:
+                text(s, f"Rescued in battle {c.rescues[pair]}   /   +1 loyalty", 804, 487, 18, GOLD)
         if p == "warrant":
             authority = RULERS[c.ruler(t.town)]
             passage = {

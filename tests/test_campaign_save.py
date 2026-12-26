@@ -1353,3 +1353,41 @@ def test_warrant_under_occupation_and_restored_council(tmp_path, permit):
     assert state.trip.gold == before - 10 and state.company.heat[:2] == [1, 0]
     assert state.company.discount(1) and not state.company.passage
     assert state.company.standing[:2] == [-1, 1] and state.company.reputation["guild"] == 1
+
+
+def test_multiple_medic_favors_follow_reserve_id():
+    a = Atlas()
+    c, t = a.company, a.trip
+    c.hire(t, "ines")
+    c.cargo["Bandages"] = 5
+    for helper in ("founder-1", "founder-2", "founder-1"):
+        c.recovering.append("ines")
+        c.plan_watch(0, "Medic", helper)
+        c.rest(t)
+    c.assign("ines", None)
+    assert len(c.care) == 2 and c.cargo["Bandages"] == 2
+
+    def history():
+        a.restore(decode(a.snapshot().encode()), False)
+        assert a.visit is None and 'ines' in a.company.reserves
+        press(a, pg.K_t, pg.K_DOWN, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN)
+        press(a, pg.K_UP, pg.K_RETURN, pg.K_UP, pg.K_RETURN)
+        assert a.visit.page == "history" and a.visit.selected == "ines"
+        assert a.visit.memories() == ["ines:founder-1", "ines:founder-2"]
+        return a.company
+
+    c = history()
+    assert c.care["ines:founder-1"][0] == 19
+    press(a, pg.K_DOWN, pg.K_RETURN)
+    assert c.loyalty("ines") == 1 and c.cargo["Bandages"] == 1
+    assert not c.repay_care("ines:founder-2")
+    c = history()
+    press(a, pg.K_RETURN)
+    assert c.loyalty("ines") == 2 and c.cargo["Bandages"] == 0
+    c = history()
+    press(a, pg.K_DOWN, pg.K_RETURN)
+    assert c.loyalty("ines") == 1 and c.cargo["Bandages"] == 1
+    assert c.pending_favor("ines") == "ines:founder-2"
+    c = history()
+    press(a, pg.K_ESCAPE)
+    assert a.visit.page == "kit" and c.loyalty("ines") == 1

@@ -225,3 +225,7 @@ Seeds 3, 17 and 41 ran 30 dawn cycles of Dunmere-Greyford trade, road delays, sh
 ## 2026-12-26 - CAM-10 local passage across changes of ruler
 
 Greyford warrant view names the authority, passage status, remaining balance and standing after payment. Theft shows both standing changes. Tested permits and pursuit through rival occupation and council restoration with SQLite saves at both transitions. No duplicate cost or delay. Local restitution preserved Dunmere heat and guild reputation and restored eligible pricing. Inspected at 1280x720 and 800x450. Campaign and desktop launch selection 110 passed locally and 110 in the review copy. Ruff and pip check passed. Next check CAM-11 personal history under repeated care and roster changes.
+
+## 2026-12-26 - CAM-11 shared history and reserve favors
+
+Company > soldier > Shared history and favors now lists each helper separately, with care time, rescue record, missed pay and individual reversible favors. Reproduced an open visit retaining the old roster during direct restore and cleared the visit when loading. Three treatments by two medics created two memories. Repeated loads preserved the reserve ID, loyalty, one-time repayment and independent undo for the second medic. Inspected at 1280x720 and 800x450. Campaign and desktop selection 111 passed locally and 111 in review. Ruff and pip check passed. Next audit occupation reports and supply timing. Death and succession remain open decisions.
