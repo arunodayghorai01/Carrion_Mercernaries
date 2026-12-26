@@ -131,3 +131,7 @@ tests/test_campaign_save.py verifies both decisions across repeated desktop relo
 ## 2026-12-25 - CAM-08 meal reservations
 
 src/carrion/campaign/company.py, snapshot.py and src/carrion/ui/town.py count only outstanding watches, substituting available herbs for assigned cooks. The preview and save validator now agree when the first watch uses the last ration. tests/test_campaign_save.py checks partial and fully supplied cooks, short stocks, early departure, resume and invalid remaining meals. 65 focused local tests and 60 isolated passed. Ruff and pip check clean, Graphify refreshed. Inspected temporary headless main.py at build/meals4-800.png and build/meals6-1280.png. Hardware, WASM and the full suite remain unverified. Next CAM-09 finite production and shipment accounting.
+
+## 2026-12-26 - CAM-09 finite supply between Dunmere and Greyford
+
+src/carrion/campaign/{supply,company,snapshot}.py and ui/town.py track provisional linen and tools flows, schema 11 and shortage prices. tests/test_campaign_save.py and test_encounter.py cover migration, seven-day disruption, delivery and loss replay, elapsed parity and two profitable trading round trips without patrols. 68 focused local and 63 isolated tests passed, Ruff and pip check passed. Inspected headless main.py shortage list at 800x450 and quote at 1280x720. Full suite, physical display and WASM unverified. Next show inbound cargo and delays. Live raids and war still need event sources.

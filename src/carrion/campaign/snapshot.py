@@ -8,11 +8,12 @@ from .bandits import GANGS, Patrols
 from .company import CANDIDATES, FOUNDERS, PRICES, TRADER_CASH, TRADER_STOCK, Company, issue
 from .contracts import legacy, restore
 from .overland import TICKS, XY, March, Point
+from .supply import Lane, lanes
 from .travel import ROADS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 10, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 11, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -115,6 +116,12 @@ def company(data: dict, hour: int, cleared: bool) -> Company:
         and len(set(c.formation)) == len(c.formation)
         and set(c.formation) <= set(c.members)
     )
+    check(c.supply.keys() == lanes().keys())
+    for key, raw in data["supply"].items():
+        check(raw.keys() == Lane.__dataclass_fields__.keys())
+        lane = Lane(**raw)
+        lane.validate(hour)
+        c.supply[key] = lane
     c.check_duties(c.duties)
     c.validate_gear()
     return c
@@ -124,6 +131,12 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 10:
+            old = data["company"]
+            check("supply" not in old)
+            hour = number(data["trip"]["hour"])
+            start = hour + ((6 - hour) % 24 or 24)
+            old["supply"] = {k: asdict(v) for k, v in lanes(start).items()}
         if type(data["schema"]) is int and 1 <= data["schema"] <= 9:
             check("duties" not in data["company"])
             data["company"]["duties"] = [{}, {}]
@@ -186,6 +199,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 9
         if type(data["schema"]) is int and data["schema"] == 9:
             data["schema"] = 10
+        if type(data["schema"]) is int and data["schema"] == 10:
+            data["schema"] = 11
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

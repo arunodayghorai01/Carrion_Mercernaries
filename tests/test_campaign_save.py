@@ -385,6 +385,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("contracts")
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
+    legacy["company"].pop("supply")
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
     legacy["company"]["stalls"].pop()
@@ -454,6 +455,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("contracts")
         old["company"].pop("camp")
         old["company"].pop("duties")
+        old["company"].pop("supply")
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
         old["schema"] = 7
@@ -563,6 +565,7 @@ def test_watch_picker_validation_and_migration():
         decode(json.dumps(data))
     data["schema"] = 9
     data["company"].pop("duties")
+    data["company"].pop("supply")
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
     assert a.company.duties == [{}, {}]
@@ -630,3 +633,100 @@ def test_camp_meals_match_preview_on_reload(shifts, herbs, food):
     assert state.trip.hour == 30
     c.end_watch(t, leave=True)
     assert t.food + c.cargo["Herbs"] == 1
+
+
+def test_week_closure_and_monthly_supply_ledger(tmp_path):
+    a = Atlas()
+    c, t = a.company, a.trip
+    lane = c.supply["Linen"]
+    lane.closed_until = 30 + 7 * 24 + 6
+    t.hour = 30
+    c.settle(t)
+    assert lane.cargo == 2 and c.stalls[1]["Linen"] == 6
+    t.hour = lane.closed_until - 1
+    c.settle(t)
+    assert c.stalls[1]["Linen"] == 0 and c.shortage("Linen", 1) == 4
+    costly = c.price("Linen", 1)
+    assert costly[0] > 9
+    path = tmp_path / "road.db"
+    save(path, a.snapshot())
+    restored = load(path)[0]
+    assert restored == a.snapshot()
+    restored.trip.hour += 1
+    market = restored.company
+    market.settle(restored.trip)
+    assert market.stalls[1]["Linen"] == 2 and market.shortage("Linen", 1) == 2
+    assert market.price("Linen", 1)[0] < costly[0]
+    market.settle(restored.trip)
+    assert market.supply["Linen"].delivered == 2
+    for hour in range(restored.trip.hour, 30 * 24 + 9):
+        restored.trip.hour = hour
+        market.settle(restored.trip)
+    t.hour = restored.trip.hour
+    c.settle(t)
+    assert restored == a.snapshot()
+    assert market.cash == [100, 100, 45] and t.gold == 120
+    for item, ledger in c.supply.items():
+        assert ledger.dispatched == ledger.delivered + ledger.lost + ledger.cargo
+        assert (
+            16 + ledger.produced - ledger.consumed - ledger.lost
+            == sum(stall[item] for stall in c.stalls[:2]) + ledger.cargo
+        )
+        assert all(stall[item] >= 0 for stall in c.stalls)
+    data = json.loads(restored.encode())
+    data["company"]["supply"]["Tools"]["cargo"] += 1
+    with pytest.raises(ValueError):
+        decode(json.dumps(data))
+
+
+def test_supply_migration_and_no_same_stall_profit():
+    a = Atlas()
+    a.trip.hour = 130
+    data = json.loads(a.snapshot().encode())
+    data["schema"] = 10
+    data["company"].pop("supply")
+    restored = decode(json.dumps(data))
+    t, c = restored.trip, restored.company
+    c.settle(t)
+    assert c.stalls == a.company.stalls
+    assert c.supply["Tools"].next_dawn == 150
+    c.trade(t, "Tools", 8, buy=True)
+    assert c.shortage("Tools", 0) == 4
+    c.trade(t, "Tools", 8, buy=False)
+    assert t.gold < 120
+
+
+def test_trading_only_route_and_lost_manifest():
+    a = Atlas()
+    c, t = a.company, a.trip
+    for dest, item in [(1, "Linen"), (0, "Tools")] * 2:
+        if t.food < 6:
+            assert t.provision()
+        assert "complete" in c.trade(t, item, 3, buy=True)
+        assert t.depart(dest)
+        while t.stops:
+            t.tick()
+            c.settle(t)
+        assert "complete" in c.trade(t, item, 3, buy=False)
+    assert t.gold > 120 and t.gold + sum(c.cash) == 365 and not c.load
+    for item, lane in c.supply.items():
+        assert lane.bought_from_company == lane.sold_to_company == 6
+        assert (
+            sum(row[item] for row in c.stalls[:2]) + lane.cargo
+            == 16 + lane.produced - lane.consumed
+        )
+    # A delayed duplicate event cannot destroy a later dispatch.
+    b = Atlas()
+    b.trip.hour = 30
+    b.company.settle(b.trip)
+    lane = b.company.supply["Tools"]
+    assert lane.intercept(30, 36) == 2
+    replay = decode(b.snapshot().encode())
+    lane = replay.company.supply["Tools"]
+    assert lane.intercept(30, 36) == 0 and lane.lost == 2
+    replay.trip.hour = 54
+    replay.company.settle(replay.trip)
+    assert lane.cargo == 3 and lane.intercept(54, 36) == 0
+    replay.trip.hour = 60
+    replay.company.settle(replay.trip)
+    assert lane.delivered == 3 and lane.lost == 2 and lane.cargo == 0

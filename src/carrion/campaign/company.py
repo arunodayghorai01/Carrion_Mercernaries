@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from carrion.campaign.contracts import ROLL, SASH, Contract, offers
+from carrion.campaign.supply import ORIGINS, TARGET, Lane, lanes
 from carrion.campaign.travel import Journey
 from carrion.combat.gear import DEFAULTS
 
@@ -125,6 +126,7 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    supply: dict[str, Lane] = field(default_factory=lanes)
     camp: dict[str, int] | None = None
     duties: list[dict[str, str]] = field(default_factory=lambda: [{}, {}])
 
@@ -250,6 +252,8 @@ class Company:
 
     def settle(self, trip: Journey) -> None:
         """Dawn payroll never consumes money already committed to a road toll."""
+        for item, lane in self.supply.items():
+            lane.advance(trip.hour, self.stalls, item)
         if trip.hour >= self.next_pay:
             days = 1 + (trip.hour - self.next_pay) // 24
             self.next_pay += days * 24
@@ -277,6 +281,17 @@ class Company:
         parcel = int(self.deadline is not None and not self.paid)
         return parcel + sum(self.cargo[key] * weight for key, weight in WEIGHT.items())
 
+    def shortage(self, item: str, town: int) -> int:
+        if item not in ORIGINS or town != 1 - ORIGINS[item]:
+            return 0
+        return max(0, TARGET // 2 - self.stalls[town][item])
+
+    def price(self, item: str, town: int) -> tuple[int, int]:
+        ask, bid = prices_at(item, town)
+        missing = self.shortage(item, town)
+        # Never offer more than the lowest same-shop ask minus one crown.
+        return ask + min(missing, ask // 2), min(ask - 1, bid + missing)
+
     def quote(self, trip: Journey) -> Quote:
         town = market_id(trip)
         if town < 0:
@@ -288,14 +303,14 @@ class Company:
             trip.gold,
             self.cash[town],
             self.load,
-            tuple((k, *prices_at(k, town), self.stalls[town][k], self.cargo[k]) for k in PRICES),
+            tuple((k, *self.price(k, town), self.stalls[town][k], self.cargo[k]) for k in PRICES),
         )
 
     def limits(self, trip: Journey, item: str) -> tuple[int, int]:
         town = market_id(trip)
         if town < 0:
             return 0, 0
-        ask, bid = prices_at(item, town)
+        ask, bid = self.price(item, town)
         sell = min(self.cargo[item], self.cash[town] // bid)
         if town == TRADER:
             sell = min(sell, self.trader_room // WEIGHT[item])
@@ -333,7 +348,7 @@ class Company:
             return "Trader has no room"
         total = 0
         for k, n in cart.items():
-            ask, bid = prices_at(k, town)
+            ask, bid = self.price(k, town)
             if not 0 < bid < ask:
                 return "Invalid spread"
             total += n * (ask if buy else -bid)
@@ -343,6 +358,11 @@ class Company:
             change = n if buy else -n
             stock[k] -= change
             self.cargo[k] += change
+            if town != TRADER and k in self.supply:
+                if buy:
+                    self.supply[k].sold_to_company += n
+                else:
+                    self.supply[k].bought_from_company += n
         trip.gold -= total
         self.cash[town] += total
         self.trade_revision += 1

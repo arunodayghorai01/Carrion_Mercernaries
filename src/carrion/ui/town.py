@@ -17,7 +17,6 @@ from carrion.campaign.company import (
     Quote,
     item_name,
     market_id,
-    prices_at,
 )
 from carrion.campaign.contracts import ROLL, SASH
 from carrion.campaign.travel import TOWNS, Journey
@@ -169,12 +168,13 @@ class Visit:
             return [
                 (
                     k,
-                    f"{k}     ·     {c.cargo[k]} held     /     {c.stalls[self.market][k]} in stock",
+                    f"{k}     ·     {c.cargo[k]} held     /     {c.stalls[self.market][k]} in stock"
+                    + (" / Shortage" if c.shortage(k, self.market) else ""),
                 )
                 for k in PRICES
             ]
         if p in PRICES:
-            ask, bid = prices_at(p, self.market)
+            ask, bid = c.price(p, self.market)
             maximum, sale = c.limits(t, p)
             return [
                 ("plus", f"Increase quantity   +    /    Buy up to {maximum}"),
@@ -494,7 +494,7 @@ class Visit:
             for i, item in enumerate(kit):
                 text(s, item, 804, 392 + i * 41)
         if p in PRICES:
-            ask, bid = prices_at(p, self.market)
+            ask, bid = c.price(p, self.market)
             maximum, sale = c.limits(t, p)
             for i, (label, price, limit, change) in enumerate(
                 [("Buy", ask, maximum, self.qty), ("Sell", bid, sale, -self.qty)]
