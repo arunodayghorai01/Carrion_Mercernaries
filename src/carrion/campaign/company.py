@@ -85,6 +85,7 @@ def prices_at(item: str, market: int) -> tuple[int, int]:
 
 # Provisional pack units. A sealed parcel occupies one unit until delivered or returned.
 CAPACITY = 20
+PATROL_DELAY_HOURS = 72
 WEIGHT = {"Linen": 1, "Herbs": 1, "Iron": 3, "Tools": 2, "Bandages": 1}
 
 
@@ -249,6 +250,12 @@ class Company:
     @property
     def wages(self) -> int:
         return sum(CANDIDATES[k].wage for k in self.hired)
+
+    def disrupt_imports(self, hour: int, endpoints: tuple[int, int]) -> None:
+        for item, lane in self.supply.items():
+            if 1 - ORIGINS[item] in endpoints:
+                lane.advance(hour - 1, self.stalls, item)
+                lane.closed_until = max(lane.closed_until, hour + PATROL_DELAY_HOURS)
 
     def settle(self, trip: Journey) -> None:
         """Dawn payroll never consumes money already committed to a road toll."""

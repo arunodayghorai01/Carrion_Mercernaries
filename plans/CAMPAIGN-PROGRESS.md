@@ -123,3 +123,7 @@ src/carrion/campaign/{supply,company,snapshot}.py and ui/town.py track provision
 ## 2026-12-26 - CAM-09 market arrival report
 
 src/carrion/ui/town.py shows the inbound load, origin and due time or delay at the two markets. tests/test_town.py verifies both directions, trader exclusion, read-only preview and removal after delivery. 69 focused local and 64 isolated tests passed, Ruff and pip check passed. Inspected main.py at 800x450 with a simulated closure. Full suite, physical display and WASM remain unverified. Next connect road events to shipment losses and delays, then check net trading income with live travel costs and patrols.
+
+## 2026-12-26 - CAM-09 patrol disruptions and trading costs
+
+src/carrion/ui/atlas.py and campaign/company.py delay imports at affected road endpoints for a provisional 72 hours per fresh patrol contact. tests/test_campaign_save.py checks a real Bridge Wolves encounter, shortage and one recovery, plus hourly reload parity with two evasions. Two direct round trips net +8 crowns after Ines and full reprovisioning. The Eastbank detour nets -8 (40 margin less 24 tolls, 4 payroll and 20 provisions). Long-term income remains unproven. 72 focused local and 67 isolated tests passed, Ruff and pip check passed. No layout changes. Full suite, hardware and WASM pending. Next CAM-10 local warrants and restitution. War and direct cargo theft still need event sources.

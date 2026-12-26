@@ -730,3 +730,83 @@ def test_trading_only_route_and_lost_manifest():
     replay.trip.hour = 60
     replay.company.settle(replay.trip)
     assert lane.delivered == 3 and lane.lost == 2 and lane.cargo == 0
+
+
+def test_patrolled_trade_with_bridge_costs_and_reloads():
+    def journey(reload):
+        a = Atlas()
+        t, c = a.trip, a.company
+        c.hire(t, "ines")
+        start = t.gold
+        encounters = 0
+        for dest, item, count in [
+            (1, "Linen", 8), (3, "", 0), (1, "", 0), (0, "Tools", 8),
+            (1, "Linen", 3), (0, "Tools", 1),
+        ]:
+            if item:
+                assert "complete" in c.trade(t, item, count, buy=True)
+            assert t.depart(dest)
+            while t.stops:
+                a.speed = 1
+                a.update(1)
+                if reload:
+                    a.restore(decode(a.snapshot().encode()), False)
+                    t, c = a.trip, a.company
+                if a.patrols.contact:
+                    encounters += 1
+                    assert a.patrols.contact == GANGS[0]
+                    deadline = c.supply["Linen"].closed_until
+                    assert deadline == t.hour + 72
+                    a.update(0)
+                    press(a, pg.K_e)
+                    assert c.supply["Linen"].closed_until == deadline
+            if item:
+                assert "complete" in c.trade(t, item, count, buy=False)
+        assert encounters == 2 and not a.patrols.defeated
+        assert t.food == 0 and t.provision()
+        assert t.gold == start + 40 - 24 - 4 - 10 and not c.arrears
+        assert t.gold > start and not c.load
+        assert t.provision() and t.food == 36
+        assert t.gold == start - 8
+        lane = c.supply["Linen"]
+        assert lane.closed_until > t.hour and not c.supply["Tools"].closed_until
+        return a.snapshot().encode()
+
+    assert journey(True) == journey(False)
+
+
+def test_bridge_contact_delays_imports_until_one_recovery():
+    a = Atlas()
+    t, c = a.trip, a.company
+    t.town, t.hour = 1, 30
+    c.settle(t)
+    assert t.depart(3)
+    a.speed = 1
+    a.update(6)
+    assert a.patrols.contact == GANGS[0]
+    press(a, pg.K_e)
+    lane = c.supply["Linen"]
+    assert lane.cargo == 2 and lane.delivered == 0
+    t.hour = lane.closed_until - 1
+    c.settle(t)
+    assert c.shortage("Linen", 1) == 4
+    t.hour += 1
+    c.settle(t)
+    c.settle(t)
+    assert lane.delivered == 2 and c.shortage("Linen", 1) == 2
+
+
+def test_direct_trade_pays_wages_and_restores_full_provisions():
+    a = Atlas()
+    t, c = a.trip, a.company
+    c.hire(t, "ines")
+    start = t.gold
+    for dest, item in [(1, "Linen"), (0, "Tools")] * 2:
+        assert "complete" in c.trade(t, item, 4, buy=True)
+        assert t.depart(dest)
+        a.speed = 1
+        a.update(6)
+        assert not a.patrols.contact and t.town == dest
+        assert "complete" in c.trade(t, item, 4, buy=False)
+    assert t.provision() and t.provision() and t.food == 36
+    assert t.gold == start + 32 - 4 - 20 and not c.arrears and not c.load

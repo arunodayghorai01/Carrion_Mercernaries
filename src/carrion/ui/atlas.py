@@ -408,7 +408,11 @@ class Atlas:
         if self.pending_slot or self.picker:
             return
         if self.visit is None:
+            previous = self.patrols.contact
             self.advance(dt)
+            gang = self.patrols.contact
+            if previous is None and gang is not None:
+                self.company.disrupt_imports(self.trip.hour, (gang.a, gang.b))
         self.company.settle(self.trip)
 
     def advance(self, dt: float) -> None:
