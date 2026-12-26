@@ -587,3 +587,7 @@ src/carrion/campaign/{company,snapshot}.py and ui/{atlas,town}.py add schema 18 
 src/carrion/campaign/company.py and ui/town.py offer one crown off with positive guild and local standing and no local warrant. tests/test_campaign_save.py checks stale quotes, same-stall loss, reload and one identical 1x/4x journey including Bridge Wolves at hour 17. 85 local and 80 isolated focused tests passed, Ruff and pip check passed. Inspected accelerated main.py discount at 800x450. Separately 24 local lifecycle, orders and combat audio tests passed with dummy drivers.
 
 Reviewed CAM-01 through CAM-12, ROADMAP, docs/BATTLE_BASELINE and FUTURE_FEATURES. Further acceptance work includes CAM-02 concealment, CAM-03 return selection, CAM-04 hiring capacity, CAM-08 raids and CAM-11 relationships. A5 visible performance, pointer and listening checks, full suite and WASM remain open. Permanent death, succession and final art remain gated.
+
+## 2026-12-26 - CAM-03 return selection
+
+src/carrion/ui/town.py restores the selected product and building on Back. tests/test_town.py checks Herbs to Market to town to the same map state with no clock change or automatic re-entry. Kept confirmation defaults after the initial broad fix broke refusal navigation. 86 local and 81 isolated focused tests passed including refusal, Ruff and pip check passed. Inspected highlighted Market in main.py at 800x450. Next CAM-02 terrain visibility and CAM-04 recruitment limits. Full suite, physical device and browser runtime pending.

@@ -335,7 +335,10 @@ class Visit:
                 self.page = "bounty"
             if p == "decline":
                 self.page = "job"
-            self.index, self.notice = 0, ""
+            self.index = 0
+            if self.page in ("market", "town"):
+                self.index = next((i for i, (key, _) in enumerate(self.options()) if key == p), 0)
+            self.notice = ""
             return False
         opts = self.options()
         if not opts:

@@ -236,3 +236,23 @@ def test_inbound_report_tracks_delay_and_delivery_without_advancing_clock():
     t.hour = 204
     c.settle(t)
     assert "No shipment in transit" in inbound(c, 1)
+
+
+def test_escape_returns_to_same_goods_and_building_without_time_or_reentry():
+    a = Atlas()
+    before = a.snapshot().encode()
+
+    def key(k):
+        a.handle(pg.event.Event(pg.KEYDOWN, key=k), (0, 0))
+        a.update(0)
+
+    for k in (pg.K_t, pg.K_DOWN, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN):
+        key(k)
+    assert a.visit.page == "Herbs"
+    key(pg.K_ESCAPE)
+    assert a.visit.page == "market" and a.visit.index == 1
+    key(pg.K_ESCAPE)
+    assert a.visit.page == "town" and a.visit.index == 1
+    key(pg.K_ESCAPE)
+    a.update(2)
+    assert a.visit is None and a.snapshot().encode() == before
