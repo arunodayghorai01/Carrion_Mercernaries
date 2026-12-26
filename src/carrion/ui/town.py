@@ -12,6 +12,7 @@ from carrion.campaign.company import (
     DUTIES,
     FOUNDERS,
     GUILD_LOSS,
+    OCCUPATION_HOURS,
     PASS_COST,
     PRICES,
     PURSUIT_HOURS,
@@ -19,6 +20,7 @@ from carrion.campaign.company import (
     REPORTS,
     RESTITUTION_PER_POINT,
     RULERS,
+    SIEGE_HOURS,
     TOWN_IDS,
     TRADER,
     WEIGHT,
@@ -99,6 +101,25 @@ def inbound(company: Company, market: int) -> str:
         status = "Delayed until" if due > lane.arrival else "Due"
         return f"{lane.cargo} {route}   /   {status} day {1 + due // 24}, {due % 24:02}:00"
     return ""
+
+
+def regional_report(c: Company) -> list[str]:
+    """Show only announced events and current shipment estimates."""
+    phase = c.rival_phase
+    capture = c.rival_start + SIEGE_HOURS
+    details = [REPORTS[phase] or "No siege reported."]
+    if phase == 1:
+        need = max(0, RELIEF_LOAD - c.relief_stock)
+        details += [
+            f"Relief needed before day {1 + capture // 24}, {capture % 24:02}:00",
+            f"Sell {need} more linen in Greyford." if need else "Enough linen. Leave it in Greyford.",
+            "Buying linen back reduces relief.",
+        ]
+    elif phase == 2:
+        end = capture + OCCUPATION_HOURS
+        details.append(f"Council relief expected day {1 + end // 24}, {end % 24:02}:00")
+    details += [inbound(c, 1), inbound(c, 0)]
+    return details
 
 
 def member_name(key: str) -> str:
@@ -322,9 +343,11 @@ class Visit:
                 ("leave_watch", "Leave early   /   No recovery"),
             ]
         if p == "journal":
-            return [("ledger", "View " + SASH.title)]
+            return [("ledger", "View " + SASH.title), ("region", "Greyford road report")]
         if p == "ledger":
-            return [("journal", "View " + ROLL.title)]
+            return [("journal", "View " + ROLL.title), ("region", "Greyford road report")]
+        if p == "region":
+            return [("journal", "View " + ROLL.title), ("ledger", "View " + SASH.title)]
         if p == "bounty" and not c.bounty.branch:
             if c.bounty.accepted is None:
                 return [("accept", "Accept bounty"), ("close_bounty", "Refuse bounty")]
@@ -364,7 +387,7 @@ class Visit:
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "watch") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "region", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale"):
@@ -605,6 +628,12 @@ class Visit:
                     f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[self.market][p]}",
                     f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[self.market]} crowns",
                 ]
+        elif p == "region":
+            title, scene = "Greyford road report", "road"
+            lines = [
+                f"Greyford   /   {RULERS[c.ruler(1)]}",
+                f"Linen in stock {c.stalls[1]['Linen']}   /   Shortage {c.shortage('Linen', 1)}",
+            ]
         elif p in ("job", "journal", "decline"):
             title = ROLL.title
             lines = [f"Dunmere to Greyford   /   {ROLL.reward} crowns", c.journal(t)]
@@ -706,7 +735,7 @@ class Visit:
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger", "region") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -840,6 +869,9 @@ class Visit:
                 f"Need {-balance} more crowns to clear the warrant"
             )
             text(s, result, 804, 494, 18)
+        if p == "region":
+            for i, line in enumerate(regional_report(c)):
+                text(s, line, 804, 355 + i * 35, 18, GOLD if not i else PAPER)
         if p in ("ledger", "bounty"):
             details = [
                 f"Defeat the {gang.name} on the road",
@@ -883,8 +915,8 @@ class Visit:
             s,
             self.notice
             or (
-                "Enter   /   Next job     Travel paused"
-                if p in ("journal", "ledger")
+                "Enter   /   View report     Travel paused"
+                if p in ("journal", "ledger", "region")
                 else "Up / Down   Choose      Enter   Select"
             ),
             804,
@@ -893,7 +925,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger"):
+        if p in ("journal", "ledger", "region"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

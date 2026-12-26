@@ -245,3 +245,7 @@ Greyford warrant view names the authority, passage status, remaining balance and
 ## 2026-12-26 - CAM-11 shared history and reserve favors
 
 Company > soldier > Shared history and favors now lists each helper separately, with care time, rescue record, missed pay and individual reversible favors. Reproduced an open visit retaining the old roster during direct restore and cleared the visit when loading. Three treatments by two medics created two memories. Repeated loads preserved the reserve ID, loyalty, one-time repayment and independent undo for the second medic. Inspected at 1280x720 and 800x450. Campaign and desktop selection 111 passed locally and 111 in review. Ruff and pip check passed. Next audit occupation reports and supply timing. Death and succession remain open decisions.
+
+## 2026-12-26 - CAM-12 Greyford road report
+
+Journal > Greyford road report shows authority, linen stock and shortage, relief needs and timing, and both supply lanes. Verified pause and reload across siege, occupation, council restoration and noon delivery. The two delayed units arrived at dawn, then a distinct three-unit dispatch arrived at noon. Inspected 800x450 and 1280x720. Campaign and desktop launch selection passed 112 in each copy. Ruff and pip check passed. Next check scaled controls beyond deployment in normal battle.

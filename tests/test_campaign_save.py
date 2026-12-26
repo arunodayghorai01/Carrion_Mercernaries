@@ -1391,3 +1391,30 @@ def test_multiple_medic_favors_follow_reserve_id():
     c = history()
     press(a, pg.K_ESCAPE)
     assert a.visit.page == "kit" and c.loyalty("ines") == 1
+
+
+def test_road_report_tracks_siege_and_extended_shipping_delay():
+    from carrion.ui.town import regional_report
+
+    a = Atlas()
+    assert "No siege reported." in regional_report(a.company)
+    for hour, expected, delivery, delivered, cargo in [
+        (222, "Sell 2 more linen", "day 11, 06:00", 16, 2),
+        (246, "Rivals hold Greyford", "day 13, 06:00", 16, 2),
+        (294, "council restored", "day 13, 12:00", 18, 3),
+        (300, "council restored", "No shipment in transit", 21, 0),
+    ]:
+        a.trip.hour = hour
+        a.company.settle(a.trip)
+        a.restore(decode(a.snapshot().encode()), False)
+        before = a.snapshot().encode()
+        press(a, pg.K_j, pg.K_DOWN, pg.K_RETURN)
+        assert a.visit.page == "region"
+        report = regional_report(a.company)
+        assert expected in " ".join(report)
+        assert delivery in report[-2]
+        lane = a.company.supply["Linen"]
+        assert (lane.delivered, lane.cargo) == (delivered, cargo)
+        a.update(60)
+        press(a, pg.K_ESCAPE)
+        assert a.visit is None and before == a.snapshot().encode()
