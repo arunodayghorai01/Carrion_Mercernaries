@@ -28,6 +28,7 @@ from carrion.campaign.company import (
     market_id,
 )
 from carrion.campaign.contracts import ROLL, SASH
+from carrion.campaign.snapshot import GANG_IDS
 from carrion.campaign.supply import ORIGINS
 from carrion.campaign.travel import TOWNS, Journey
 
@@ -595,7 +596,10 @@ class Visit:
                 ]
         elif p in ("job", "journal", "decline"):
             title = ROLL.title
-            lines = ["Dunmere to Greyford   /   24 crowns", c.journal(t)]
+            lines = [f"Dunmere to Greyford   /   {ROLL.reward} crowns", c.journal(t)]
+            if not c.parcel_end and c.deadline is None and p == "job" and t.town == 0:
+                due = t.hour + ROLL.hours
+                lines[1] = f"Accept now / Due day {1 + due // 24} at {due % 24:02}:00"
             if p == "decline":
                 lines = [
                     "Close the job without payment?",
@@ -603,10 +607,11 @@ class Visit:
                 ]
         elif p in ("bounty", "ledger", "close_bounty"):
             title = SASH.title
+            gang = GANG_IDS[SASH.target]
             status = c.bounty.stage(t.hour).capitalize()
             lines = [
                 f"Issuer   /   Eastbank    /    {status}",
-                "No deadline   /   Patrol fee 35 crowns",
+                f"No deadline / Patrol fee {gang.reward} crowns",
             ]
             if p == "close_bounty":
                 lines = ["Close the bounty permanently?", "Esc cancels. No penalty."]
@@ -787,11 +792,11 @@ class Visit:
                 text(s, "Parcel overdue by dawn", 804, 510, 19, GOLD)
         if p in ("ledger", "bounty"):
             details = [
-                "Defeat the Red Sashes on the road",
-                "between Eastbank and Saltwick.",
+                f"Defeat the {gang.name} on the road",
+                f"between {TOWNS[gang.a]} and {TOWNS[gang.b]}.",
                 "The patrol fee is the bounty. Paid once.",
                 {
-                    "paid": f"Receipt   /   {SASH.reward} crowns",
+                    "paid": f"Receipt   /   {gang.reward} crowns",
                     "offered": "Visit Eastbank for the contract.",
                     "active": "Victory settles the bounty automatically.",
                     "unavailable": "The patrol was already defeated.",
@@ -800,8 +805,10 @@ class Visit:
             for i, line in enumerate(details):
                 text(s, line, 804, 364 + i * 36, 18, PAPER)
         if p in ("journal", "job"):
-            due = "Within 8 hours of acceptance"
-            if c.deadline is not None:
+            due = f"Within {ROLL.hours} hours of acceptance"
+            if c.paid:
+                due = f"Receipt   /   {ROLL.reward} crowns"
+            elif c.deadline is not None and t.hour > c.deadline:
                 due = f"Due day {1 + c.deadline // 24} at {c.deadline % 24:02}:00"
             details = [
                 "Issuer   /   Dunmere",

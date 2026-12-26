@@ -631,3 +631,7 @@ Ran main.run in isolated SDL dummy subprocesses at 800x450 and 1280x720. Scaled 
 ## 2026-12-26 - CAM-06 multi-item market checkout
 
 Market > Trade several goods opens a buy or sell basket at town and road stalls. Click or Right adds, right-click or Left removes, Back discards. The projected balance and load use the same validation as confirmation. Tested cancellation, stale balance rejection, double confirmation, snapshot round trip and loss on immediate resale at both markets. Existing stock, merchant, pack and price rejection cases passed. Inspected 800x450 market and purchase frames. Campaign selection 98 passed locally and 98 in the review copy. Ruff and pip check passed. Next audit contract journal acceptance and deadlines.
+
+## 2026-12-26 - CAM-07 overnight cutoff and journal
+
+Dunmere previews the exact delivery day and hour before accepting. The active journal identifies the final hour. Bounty road and fee text now read the target patrol. Tested acceptance at 21:00, arrival and reload at 05:00 versus 06:00 next day, repeated turn-in and two further reloads. Only the on-time branch paid once. Inspected contract and journal at 800x450. Campaign selection 100 passed locally and 100 in review. Ruff and pip check passed. Live prisoner alternative still needs a capture outcome. Next independent check is camp cost preview across dawn.

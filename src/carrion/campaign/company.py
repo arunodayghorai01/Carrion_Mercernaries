@@ -541,10 +541,13 @@ class Company:
                 "returned": "Expired / Parcel returned without fee",
             }[self.parcel_end]
         if self.deadline is None:
-            return "Offered / Collect in Dunmere"
+            return f"Collect in Dunmere / Deliver within {ROLL.hours}h"
         if trip.hour > self.deadline:
             return "Expired / Return to Dunmere without fee"
-        return f"Active / {self.deadline - trip.hour}h left"
+        day, hour = divmod(self.deadline, 24)
+        remaining = self.deadline - trip.hour
+        status = f"{remaining}h left" if remaining else "Final hour"
+        return f"{status} / Due day {day + 1} at {hour:02}:00"
 
     def decline(self, trip: Journey) -> str:
         if trip.stops or trip.town != 0 or self.parcel_end:
@@ -575,7 +578,7 @@ class Company:
             if self.load >= CAPACITY:
                 return "Make room for the sealed parcel"
             self.roll.accept(trip.hour)
-            return "Parcel collected. Reach Greyford in 8 hours."
+            return f"Parcel collected. Reach Greyford in {ROLL.hours} hours."
         if self.deadline is not None:
             if trip.hour > self.deadline:
                 if trip.town == 0:

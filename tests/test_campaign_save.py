@@ -1196,3 +1196,33 @@ def test_continue_after_field_evasion_preserves_payroll_and_halt(tmp_path, monke
         assert not resumed.patrols.contact
         assert resumed.snapshot().encode() == b.snapshot().encode()
         assert resumed.march.ticks == 11 and not resumed.march.path
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_overnight_journal_cutoff_and_repeated_turn_in(late):
+    a = Atlas()
+    t, c = a.trip, a.company
+    t.hour = 21
+    c.settle(t)
+    press(a, pg.K_t, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
+    assert c.deadline == 29 and "day 2 at 05:00" in c.journal(t)
+    press(a, pg.K_ESCAPE, pg.K_ESCAPE)
+    assert t.depart(1)
+    while t.stops:
+        t.tick()
+    t.hour = 29 + int(late)
+    c.settle(t)
+    a.restore(decode(a.snapshot().encode()), False)
+    t, c = a.trip, a.company
+    before = t.gold
+    assert c.journal(t).startswith("Expired" if late else "Final hour")
+    press(a, pg.K_t, pg.K_DOWN, pg.K_RETURN)
+    assert a.visit.page == "job"
+    assert bool(a.visit.options()) == (not late)
+    press(a, pg.K_RETURN, pg.K_RETURN)
+    assert c.load == int(late)
+    assert t.gold == before + (0 if late else 24)
+    for _ in range(2):
+        state = decode(a.snapshot().encode())
+        state.company.parcel(state.trip)
+        assert state == a.snapshot()
