@@ -1175,3 +1175,24 @@ def test_first_watch_raid_costs_no_materials_and_town_is_safe():
     b.trip.hour = 24
     b.company.rest(b.trip)
     assert b.trip.hour == 30 and b.trip.food == 34 and not b.patrols.contact
+
+
+def test_continue_after_field_evasion_preserves_payroll_and_halt(tmp_path, monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas(persist=True)
+    a.company.hire(a.trip, "ines")
+    a.trip.hour = 24
+    a.march = March(GANGS[0].location(29), [], ticks=11)
+    press(a, pg.K_t, pg.K_RETURN)
+    b = Atlas(persist=True)
+    assert b.resume_latest() and b.patrols.contact == GANGS[0]
+    press(b, pg.K_e)
+    b.update(0)
+    assert (b.trip.hour, b.trip.gold, b.trip.food) == (32, 86, 35)
+    for _ in range(2):
+        resumed = Atlas(persist=True)
+        assert resumed.resume_latest()
+        resumed.update(0)
+        assert not resumed.patrols.contact
+        assert resumed.snapshot().encode() == b.snapshot().encode()
+        assert resumed.march.ticks == 11 and not resumed.march.path

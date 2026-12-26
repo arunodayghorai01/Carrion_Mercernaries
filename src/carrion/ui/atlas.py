@@ -256,6 +256,7 @@ class Atlas:
                 self.fight = bool(self.company.available)
             elif k == pg.K_e or (click and pg.Rect(493, 376, 205, 48).collidepoint(pos)):
                 self.notice = self.patrols.resolve(t, "Evade")
+                self.checkpoint()
             return k == pg.K_ESCAPE
         if self.picker:
             loaded = self.picker.handle(e, pos, self.snapshot())

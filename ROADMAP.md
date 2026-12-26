@@ -201,3 +201,7 @@ src/carrion/campaign/company.py and ui/town.py project watch-start herbs, linen 
 ## 2026-12-26 - CAM-08 halted field camp
 
 src/carrion/campaign/bandits.py and ui/{atlas,town}.py offer T at a cross-country halt. Provisional hourly patrol checks interrupt an unguarded watch. Assigned guards conceal camp. Fight and Evade remain manual. Only completed watches spend supplies or treat injuries, with no free field recovery. Existing contact saves need no schema change. tests/test_campaign_save.py checks first and second watch raids, safe town, guard protection, evasion, reload and one battle payout. 93 local and 88 isolated focused tests passed, Ruff and pip check passed. Inspected accelerated main.py warning and encounter at 800x450. Next audit saved travel and interruption boundaries. Physical display, full suite and WASM pending.
+
+## 2026-12-26 - CAM-01 save after evasion
+
+Reproduced desktop Continue restoring the Bridge Wolves after evading a field raid. src/carrion/ui/atlas.py now checkpoints after Evade. tests/test_campaign_save.py loads the raid, evades through dawn and resumes twice with 86 crowns, 35 rations, 11 movement ticks and no active encounter. 94 local and 89 isolated focused tests passed, Ruff and pip check passed. No UI layout change. Next verify field interruptions through browser persistence. Full suite, physical device and WASM remain open.
