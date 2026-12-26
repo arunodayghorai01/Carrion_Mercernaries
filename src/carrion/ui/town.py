@@ -14,6 +14,7 @@ from carrion.campaign.company import (
     PASS_COST,
     PRICES,
     PURSUIT_HOURS,
+    RELIEF_LOAD,
     REPORTS,
     RESTITUTION_PER_POINT,
     RULERS,
@@ -455,6 +456,9 @@ class Visit:
         if p == "town":
             if c.rival_phase:
                 lines[1] = REPORTS[c.rival_phase]
+                if c.rival_phase == 1:
+                    need = max(0, RELIEF_LOAD - c.relief_stock)
+                    lines[1] = f"Greyford siege   /   Sell {need} more linen there" if need else "Greyford supplied. Await relief."
             if c.restitution(t):
                 lines[1] = {
                     "permit": "Permit valid. Warrant remains.",

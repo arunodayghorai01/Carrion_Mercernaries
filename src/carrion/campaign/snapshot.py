@@ -22,7 +22,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 17, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 18, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -113,11 +113,15 @@ def company(data: dict, hour: int, cleared: bool) -> Company:
         check(town in TOWN_IDS and isinstance(entry, list) and len(entry) == 2)
         check(number(entry[0]) > 0 and entry[1] in RULERS)
     number(c.rival_start)
-    number(c.rival_phase, 3)
+    number(c.rival_phase, 4)
     check(isinstance(c.passage, dict))
     for town, status in c.passage.items():
         check(town in TOWN_IDS and c.heat[TOWN_IDS.index(town)] > 0)
         check(status in ("permit", "pursued"))
+    check(isinstance(c.residents, dict) and c.residents.keys() == Company().residents.keys())
+    for visits in c.residents.values():
+        number(visits)
+    check(type(c.relief_stock) is int and abs(c.relief_stock) <= 10**9)
     number(c.battles)
     c.contracts = restore(data["contracts"], hour, cleared, c.battles)
     number(c.trade_revision)
@@ -172,6 +176,10 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 17:
+            for field in ["residents","relief_stock"]:
+                check(field not in data["company"])
+                data["company"][field] = getattr(Company(), field)
         if type(data["schema"]) is int and 1 <= data["schema"] <= 16:
             for field in ["passage"]:
                 check(field not in data["company"])
@@ -280,6 +288,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 16
         if type(data["schema"]) is int and data["schema"] == 16:
             data["schema"] = 17
+        if type(data["schema"]) is int and data["schema"] == 17:
+            data["schema"] = 18
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

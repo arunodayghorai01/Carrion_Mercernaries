@@ -155,3 +155,7 @@ src/carrion/campaign/{company,snapshot}.py and ui/town.py run one provisional ri
 ## 2026-12-26 - CAM-10 local passage and pursuit
 
 src/carrion/campaign/{company,snapshot}.py and ui/{town,atlas}.py offer a provisional 3-crown local permit or a one-time 2h pursuit on departure per warrant. Only restitution removes heat. Schema 17 saves passage status. tests/test_campaign_save.py and test_encounter.py cover road and cross-country resumes, jurisdiction, permit replay and payment. 81 focused local and 76 isolated tests passed, Ruff and pip check passed. Fixed stale permit warning found at 800x450 and replayed main.py theft through payment. Full suite, physical display and WASM pending. Next standing discounts, resident persistence and rival reports on map. Death, succession and final art decisions deferred.
+
+## 2026-12-26 - CAM-12 merchant records and player relief
+
+src/carrion/campaign/{company,snapshot}.py and ui/{atlas,town}.py add schema 18 merchant IDs with trade counts, a provisional map pennant and a siege response. Net sales of two linen to Greyford before capture repel the rival and grant local and guild standing once. tests/test_campaign_save.py and test_encounter.py cover buyback, both outcomes, preservation and reload. 83 local and 78 isolated focused tests passed, Ruff and pip check passed. Moved the pennant clear of the wagon after main.py inspection at 800x450. Residents limited to two merchants. Next discounts and travel speed parity. Physical display, audio, full suite and WASM pending.

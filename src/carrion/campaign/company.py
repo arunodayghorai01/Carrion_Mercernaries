@@ -88,6 +88,8 @@ CAPACITY = 20
 PATROL_DELAY_HOURS = 72
 RESTITUTION_PER_POINT = 10
 GUILD_LOSS = 1
+MERCHANTS = ("dunmere-merchant", "greyford-merchant")
+RELIEF_LOAD = 2
 PASS_COST = 3
 PURSUIT_HOURS = 2
 RIVAL_START = 222
@@ -98,6 +100,7 @@ REPORTS = (
     "Rivals contest the Greyford road.",
     "Rivals hold Greyford. Linen delayed.",
     "Greyford council restored. Siege lifted.",
+    "Relief arrived. Rivals left Greyford.",
 )
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 RULERS = {"local": "Town council", "rival": "Rival company"}
@@ -145,6 +148,8 @@ class Company:
     rival_start: int = RIVAL_START
     rival_phase: int = 0
     passage: dict[str, str] = field(default_factory=dict)
+    residents: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MERCHANTS, 0))
+    relief_stock: int = 0
     control: dict[str, list] = field(default_factory=dict)
     rescues: dict[str, int] = field(default_factory=dict)
     missed_pay: dict[str, int] = field(default_factory=dict)
@@ -336,8 +341,17 @@ class Company:
         if self.rival_phase == 0 and hour >= self.rival_start:
             lane = self.supply["Linen"]
             lane.advance(self.rival_start - 1, self.stalls, "Linen")
-            lane.closed_until = max(lane.closed_until, relief)
+            lane.closed_until = max(lane.closed_until, capture)
             self.rival_phase = 1
+        if self.rival_phase == 1 and hour >= capture:
+            if self.relief_stock >= RELIEF_LOAD and self.ruler(1) == "local":
+                self.rival_phase = 4
+                self.standing[1] += 1
+                self.reputation["guild"] = self.reputation.get("guild", 0) + 1
+                self.trade_revision += 1
+                return
+            lane = self.supply["Linen"]
+            lane.closed_until = max(lane.closed_until, relief)
         for phase, at, ruler in ((1, capture, "rival"), (2, relief, "local")):
             if self.rival_phase == phase and hour >= at:
                 revision = self.control.get("greyford", [0])[0]
@@ -468,6 +482,11 @@ class Company:
                     self.supply[k].sold_to_company += n
                 else:
                     self.supply[k].bought_from_company += n
+        if town in (0, 1):
+            self.residents[MERCHANTS[town]] += 1
+            if town == 1 and self.rival_phase == 1:
+                n = cart.get("Linen", 0)
+                self.relief_stock += -n if buy else n
         trip.gold -= total
         self.cash[town] += total
         self.trade_revision += 1

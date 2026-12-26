@@ -386,7 +386,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
@@ -458,7 +458,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
-        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
+        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
             old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
@@ -570,7 +570,7 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
         data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
@@ -691,7 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
         data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
@@ -1015,3 +1015,32 @@ def test_cross_country_guard_delay_survives_resume():
         a.restore(decode(a.snapshot().encode()), False)
         assert a.trip.hour == 10
         assert a.company.passage == {"dunmere": "pursued"}
+
+
+@pytest.mark.parametrize("buy_back", [True, False])
+def test_relief_or_occupation_preserves_merchants(buy_back):
+    a = Atlas()
+    t, c = a.trip, a.company
+    t.hour = 222
+    c.settle(t)
+    assert "complete" in c.trade(t, "Linen", 2, buy=True)
+    assert t.depart(1)
+    while t.stops:
+        a.patrols.tick(t)
+    c.settle(t)
+    assert "complete" in c.trade(t, "Linen", 2, buy=False)
+    if buy_back:
+        assert "complete" in c.trade(t, "Linen", 1, buy=True)
+    residents = {"dunmere-merchant": 1, "greyford-merchant": 1 + int(buy_back)}
+    for _ in range(3):
+        a.restore(decode(a.snapshot().encode()), False)
+        t, c = a.trip, a.company
+        t.hour = 246
+        c.settle(t)
+        assert c.residents == residents
+        assert c.rival_phase == (2 if buy_back else 4)
+        assert c.ruler(1) == ("rival" if buy_back else "local")
+        assert c.standing[1] == c.reputation.get("guild", 0) == int(not buy_back)
+    t.hour = 294
+    c.settle(t)
+    assert c.residents == residents and c.ruler(1) == "local"

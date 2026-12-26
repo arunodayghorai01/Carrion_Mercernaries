@@ -46,7 +46,7 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 17
+    assert json.loads(saved)["schema"] == 18
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved
@@ -134,7 +134,7 @@ def test_gear_swap_withdrawal_and_legacy_upgrade():
     old["company"].pop("camp")
     old["company"].pop("duties")
     old["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
         old["company"].pop(key)
     old["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     old["company"]["cash"].pop()
@@ -173,7 +173,7 @@ def test_order_reserves_recovery_and_board():
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()

@@ -533,6 +533,17 @@ class Atlas:
             pg.draw.circle(s, GOLD, spot, 9, 3)
         for i, town in enumerate(XY):
             x, y = self.screen_point(town)
+            if i == 1 and self.company.rival_phase:
+                phase_id = self.company.rival_phase
+                color = "#b44838" if phase_id == 2 else GOLD if phase_id == 1 else "#35826a"
+                pole = int(x - 68), int(y + 5)
+                px, py = pole
+                pg.draw.line(s, PAPER, pole, (px, py - 37), 2)
+                flag = [(px, py - 36), (px + 32, py - 36), (px + 24, py - 26),
+                        (px + 32, py - 16), (px, py - 16)]
+                pg.draw.polygon(s, color, flag)
+                pg.draw.polygon(s, PAPER, flag, 1)
+                label(s, ("", "!", "R", "C", "C")[phase_id], px + 12, py - 26, 16, PAPER if phase_id != 1 else INK)
             rect = pg.Rect(x - 64, y + 12, 128, 29)
             pg.draw.rect(s, INK, rect, 0, 5)
             pg.draw.rect(
