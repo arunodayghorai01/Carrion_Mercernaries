@@ -495,7 +495,9 @@ class Visit:
             lines = [
                 f"Merchant purse   /   {c.cash[self.market]} crowns"
                 + (f"   /   Free load {c.trader_room}" if self.road else ""),
-                f"Pack   {c.load}/{CAPACITY}    /    Select goods to trade",
+                f"Pack   {c.load}/{CAPACITY}    /    "
+                + (f"Guild discount {c.discount(self.market)} per unit"
+                   if c.discount(self.market) else "Select goods to trade"),
             ]
             if p in PRICES:
                 lines = [

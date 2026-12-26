@@ -159,3 +159,9 @@ src/carrion/campaign/{company,snapshot}.py and ui/{town,atlas}.py offer a provis
 ## 2026-12-26 - CAM-12 merchant records and player relief
 
 src/carrion/campaign/{company,snapshot}.py and ui/{atlas,town}.py add schema 18 merchant IDs with trade counts, a provisional map pennant and a siege response. Net sales of two linen to Greyford before capture repel the rival and grant local and guild standing once. tests/test_campaign_save.py and test_encounter.py cover buyback, both outcomes, preservation and reload. 83 local and 78 isolated focused tests passed, Ruff and pip check passed. Moved the pennant clear of the wagon after main.py inspection at 800x450. Residents limited to two merchants. Next discounts and travel speed parity. Physical display, audio, full suite and WASM pending.
+
+## 2026-12-26 - CAM-10 standing discounts and CAM-02 speed parity
+
+src/carrion/campaign/company.py and ui/town.py offer one crown off with positive guild and local standing and no local warrant. tests/test_campaign_save.py checks stale quotes, same-stall loss, reload and one identical 1x/4x journey including Bridge Wolves at hour 17. 85 local and 80 isolated focused tests passed, Ruff and pip check passed. Inspected accelerated main.py discount at 800x450. Separately 24 local lifecycle, orders and combat audio tests passed with dummy drivers.
+
+Reviewed CAM-01 through CAM-12, ROADMAP, docs/BATTLE_BASELINE and FUTURE_FEATURES. Further acceptance work includes CAM-02 concealment, CAM-03 return selection, CAM-04 hiring capacity, CAM-08 raids and CAM-11 relationships. A5 visible performance, pointer and listening checks, full suite and WASM remain open. Permanent death, succession and final art remain gated.

@@ -90,6 +90,7 @@ RESTITUTION_PER_POINT = 10
 GUILD_LOSS = 1
 MERCHANTS = ("dunmere-merchant", "greyford-merchant")
 RELIEF_LOAD = 2
+STANDING_DISCOUNT = 1
 PASS_COST = 3
 PURSUIT_HOURS = 2
 RIVAL_START = 222
@@ -405,11 +406,17 @@ class Company:
             return 0
         return max(0, TARGET // 2 - self.stalls[town][item])
 
+    def discount(self, town: int) -> int:
+        if town not in (0, 1) or self.heat[town] or self.standing[town] <= 0:
+            return 0
+        return STANDING_DISCOUNT if self.reputation.get("guild", 0) > 0 else 0
+
     def price(self, item: str, town: int) -> tuple[int, int]:
         ask, bid = prices_at(item, town)
         missing = self.shortage(item, town)
         # Never offer more than the lowest same-shop ask minus one crown.
-        return ask + min(missing, ask // 2), min(ask - 1, bid + missing)
+        minimum = max(bid + 1, ask - self.discount(town))
+        return minimum + min(missing, ask // 2), min(minimum - 1, bid + missing)
 
     def quote(self, trip: Journey) -> Quote:
         town = market_id(trip)

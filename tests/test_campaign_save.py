@@ -1044,3 +1044,44 @@ def test_relief_or_occupation_preserves_merchants(buy_back):
     t.hour = 294
     c.settle(t)
     assert c.residents == residents and c.ruler(1) == "local"
+
+
+def test_local_relief_discount_invalidates_quotes_and_cannot_mint_gold():
+    a = Atlas()
+    t, c = a.trip, a.company
+    t.town = 1
+    old = c.quote(t)
+    c.standing[1] = 1
+    assert c.discount(1) == 0
+    c.reputation["guild"] = 1
+    assert c.discount(0) == c.discount(2) == 0
+    assert c.price("Linen", 1) == (8, 7)
+    before = a.snapshot().encode()
+    c.trade(t, "Linen", 1, buy=True, quote=old)
+    assert a.snapshot().encode() == before
+    assert "complete" in c.trade(t, "Linen", 8, buy=True)
+    assert "complete" in c.trade(t, "Linen", 8, buy=False)
+    assert t.gold == 112
+    assert decode(a.snapshot().encode()).company.discount(1) == 1
+    c.report_theft(t, "merchant")
+    assert c.discount(1) == 0
+
+
+def test_same_orders_at_normal_and_fast_speed():
+    def travel(speed):
+        a = Atlas()
+        assert a.trip.depart(3)
+        a.speed = speed
+        contacts = []
+        for _ in range(80):
+            a.update(0.25)
+            if a.patrols.contact:
+                contacts.append((a.patrols.contact.name, a.trip.hour))
+                press(a, pg.K_e)
+                a.speed = speed
+            if not a.trip.stops:
+                break
+        assert contacts == [("Bridge Wolves", 17)] and a.trip.town == 3
+        return a.snapshot().encode()
+
+    assert travel(1) == travel(4)
