@@ -245,3 +245,7 @@ Seed 1 Greenfields 6v8 reached the pursuit choice in standard and tactical rules
 ## 2026-12-26 - CAM-03 numbered service navigation
 
 Number keys open town services only. Repeated digits do not confirm purchases or decisions. Escape restores service, item, roster and duty focus. Fixed a refusal-cancellation regression by retaining the default confirmation return behavior. Checked every listed service at all six towns, no elapsed time, unchanged snapshots and no re-entry. Inspected at 1280x720 and 800x450. Campaign and desktop selection 113 passed in each copy. Ruff and pip check passed. Next audit CAM-04 recruit comparisons.
+
+## 2026-12-26 - CAM-04 recruit comparisons and pay forecast
+
+Use Left and Right or the comparison button at the Black Reed to inspect current equipment, role, recovery, loyalty and daily wage against a candidate. The offer shows the next payroll, remaining funds and shield restriction, with an equipment shortcut after hire. Compared Beric with recovering reserve Ines and confirmed the 24 crown charge once, 10 due, 56 projected balance. Inspected at 1280x720 and 800x450. Campaign and desktop selection 114 passed in each copy. Ruff and pip check passed. No new traits or art assigned. Next check two-handed swaps and shield ownership previews.

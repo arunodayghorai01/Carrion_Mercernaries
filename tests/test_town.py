@@ -377,3 +377,29 @@ def test_numbered_services_pause_and_restore_selection():
     assert (a.visit.page, a.visit.index) == ("duties", 1)
     press(pg.K_ESCAPE)
     assert a.visit.options()[a.visit.index][0] == "shift:1"
+
+
+def test_recruit_comparison_and_equipment_handoff(monkeypatch):
+    from carrion.ui import town
+
+    def press(*keys):
+        for key in keys:
+            a.handle(pg.event.Event(pg.KEYDOWN, key=key), (0, 0))
+
+    a = Atlas()
+    t, c = a.trip, a.company
+    c.hire(t, "ines")
+    c.assign("ines", None)
+    c.recovering.append("ines")
+    before = a.snapshot().encode()
+    press(pg.K_t, pg.K_1, pg.K_RETURN, pg.K_LEFT)
+    labels = []
+    monkeypatch.setattr(town, "text", lambda surface, value, *args: labels.append(value))
+    a.visit.draw(pg.Surface((1280, 720)), pg.Surface((754, 648)))
+    assert "Ines Vale   /   Reserve" in labels
+    assert "Recovering   /   Loyalty +0   /   Daily wage 4" in labels
+    assert "Day 2 payroll   /   10 crowns   /   56 left" in labels
+    assert a.snapshot().encode() == before
+    press(pg.K_RETURN, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN)
+    assert a.visit.page == "kit" and a.visit.selected == "beric"
+    assert t.gold == 66 and c.wages == 10 and c.kit("beric")[2] == "None"

@@ -33,6 +33,7 @@ from carrion.campaign.contracts import ROLL, SASH
 from carrion.campaign.snapshot import GANG_IDS
 from carrion.campaign.supply import ORIGINS
 from carrion.campaign.travel import TOWNS, Journey
+from carrion.combat.gear import DEFAULTS
 
 ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
 GOLD, PAPER, INK = "#e6bb75", "#f2e5cd", "#191b1b"
@@ -143,6 +144,7 @@ class Visit:
         self.notice = ""
         self.qty = 1
         self.selected = ""
+        self.compare_index = 0
         self.cart: dict[str, int] = {}
         self.quote: Quote | None = None
 
@@ -243,9 +245,15 @@ class Visit:
                 for k in c.hiring_pool
             ]
         if p in CANDIDATES:
-            if not c.openings or p in c.hired:
-                return []
-            return [("hire", "Hire   /   " + CANDIDATES[p].name)]
+            recruit = CANDIDATES[p]
+            if p in c.hired:
+                return [("joined", "Hired"), ("equip_hire", "Manage equipment")]
+            label = "Hire   /   " + recruit.name
+            if not c.openings:
+                label = "Roster full"
+            elif t.gold < recruit.fee:
+                label = f"Need {recruit.fee - t.gold} more crowns"
+            return [("hire", label), ("compare", "Compare with next member   [Right]")]
         if p == "market":
             return [
                 (
@@ -422,6 +430,9 @@ class Visit:
         opts = self.options()
         if not opts:
             return False
+        if p in CANDIDATES and p not in c.hired and key in (pg.K_LEFT, pg.K_RIGHT):
+            self.compare_index = (self.compare_index + (1 if key == pg.K_RIGHT else -1)) % len(c.members)
+            return False
         if p == "town" and key is not None and pg.K_1 <= key <= pg.K_9:
             if key - pg.K_1 >= len(opts):
                 return False
@@ -513,6 +524,12 @@ class Visit:
         elif action.startswith("item:"):
             self.notice = c.equip(self.selected, action[5:])
             self.page, self.index = "kit", 0
+        elif action == "compare":
+            self.compare_index = (self.compare_index + 1) % len(c.members)
+        elif action == "joined":
+            return False
+        elif action == "equip_hire":
+            self.selected, self.page, self.index = p, "kit", 0
         elif action == "hire":
             self.notice = c.hire(t, p)
         elif action in ("accept", "end_bounty"):
@@ -759,13 +776,24 @@ class Visit:
             label = f"{i + 1}.  {name}" if p == "town" else name
             button(s, row(i), label, i == self.index)
         if p in CANDIDATES:
-            text(s, "FIELD KIT", 804, 342, 16, GOLD)
-            pg.draw.line(s, "#806744", (804, 372), (1229, 372))
-            kit = (
-                ("Spear", "Wooden shield", "Gambeson") if p == "ines" else ("Bow", "Leather armour")
-            )
-            for i, item in enumerate(kit):
-                text(s, item, 804, 392 + i * 41)
+            joined = p in c.hired
+            weapon, suit, shield = c.kit(p) if joined else DEFAULTS[r.kind]
+            offhand = "Two hands / no shield" if weapon in ("Claymore", "Bow") else f"Shield {shield}"
+            text(s, f"{weapon}   /   {suit}   /   {offhand}", 804, 349, 18, GOLD)
+            pay = c.dawn_payroll(t) + (0 if joined else r.wage)
+            remaining = t.gold - (0 if joined else r.fee) - pay
+            result = f"{remaining} left" if remaining >= 0 else f"short by {-remaining}"
+            text(s, f"Day {1 + c.next_pay // 24} payroll   /   {pay} crowns   /   {result}", 804, 381, 18)
+            if not joined:
+                text(s, "Fit for duty   /   Starting loyalty +0", 804, 411, 18)
+                other = c.members[self.compare_index]
+                status = "Reserve" if other in c.reserves else "Formation"
+                text(s, f"{member_name(other)}   /   {status}", 804, 460, 19, GOLD)
+                weapon, suit, shield = c.kit(other)
+                text(s, f"{weapon}   /   {suit}   /   Shield {shield}", 804, 492, 18)
+                health = "Recovering" if other in c.recovering else "Fit"
+                wage = CANDIDATES[other].wage if other in CANDIDATES else 0
+                text(s, f"{health}   /   Loyalty {c.loyalty(other):+d}   /   Daily wage {wage}", 804, 524, 18)
         if p in PRICES:
             ask, bid = c.price(p, self.market)
             maximum, sale = c.limits(t, p)
