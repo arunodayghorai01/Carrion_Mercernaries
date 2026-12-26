@@ -1615,3 +1615,40 @@ def test_escort_cancellation_and_no_shortcut(accept):
     assert saved.company.escort.branch == ("abandoned" if accept else "refused")
     assert saved.company.escort_action(saved.trip, "accept") == "Unavailable"
     assert saved.trip.gold == 120
+
+
+def test_resume_town_changes_without_rotating_for_browsing(tmp_path, monkeypatch):
+    from carrion.campaign import desktop_save
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas(persist=True)
+    saved = []
+    original = desktop_save.autosave
+
+    def record(path, snapshot, campaign):
+        saved.append(snapshot.encode())
+        original(path, snapshot, campaign)
+
+    monkeypatch.setattr(desktop_save, "autosave", record)
+
+    def confirm(count):
+        other = Atlas(persist=True)
+        assert other.resume_latest() and other.visit is None
+        assert other.snapshot() == a.snapshot()
+        assert len(saved) == count
+
+    press(a, pg.K_t, pg.K_1, pg.K_RETURN, pg.K_RIGHT, pg.K_LEFT)
+    assert not saved
+    press(a, pg.K_RETURN, pg.K_RETURN)
+    confirm(1)
+    press(a, pg.K_ESCAPE, pg.K_ESCAPE, pg.K_2, pg.K_RETURN, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN)
+    assert a.company.cargo["Linen"] == 1
+    confirm(2)
+    press(a, pg.K_ESCAPE, pg.K_ESCAPE, pg.K_4, pg.K_RETURN, pg.K_RETURN, pg.K_UP, pg.K_RETURN)
+    assert a.company.owners["ines:2"] == "stash"
+    confirm(3)
+    press(a, pg.K_ESCAPE, pg.K_ESCAPE, pg.K_5, pg.K_RETURN)
+    assert a.trip.hour == 30 and a.trip.gold == 81
+    confirm(4)
+    press(a, pg.K_ESCAPE, pg.K_t, pg.K_1, pg.K_ESCAPE, pg.K_ESCAPE)
+    confirm(4)

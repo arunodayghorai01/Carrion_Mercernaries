@@ -209,6 +209,8 @@ class Atlas:
             autosave(settings_path().with_name("blackwater.sqlite3"), self.snapshot(), CAMPAIGN)
         except (OSError, Error, ValueError):
             self.notice = "Autosave failed. Use F6 to retry."
+            if self.visit is not None:
+                self.visit.notice = "Autosave failed. Return to the map and use F6."
             self.speed = 0
             self.elapsed = 0
 
@@ -248,8 +250,11 @@ class Atlas:
         t = self.trip
         k = getattr(e, "key", None) if e.type == pg.KEYDOWN else None
         if self.visit is not None:
-            # Contract events are append-only. Browsing must not rotate automatic saves.
-            events = sum(len(job.events) for job in self.company.contracts.values())
+            # Only activation can commit a transaction. Ignore hover and navigation.
+            activating = k in (pg.K_RETURN, pg.K_KP_ENTER) or (
+                e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+            )
+            before = self.snapshot().encode() if activating and (self.persist or WEB) else None
             if self.visit.handle(e, pos):
                 changed = self.visit.camp_changed
                 if changed:
@@ -257,7 +262,7 @@ class Atlas:
                 self.visit = None
                 if changed:
                     self.checkpoint()
-            elif events != sum(len(job.events) for job in self.company.contracts.values()):
+            elif before is not None and before != self.snapshot().encode():
                 self.checkpoint()
             return False
         if self.patrols.contact:

@@ -269,3 +269,7 @@ Greyford offers an escort on the direct Highwatch road. The journal and encounte
 ## 2026-12-26 - SAVE-01 checkpoint contract decisions at the gameplay entry point
 
 Reproduced Continue reverting an escort payment to the earlier arrival. Atlas now checkpoints new contract events immediately. In main.run at 800x450 and 1280x720, travelled from Dunmere, accepted at Greyford, evaded the Hill Crows, resumed at hour 21, collected 15 at Highwatch and resumed with 135 crowns and the same receipt. Synthetic keyboard and elapsed time, isolated saves, no forced result. Browser bridge verified delivery payment, repeated restore and no rotation on browsing. Campaign and desktop selection 129 passed locally and 129 in review. Ruff and pip check passed. Next audit save boundaries for town equipment and trade.
+
+## 2026-12-26 - SAVE-01 committed town transactions and visible storage warnings
+
+Automatic saves now follow committed visit changes including hiring, market transactions, equipment swaps and completed rest. Compared snapshots on activation only. Verified desktop Continue after each change, stable rotation while browsing, and browser auto recovery after trade. Simulated storage failure on desktop and browser preserved the purchase in memory and warned on the active screen. 130 campaign and launch tests passed in each copy before adding both error cases. Then all eight browser-save tests passed in both copies. Ruff and pip check passed. Next inspect the remaining campaign menu and save-on-exit requirements.

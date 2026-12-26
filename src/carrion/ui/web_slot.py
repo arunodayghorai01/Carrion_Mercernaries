@@ -87,13 +87,18 @@ async def quickslot(atlas: "Atlas", action: str) -> None:
         else:
             await asyncio.wait_for(exchange(atlas, action), timeout=10)
     except Incompatible:
-        atlas.notice = "Unsupported save version"
+        error = "Unsupported save version"
     except TimeoutError:
-        atlas.notice = action + " timed out. Check the slot before retrying."
+        error = action + " timed out. Check the slot before retrying."
     except (ValueError, OSError):
-        atlas.notice = action + " failed. Check the file or browser storage."
+        error = action + " failed. Check the file or browser storage."
     except Exception:  # noqa: BLE001 - JS proxy errors vary by browser
-        atlas.notice = action + " failed. Check browser storage."
+        error = action + " failed. Check browser storage."
+    else:
+        return
+    atlas.notice = error
+    if atlas.visit is not None:
+        atlas.visit.notice = error
 
 
 async def flush(atlas: "Atlas") -> None:

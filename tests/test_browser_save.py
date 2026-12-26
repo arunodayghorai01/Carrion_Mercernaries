@@ -211,3 +211,40 @@ def test_browser_field_raid_and_evasion_recover_separately(monkeypatch):
         assert game.trip.gold == 144 and game.company.paid
         assert game.snapshot() == resumed.snapshot()
     assert len(slots["quick"]) == 1
+
+    trade = atlas.Atlas()
+    press(trade, pg.K_t, pg.K_2, pg.K_RETURN, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN)
+    assert len(slots["auto"]) == 5
+    game = atlas.Atlas()
+    press(game, pg.K_a, pg.K_y)
+    assert game.company.cargo["Linen"] == 1 and game.trip.gold == 115
+    assert game.snapshot() == trade.snapshot()
+
+
+@pytest.mark.parametrize("browser", [True, False])
+def test_town_save_failure_reaches_visible_notice(monkeypatch, tmp_path, browser):
+    import asyncio
+    import platform
+    from types import SimpleNamespace
+
+    import pygame as pg
+
+    from carrion.campaign import desktop_save
+    from carrion.ui import atlas, web_slot
+
+    def unavailable(*args, **kwargs):
+        raise OSError("Storage unavailable")
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(atlas, "WEB", browser)
+    monkeypatch.setattr(platform, "window", SimpleNamespace(eval=unavailable), raising=False)
+    monkeypatch.setattr(desktop_save, "autosave", unavailable)
+    game = atlas.Atlas(persist=not browser)
+    for key in (pg.K_t, pg.K_1, pg.K_RETURN, pg.K_RETURN):
+        game.handle(pg.event.Event(pg.KEYDOWN, key=key), (0, 0))
+        if browser:
+            asyncio.run(web_slot.flush(game))
+    assert "Autosave failed" in game.visit.notice
+    assert "Autosave failed" in game.notice
+    assert game.company.hired == ["ines"] and game.trip.gold == 90
+    assert not game.speed
