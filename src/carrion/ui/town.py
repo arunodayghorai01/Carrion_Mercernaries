@@ -134,6 +134,11 @@ class Visit:
                 (f"slot:{i}", f"{i + 1}. {member_name(key)}") for i, key in enumerate(c.formation)
             ]
         if p == "kit":
+            favor = c.pending_favor(self.selected)
+            extra = []
+            if favor:
+                medic = member_name(favor.split(":")[1])
+                extra.append(("favor:" + favor, f"Give {medic} 1 bandage   /   +1 loyalty"))
             return [
                 ("weapons", "Swap weapon"),
                 ("suits", "Swap armour"),
@@ -143,7 +148,7 @@ class Visit:
                     "reserve",
                     "Join formation" if self.selected in c.reserves else "Move to reserves",
                 ),
-            ]
+            ] + extra
         if p in ("weapons", "suits", "shields"):
             slot = ("weapons", "suits", "shields").index(p)
             return [
@@ -330,7 +335,11 @@ class Visit:
             return False
         action = opts[self.index][0]
         self.notice = ""
-        if action == "theft":
+        if action.startswith("favor:"):
+            done = c.repay_care(action[6:])
+            self.notice = "Favor returned. Loyalty +1" if done else "Need a bandage"
+            self.index = 0
+        elif action == "theft":
             self.quote = c.quote(t)
             self.page, self.index = "theft", 0
         elif action == "take":
@@ -511,6 +520,12 @@ class Visit:
                 if p != "kit"
                 else "Two-handed weapons stow shields.",
             ]
+            if p == "kit":
+                favor = c.pending_favor(self.selected)
+                if favor:
+                    lines[1] = "Treated by " + member_name(favor.split(":")[1])
+                elif c.loyalty(self.selected):
+                    lines[1] = f"Favors returned   /   Loyalty +{c.loyalty(self.selected)}"
         elif p == "party":
             title = "The company"
             lines = [

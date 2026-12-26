@@ -13,7 +13,7 @@ from .travel import ROADS, TOWNS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 12, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 13, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -83,6 +83,14 @@ def company(data: dict, hour: int, cleared: bool) -> Company:
     check(min(c.heat) >= 0 and isinstance(c.reputation, dict))
     for key, score in c.reputation.items():
         check(bool(key.strip()) and type(score) is int and abs(score) <= 10**9)
+    check(isinstance(c.care, dict))
+    members = set(FOUNDERS).union(c.hired)
+    for pair, event in c.care.items():
+        patient, medic = pair.split(":")
+        check(patient != medic and {patient, medic} <= members)
+        check(isinstance(event, list) and len(event) == 2)
+        number(event[0], hour)
+        check(type(event[1]) is bool)
     number(c.battles)
     c.contracts = restore(data["contracts"], hour, cleared, c.battles)
     number(c.trade_revision)
@@ -137,6 +145,9 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 12:
+            check("care" not in data["company"])
+            data["company"]["care"] = {}
         if type(data["schema"]) is int and 1 <= data["schema"] <= 11:
             defaults = Company()
             for key in ("standing", "heat", "reputation"):
@@ -214,6 +225,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 11
         if type(data["schema"]) is int and data["schema"] == 11:
             data["schema"] = 12
+        if type(data["schema"]) is int and data["schema"] == 12:
+            data["schema"] = 13
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

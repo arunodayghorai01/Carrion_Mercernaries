@@ -386,7 +386,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation"):
+    for key in ("standing", "heat", "reputation", "care"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
@@ -458,7 +458,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
-        for key in ("standing", "heat", "reputation"):
+        for key in ("standing", "heat", "reputation", "care"):
             old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
@@ -570,7 +570,7 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation"):
+    for key in ("standing", "heat", "reputation", "care"):
         data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
@@ -691,7 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation"):
+    for key in ("standing", "heat", "reputation", "care"):
         data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
@@ -868,3 +868,23 @@ def test_witnessed_theft_preview_and_replay():
     paid = a.snapshot().encode()
     assert c.take_herbs(t, quote) == "Offer expired"
     assert paid == a.snapshot().encode()
+
+
+def test_medic_memory_and_personal_favor_only_once():
+    a = Atlas()
+    c, t = a.company, a.trip
+    c.recovering.append("founder-3")
+    c.cargo["Bandages"] = 3
+    c.plan_watch(0, "Medic", "founder-1")
+    c.rest(t)
+    key = "founder-3:founder-1"
+    assert c.pending_favor("founder-3") == key
+    a.restore(decode(a.snapshot().encode()), False)
+    c, t = a.company, a.trip
+    c.end_watch(t, leave=True)
+    assert c.repay_care(key)
+    saved = decode(a.snapshot().encode())
+    assert not saved.company.repay_care(key)
+    assert saved.company.cargo["Bandages"] == 1
+    assert saved.company.loyalty("founder-3") == 1
+    assert saved.company.loyalty("founder-1") == 0

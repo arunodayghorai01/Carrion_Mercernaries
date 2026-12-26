@@ -129,6 +129,7 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    care: dict[str, list] = field(default_factory=dict)
     standing: list[int] = field(default_factory=lambda: [0] * len(TOWNS))
     reputation: dict[str, int] = field(default_factory=dict)
     heat: list[int] = field(default_factory=lambda: [0] * len(TOWNS))
@@ -500,7 +501,7 @@ class Company:
         herbs = min(self.cargo["Herbs"], sum("Cook" in roles for roles in remaining))
         return len(remaining) - herbs, herbs
 
-    def _complete_watch(self, trip: Journey, index: int) -> None:
+    def _complete_watch(self, trip: Journey, index: int, completed: int) -> None:
         roles = self.duties[index]
         # Use only stock present at the start of this watch.
         if "Cook" in roles and self.cargo["Herbs"]:
@@ -509,10 +510,28 @@ class Company:
             trip.food -= 1
         if "Medic" in roles and self.cargo["Bandages"] and self.recovering:
             self.cargo["Bandages"] -= 1
-            self.recovering.pop(0)
+            patient = self.recovering.pop(0)
+            pair = patient + ":" + roles["Medic"]
+            self.care.setdefault(pair, [completed, False])
         if "Craft" in roles and self.cargo["Linen"]:
             self.cargo["Linen"] -= 1
             self.cargo["Bandages"] += 1
+
+    def loyalty(self, patient: str) -> int:
+        return sum(done for pair, (_, done) in self.care.items() if pair.startswith(patient + ":"))
+
+    def pending_favor(self, patient: str) -> str:
+        return next(
+            (k for k in sorted(self.care) if k.startswith(patient + ":") and not self.care[k][1]),
+            "",
+        )
+
+    def repay_care(self, pair: str) -> bool:
+        if pair not in self.care or self.care[pair][1] or not self.cargo["Bandages"]:
+            return False
+        self.cargo["Bandages"] -= 1
+        self.care[pair][1] = True
+        return True
 
     def dawn_payroll(self, trip: Journey) -> int:
         dawn = trip.hour + ((6 - trip.hour) % 24 or 24)
@@ -530,7 +549,7 @@ class Company:
         self.check_duties(self.duties)
         self.camp = {"town": trip.town, "start": trip.hour, "dawn": trip.hour + hours}
         trip.hour += hours // 2 + 1
-        self._complete_watch(trip, 0)
+        self._complete_watch(trip, 0, trip.hour - 1)
         if self.shortfall(trip):
             return "Pay dispute. Press T to review wages."
         return "Second watch paused. Press T to resume or leave."
@@ -547,7 +566,7 @@ class Company:
         self.check_duties(self.duties)
         trip.hour = self.camp["dawn"]
         self.camp = None
-        self._complete_watch(trip, 1)
+        self._complete_watch(trip, 1, trip.hour)
         self.duties = [{}, {}]
         return self.finish_rest(trip)
 
@@ -561,8 +580,9 @@ class Company:
             return "Clear duties or allow at least three hours"
         if self.shortfall(trip) and ((6 - trip.hour) % 24 or 24) >= 3:
             return self.start_watch(trip)
-        self._complete_watch(trip, 0)
-        self._complete_watch(trip, 1)
+        hours = (6 - trip.hour) % 24 or 24
+        self._complete_watch(trip, 0, trip.hour + hours // 2)
+        self._complete_watch(trip, 1, trip.hour + hours)
         self.duties = [{}, {}]
         trip.hour += (6 - trip.hour) % 24 or 24
         return self.finish_rest(trip)

@@ -151,3 +151,7 @@ src/carrion/campaign/{company,snapshot}.py and ui/town.py separate town standing
 ## 2026-12-26 - CAM-10 witnessed market theft
 
 src/carrion/campaign/company.py and ui/town.py offer a provisional guild merchant encounter in Dunmere and Greyford. Inspect before choosing. Taking one herb changes real stock, town standing, local heat and guild reputation. tests/test_campaign_save.py checks preview, transfer, sale, reload, payment and stale replay. 74 focused local and 69 isolated tests passed. Ruff passed after import sorting and targeted retest, pip check passed. Inspected main.py at 800x450 through theft and local payment. Full suite, physical display and WASM pending. Next shared histories. Pursuit and permits remain open.
+
+## 2026-12-26 - CAM-11 first shared treatment and personal favor
+
+src/carrion/campaign/{company,snapshot}.py and ui/town.py record first completed treatment per patient and medic pair in schema 13. The patient can return one bandage for a provisional loyalty point once. tests/test_campaign_save.py and test_encounter.py cover replay, legacy defaults and interrupted versus continuous watch timing. Fixed the initial timestamp mismatch by recording watch boundaries. 75 focused local and 70 isolated tests passed, Ruff and pip check passed. Inspected main.py roster favor and result at 800x450 with seeded memory. Full suite, hardware and WASM pending. Next connect rescues and unpaid wages to relationships. Permanent death and succession remain undecided.
