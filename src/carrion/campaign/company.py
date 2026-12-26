@@ -20,6 +20,8 @@ class Recruit:
 # These IDs belong to the company for its lifetime, independent of combat slots.
 FOUNDERS = {"founder-1": "Swordsman", "founder-2": "Spearman", "founder-3": "Archer"}
 
+ROSTER_LIMIT = 5  # Provisional founding company, including reserves and wounded.
+
 CANDIDATES = {
     "ines": Recruit("Ines Vale", "Spearman", 30, 4, "Former ferry guard"),
     "beric": Recruit("Beric Fenward", "Archer", 24, 6, "Former gamekeeper"),
@@ -383,9 +385,19 @@ class Company:
                 for key in self.hired:
                     self.missed_pay.setdefault(key, max(0, self.next_pay - 24))
 
+    @property
+    def openings(self) -> int:
+        return max(0, ROSTER_LIMIT - len(FOUNDERS) - len(self.hired))
+
+    @property
+    def hiring_pool(self) -> tuple[str, ...]:
+        return tuple(key for key in CANDIDATES if key not in self.hired)
+
     def hire(self, trip: Journey, key: str) -> str:
         if trip.stops or trip.town != 0 or key not in CANDIDATES or key in self.hired:
             return "Recruit unavailable"
+        if not self.openings:
+            return "Roster full"
         recruit = CANDIDATES[key]
         if trip.gold < recruit.fee:
             return "Not enough crowns"

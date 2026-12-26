@@ -173,3 +173,7 @@ src/carrion/ui/town.py restores the selected product and building on Back. tests
 ## 2026-12-26 - CAM-02 woodland sight and peak obstructions
 
 src/carrion/campaign/{overland,bandits}.py share terrain centers with rendering/vale.py. Woodland and peaks screen patrol markers, alerts and scouting beyond provisional close contact. ui/atlas.py explains rejected peak or water orders. tests/test_atlas.py checks concealed Wolves, rejected crossing preserving orders and identical free-march contacts at 1x and 4x. 88 local and 83 isolated focused tests passed, Ruff and pip check passed. Compared hidden and visible Wolves in main.py at 800x450. No separate ranged patrol targeting exists. Cover uses approximate terrain clusters. Next recruitment capacity. Full suite, hardware and WASM pending.
+
+## 2026-12-26 - CAM-04 final recruitment slot
+
+src/carrion/campaign/company.py and ui/town.py use a provisional five-person roster including wounded and reserves. The inn removes hired IDs and displays remaining capacity. tests/test_town.py checks cancellation, full roster rejection, double-click and two reloads. 89 local and 84 isolated focused tests passed, Ruff and pip check passed. Inspected main.py inn before and after hiring Beric at 800x450. Two named candidates only, no rotating pool yet. Next inspect incomplete watch outcomes. Full suite, hardware and WASM pending.

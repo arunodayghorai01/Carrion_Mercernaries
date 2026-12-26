@@ -205,11 +205,13 @@ class Visit:
             return [("town", "Leave the herbs"), ("take", "Steal one bundle")]
         if p == "inn":
             return [
-                (k, r.name + ("   /   Hired" if k in c.hired else f"   /   {r.fee} crowns"))
-                for k, r in CANDIDATES.items()
+                (k, f"{CANDIDATES[k].name}   /   {CANDIDATES[k].fee} crowns")
+                for k in c.hiring_pool
             ]
         if p in CANDIDATES:
-            return [] if p in c.hired else [("hire", "Hire   /   " + CANDIDATES[p].name)]
+            if not c.openings or p in c.hired:
+                return []
+            return [("hire", "Hire   /   " + CANDIDATES[p].name)]
         if p == "market":
             return [
                 (
@@ -484,7 +486,10 @@ class Visit:
             ]
         elif p == "inn":
             title, scene = "The Black Reed", "inn"
-            lines = ["Available for hire", "Inspect a recruit before paying."]
+            lines = [
+                f"Roster openings   /   {c.openings}" if c.openings else "Roster full",
+                "Inspect a recruit before paying." if c.hiring_pool else "No recruits remain here.",
+            ]
         elif p in CANDIDATES:
             r = CANDIDATES[p]
             title, scene = r.name, "inn" if p == "ines" else "road"

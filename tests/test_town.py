@@ -256,3 +256,36 @@ def test_escape_returns_to_same_goods_and_building_without_time_or_reentry():
     key(pg.K_ESCAPE)
     a.update(2)
     assert a.visit is None and a.snapshot().encode() == before
+
+
+def test_final_hire_cancel_double_click_and_reload(monkeypatch):
+    from carrion.campaign.snapshot import decode
+
+    a = Atlas()
+    a.company.hire(a.trip, "ines")
+    a.company.recovering.append("ines")
+    a.company.formation.remove("founder-1")
+    assert a.company.hiring_pool == ("beric",) and a.company.openings == 1
+
+    def click(rect):
+        a.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), rect.center)
+        a.update(0)
+
+    before = a.snapshot().encode()
+    for rect in (ENTER, row(0), row(0), BACK, BACK, BACK):
+        click(rect)
+    assert a.snapshot().encode() == before
+    a.restore(decode(before), False)
+    monkeypatch.setattr("carrion.campaign.company.ROSTER_LIMIT", 4)
+    assert a.company.hire(a.trip, "beric") == "Roster full"
+    assert a.snapshot().encode() == before
+    monkeypatch.setattr("carrion.campaign.company.ROSTER_LIMIT", 5)
+    for rect in (ENTER, row(0), row(0), row(0), row(0)):
+        click(rect)
+    paid = a.snapshot().encode()
+    for _ in range(2):
+        a.restore(decode(paid), False)
+        assert a.company.hired == ["ines", "beric"] and a.trip.gold == 66
+        assert not a.company.hiring_pool and not a.company.openings
+        a.company.hire(a.trip, "beric")
+        assert a.snapshot().encode() == paid
