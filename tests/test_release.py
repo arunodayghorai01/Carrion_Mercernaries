@@ -53,14 +53,32 @@ def run_fixture(size, tmp_path, monkeypatch):
     frames = []
     draw = View.draw
     seen = []
+    # Logical click centers at 1280x720, followed by the expected rendered state.
+    # Columns are pause, speed, details, tray offset and action selection.
+    controls = [
+        ((1033, 27), (True, 1, False, 0, "")),
+        ((1098, 27), (True, 2, False, 0, "")),
+        ((1098, 27), (True, 4, False, 0, "")),
+        ((1098, 27), (True, 1, False, 0, "")),
+        ((1033, 27), (False, 1, False, 0, "")),
+        ((948, 27), (False, 1, True, 0, "")),
+        ((1050, 200), (False, 1, False, 0, "")),
+        ((1019, 655), (False, 1, False, 1, "")),
+        ((405, 655), (False, 1, False, 0, "")),
+        ((480, 650), (False, 1, False, 0, "move_mode")),
+        ((480, 650), (False, 1, False, 0, "")),
+    ]
 
     def inspect(view, pos):
         draw(view, pos)
-        seen.append((view.b.side.count(0), view.b.side.count(1), bool(view.auto)))
+        assert (view.b.side.count(0), view.b.side.count(1)) == (6, 8)
+        assert not view.auto and not view.test_controls and not view.b.commands
+        seen.append((view.paused, view.speed, view.details, view.skill_offset, view.mode))
 
-    def click(x, y):
+    def click(x, y, button=1):
         pos = x * size[0] // 1280, y * size[1] // 720
-        pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=pos))
+        for event in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
+            pg.event.post(pg.event.Event(event, button=button, pos=pos))
 
     def advance():
         window = pg.display.get_surface()
@@ -75,16 +93,22 @@ def run_fixture(size, tmp_path, monkeypatch):
             click(*START.center)
         elif len(frames) == 3:
             click(1080, 646)
+        elif len(frames) <= 3 + len(controls):
+            step = len(frames) - 4
+            if not step:
+                pg.event.post(pg.event.Event(pg.KEYDOWN, key=pg.K_v))
+                pg.event.post(pg.event.Event(pg.KEYDOWN, key=pg.K_d))
+            click(*controls[step][0], button=3 if step == len(controls) - 1 else 1)
         else:
-            assert len(frames) == 4
+            assert len(frames) == 4 + len(controls)
             pg.image.save(window, str(tmp_path / "battle.png"))
             pg.event.post(pg.event.Event(pg.QUIT))
 
     monkeypatch.setattr(View, "draw", inspect)
     monkeypatch.setattr(pg.display, "flip", advance)
     main.run()
-    assert seen == [(6, 8, False)]
-    assert frames == ["The Carrion Company  |  v0.1.0-dev"] * 4
+    assert seen == [(False, 1, False, 0, "")] + [expected for _, expected in controls], seen
+    assert frames == ["The Carrion Company  |  v0.1.0-dev"] * (4 + len(controls))
 
 
 if __name__ == "__main__":

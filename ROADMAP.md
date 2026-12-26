@@ -249,3 +249,7 @@ Company > soldier > Shared history and favors now lists each helper separately, 
 ## 2026-12-26 - CAM-12 Greyford road report
 
 Journal > Greyford road report shows authority, linen stock and shortage, relief needs and timing, and both supply lanes. Verified pause and reload across siege, occupation, council restoration and noon delivery. The two delayed units arrived at dawn, then a distinct three-unit dispatch arrived at noon. Inspected 800x450 and 1280x720. Campaign and desktop launch selection passed 112 in each copy. Ruff and pip check passed. Next check scaled controls beyond deployment in normal battle.
+
+## 2026-12-26 - UX-01 scaled controls after deployment
+
+Normal main.run 6v8 at 800x450 and 1280x720 now exercises mouse down and release, pause, 1x/2x/4x cycle, details, action tray paging and movement selection with right-click cancellation. V and D stayed manual. No battle command issued during inspection. 109 focused tests passed locally and 109 in review. Ruff and pip check passed. SDL dummy results do not sign off live input or audio. Next audit both pursuit outcomes and restart effects.
