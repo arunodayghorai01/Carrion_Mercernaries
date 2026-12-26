@@ -265,3 +265,7 @@ Each town adds one bundle at dawn up to six, preserving surplus sold by players.
 ## 2026-12-26 - CAM-07 Charcoal for the Wall and schema 20
 
 Greyford offers an escort on the direct Highwatch road. The journal and encounter preview distinguish provisional intact delivery (30) from recovered cargo (15). Verified victory, defeat, draw, withdrawal and evasion via saved contact and deterministic result fixtures. Repeated report application and browser bridge reloads paid once. Refusal, abandonment, cancellation, no shortcut and missing-arrival rejection passed. Inspected at 1280x720 and 800x450. Campaign and desktop selection 127 passed in both copies. Ruff and pip check passed. Manual combat retained. Next verify the escort through the complete desktop game loop and revisit remaining contract dependencies.
+
+## 2026-12-26 - SAVE-01 checkpoint contract decisions at the gameplay entry point
+
+Reproduced Continue reverting an escort payment to the earlier arrival. Atlas now checkpoints new contract events immediately. In main.run at 800x450 and 1280x720, travelled from Dunmere, accepted at Greyford, evaded the Hill Crows, resumed at hour 21, collected 15 at Highwatch and resumed with 135 crowns and the same receipt. Synthetic keyboard and elapsed time, isolated saves, no forced result. Browser bridge verified delivery payment, repeated restore and no rotation on browsing. Campaign and desktop selection 129 passed locally and 129 in review. Ruff and pip check passed. Next audit save boundaries for town equipment and trade.

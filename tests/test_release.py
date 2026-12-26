@@ -23,10 +23,11 @@ def test_windows_launchers():
 
 
 @pytest.mark.parametrize("size", [(800, 450), (1280, 720)])
-def test_manual_desktop_deployment(size, tmp_path):
+@pytest.mark.parametrize("scenario", ["battle", "escort"])
+def test_desktop_game_loop(size, scenario, tmp_path):
     root = Path(__file__).resolve().parents[1]
     subprocess.run(
-        [sys.executable, __file__, str(size[0]), str(size[1]), str(tmp_path)],
+        [sys.executable, __file__, str(size[0]), str(size[1]), str(tmp_path), scenario],
         env={**os.environ, "PYTHONPATH": os.pathsep.join((str(root), str(root / "src")))},
         cwd=root,
         timeout=30,
@@ -50,6 +51,9 @@ def run_fixture(size, tmp_path, monkeypatch):
     monkeypatch.setattr(main, "randbits", lambda bits: 3)
     mode = pg.display.set_mode
     monkeypatch.setattr(pg.display, "set_mode", lambda requested, flags: mode(size, flags))
+    if sys.argv[4] == "escort":
+        run_escort(monkeypatch)
+        return
     frames = []
     draw = View.draw
     seen = []
@@ -109,6 +113,53 @@ def run_fixture(size, tmp_path, monkeypatch):
     main.run()
     assert seen == [(False, 1, False, 0, "")] + [expected for _, expected in controls], seen
     assert frames == ["The Carrion Company  |  v0.1.0-dev"] * (4 + len(controls))
+
+
+def run_escort(monkeypatch):
+    """Use title Continue twice, without an explicit quicksave."""
+    frames = iter([
+        (pg.K_c,),
+        (pg.K_x, pg.K_RIGHT, pg.K_RETURN),
+        (pg.K_t, pg.K_5, pg.K_RETURN),
+        (pg.K_ESCAPE, pg.K_ESCAPE, pg.K_x, pg.K_RIGHT, pg.K_RETURN),
+        (pg.K_e,),
+        (pg.K_ESCAPE,),
+        (pg.K_r,),
+        (pg.K_y,),
+        (pg.K_SPACE,),
+        (pg.K_t, pg.K_3, pg.K_RETURN),
+        (pg.K_ESCAPE, pg.K_ESCAPE, pg.K_ESCAPE),
+        (pg.K_r,),
+        (pg.K_y,),
+        (pg.K_t, pg.K_3, pg.K_RETURN),
+    ])
+    draw = main.Atlas.draw
+    states = []
+
+    async def frame(clock):
+        return 6.0
+
+    def advance():
+        keys = next(frames, None)
+        if keys is None:
+            pg.event.post(pg.event.Event(pg.QUIT))
+            return
+        for code in keys:
+            pg.event.post(pg.event.Event(pg.KEYDOWN, key=code))
+
+    def inspect(atlas, screen):
+        draw(atlas, screen)
+        states.append((
+            atlas.trip.town, atlas.trip.hour, atlas.trip.gold,
+            atlas.company.escort.receipt, atlas.speed,
+        ))
+
+    monkeypatch.setattr(main, "frame", frame)
+    monkeypatch.setattr(main.Atlas, "draw", inspect)
+    monkeypatch.setattr(pg.display, "flip", advance)
+    main.run()
+    assert states.count((1, 21, 120, "", 0)) == 2, states
+    assert states[-3:] == [(2, 22, 135, "charcoal:1:paid", 0)] * 3, states
 
 
 if __name__ == "__main__":

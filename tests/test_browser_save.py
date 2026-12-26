@@ -197,3 +197,17 @@ def test_browser_field_raid_and_evasion_recover_separately(monkeypatch):
         assert (resumed.trip.hour, resumed.trip.gold, resumed.trip.food) == (32, 86, 35)
     press(resumed, pg.K_l, pg.K_y)
     assert resumed.trip.gold == 120 and not resumed.company.hired
+
+    press(resumed, pg.K_t, pg.K_3)
+    assert len(slots["auto"]) == 2
+    press(resumed, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE)
+    assert len(slots["auto"]) == 3
+    resumed.trip.town = 1
+    press(resumed, pg.K_t, pg.K_2, pg.K_RETURN, pg.K_RETURN)
+    assert len(slots["auto"]) == 4
+    for _ in range(2):
+        game = atlas.Atlas()
+        press(game, pg.K_a, pg.K_y)
+        assert game.trip.gold == 144 and game.company.paid
+        assert game.snapshot() == resumed.snapshot()
+    assert len(slots["quick"]) == 1

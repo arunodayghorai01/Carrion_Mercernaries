@@ -248,6 +248,8 @@ class Atlas:
         t = self.trip
         k = getattr(e, "key", None) if e.type == pg.KEYDOWN else None
         if self.visit is not None:
+            # Contract events are append-only. Browsing must not rotate automatic saves.
+            events = sum(len(job.events) for job in self.company.contracts.values())
             if self.visit.handle(e, pos):
                 changed = self.visit.camp_changed
                 if changed:
@@ -255,6 +257,8 @@ class Atlas:
                 self.visit = None
                 if changed:
                     self.checkpoint()
+            elif events != sum(len(job.events) for job in self.company.contracts.values()):
+                self.checkpoint()
             return False
         if self.patrols.contact:
             click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
