@@ -261,3 +261,7 @@ Added separate finite merchant food stores at both stalls and the travelling tra
 ## 2026-12-26 - CAM-09 dawn food supply
 
 Each town adds one bundle at dawn up to six, preserving surplus sold by players. Road traders retain their own stocks. An empty Dunmere store replenished once across repeated loads and matched elapsed versus hourly advancement through 30 days. No free company food or cash. Inspected the restock notice at 800x450 and 1280x720. Campaign and desktop selection 120 passed in each copy. Ruff and pip check passed. Next inspect Greyford wagon escort dependencies and existing encounter hooks.
+
+## 2026-12-26 - CAM-07 Charcoal for the Wall and schema 20
+
+Greyford offers an escort on the direct Highwatch road. The journal and encounter preview distinguish provisional intact delivery (30) from recovered cargo (15). Verified victory, defeat, draw, withdrawal and evasion via saved contact and deterministic result fixtures. Repeated report application and browser bridge reloads paid once. Refusal, abandonment, cancellation, no shortcut and missing-arrival rejection passed. Inspected at 1280x720 and 800x450. Campaign and desktop selection 127 passed in both copies. Ruff and pip check passed. Manual combat retained. Next verify the escort through the complete desktop game loop and revisit remaining contract dependencies.

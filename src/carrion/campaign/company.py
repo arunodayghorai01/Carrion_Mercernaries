@@ -3,7 +3,7 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
 
-from carrion.campaign.contracts import ROLL, SASH, Contract, offers
+from carrion.campaign.contracts import ROLL, SASH, WAGON, Contract, offers
 from carrion.campaign.supply import ORIGINS, TARGET, Lane, lanes
 from carrion.campaign.travel import TOWNS, Journey
 from carrion.combat.gear import DEFAULTS
@@ -193,6 +193,38 @@ class Company:
     @property
     def parcel_end(self) -> str:
         return self.roll.branch
+
+    @property
+    def escort(self) -> Contract:
+        return self.contracts[WAGON.key]
+
+    def guarding(self, trip: Journey) -> bool:
+        job = self.escort
+        return bool(
+            job.accepted is not None and not job.branch and "arrived" not in job.events
+            and trip.town == 1 and trip.stops and trip.stops[0] == 2
+        )
+
+    def escort_action(self, trip: Journey, action: str) -> str:
+        job = self.escort
+        if trip.stops or job.branch:
+            return "Unavailable"
+        if trip.town == 1 and "arrived" not in job.events:
+            if action == "accept" and job.accept(trip.hour):
+                return "Take the Highwatch road from Greyford."
+            if action == "close":
+                end = "refused" if job.accepted is None else "abandoned"
+                job.close(end, job.id + ":" + end)
+                return "Escort " + end
+        if (
+            trip.town == 2
+            and "arrived" in job.events
+            and action == "deliver"
+            and job.close("paid", job.id + ":paid")
+        ):
+            trip.gold += job.escort_fee
+            return f"Charcoal delivered / +{job.escort_fee} crowns"
+        return "Unavailable"
 
     def bounty_action(self, trip: Journey, action: str) -> str:
         job = self.bounty

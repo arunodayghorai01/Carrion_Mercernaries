@@ -16,7 +16,8 @@ class Template:
 
 ROLL = Template("sealed-roll", "The Sealed Roll", "dunmere", "dunmere", "greyford", 24, 8)
 SASH = Template("red-sash", "The Red Sash", "eastbank", "eastbank", "sashes", 35)
-JOBS = {job.key: job for job in (ROLL, SASH)}
+WAGON = Template("charcoal", "Charcoal for the Wall", "greyford", "greyford", "highwatch", 30)
+JOBS = {job.key: job for job in (ROLL, SASH, WAGON)}
 
 
 @dataclass
@@ -58,6 +59,20 @@ class Contract:
             self.progress = 1
             self.receipt = self.id + ":paid"
         return True
+
+    def escort_event(self, action: str) -> bool:
+        if self.template != WAGON.key or self.branch or self.accepted is None:
+            return False
+        if action not in ("raided", "arrived") or "arrived" in self.events:
+            return False
+        if action in self.events:
+            return False
+        self.events.append(action)
+        return True
+
+    @property
+    def escort_fee(self) -> int:
+        return WAGON.reward // 2 if "raided" in self.events else WAGON.reward
 
     def stage(self, hour: int, location: str = "") -> str:
         if self.branch:
@@ -107,6 +122,20 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key == WAGON.key:
+            for event in ("raided", "arrived"):
+                if event in obj.events:
+                    expected.escort_event(event)
+            if obj.branch:
+                allowed = "refused" if obj.accepted is None else (
+                    "paid" if "arrived" in expected.events else "abandoned"
+                )
+                if obj.branch != allowed:
+                    raise ValueError("Invalid escort settlement")
+                expected.close(allowed, expected.id + ":" + allowed)
+            if obj != expected:
+                raise ValueError("Invalid escort events")
+            continue
         if obj.branch:
             if obj.branch == "refused" and obj.accepted is not None:
                 raise ValueError("Already accepted")

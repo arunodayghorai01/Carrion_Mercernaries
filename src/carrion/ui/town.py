@@ -35,7 +35,7 @@ from carrion.campaign.company import (
     item_name,
     market_id,
 )
-from carrion.campaign.contracts import ROLL, SASH
+from carrion.campaign.contracts import ROLL, SASH, WAGON
 from carrion.campaign.snapshot import GANG_IDS
 from carrion.campaign.supply import ORIGINS
 from carrion.campaign.travel import TOWNS, Journey
@@ -259,9 +259,29 @@ class Visit:
                 ("party", "Company   /   Roster"),
                 ("rest", "Camp   /   Rest until dawn"),
             ]
+            if t.town in (1, 2):
+                items.append(("escort", "Escort   /   " + WAGON.title))
             if t.town in (0, 1) and not c.heat[t.town]:
                 items.append(("theft", "Merchant's herbs   /   Inspect"))
             return items
+        if p == "escort":
+            job = c.escort
+            if job.branch:
+                return []
+            if "arrived" in job.events:
+                if t.town == 2:
+                    action = "Recover cargo" if "raided" in job.events else "Deliver wagon"
+                    return [("wagon:deliver", f"{action}   /   Collect {job.escort_fee} crowns")]
+                return []
+            if t.town != 1:
+                return []
+            if job.accepted is None:
+                return [("wagon:accept", "Accept escort"), ("close_escort", "Refuse escort")]
+            return [("close_escort", "Abandon escort")]
+        if p == "close_escort":
+            return [("wagon:close", "Confirm   /   Close escort without pay")]
+        if p == "wagon_log":
+            return [("journal", "View " + ROLL.title)]
         if p == "warrant":
             due = c.restitution(t)
             choices = [("town", "Return to town"), (f"pay:{due}", f"Clear warrant   /   {due} crowns")]
@@ -387,7 +407,11 @@ class Visit:
                 ("leave_watch", "Leave early   /   No recovery"),
             ]
         if p == "journal":
-            return [("ledger", "View " + SASH.title), ("region", "Greyford road report")]
+            return [
+                ("ledger", "View " + SASH.title),
+                ("region", "Greyford road report"),
+                ("wagon_log", "View " + WAGON.title),
+            ]
         if p == "ledger":
             return [("journal", "View " + ROLL.title), ("region", "Greyford road report")]
         if p == "region":
@@ -431,7 +455,7 @@ class Visit:
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "region", "watch") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "region", "wagon_log", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale", "food"):
@@ -447,6 +471,8 @@ class Visit:
                 self.page = "duties"
             if p == "duties":
                 self.page = "rest"
+            if p == "close_escort":
+                self.page = "escort"
             if p == "close_bounty":
                 self.page = "bounty"
             if p == "decline":
@@ -455,6 +481,7 @@ class Visit:
                 "kit": "member:" + self.selected,
                 "worker": "role:" + self.role,
                 "duties": f"shift:{self.shift}",
+                "close_escort": "",
                 "close_bounty": "",
                 "decline": "",
             }.get(p, p)
@@ -564,6 +591,9 @@ class Visit:
         elif action.startswith("item:"):
             self.notice = c.equip(self.selected, action[5:])
             self.page, self.index = "kit", 0
+        elif action.startswith("wagon:"):
+            self.notice = c.escort_action(t, action[6:])
+            self.page, self.index = "escort", 0
         elif action == "compare":
             self.compare_index = (self.compare_index + 1) % len(c.members)
         elif action == "joined":
@@ -703,6 +733,21 @@ class Visit:
                     f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[self.market][p]}",
                     f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[self.market]} crowns",
                 ]
+        elif p in ("escort", "wagon_log", "close_escort"):
+            title, scene = WAGON.title, "road"
+            job = c.escort
+            status = "Accept at Greyford. No deadline."
+            if job.branch:
+                status = f"Paid {job.escort_fee} crowns" if job.branch == "paid" else job.branch.capitalize()
+            elif "arrived" in job.events:
+                status = f"Collect {job.escort_fee} crowns at Highwatch."
+            elif job.accepted is not None:
+                status = "Guard the wagon on the Highwatch road."
+                if "raided" in job.events:
+                    status = "Raided. Recover the load at Highwatch."
+            if p == "close_escort":
+                status = "Close permanently? Esc cancels."
+            lines = ["Greyford to Highwatch   /   Wagon escort", status]
         elif p == "region":
             title, scene = "Greyford road report", "road"
             lines = [
@@ -810,7 +855,7 @@ class Visit:
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger", "region") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "wagon_log") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -975,6 +1020,16 @@ class Visit:
                     outcome = f"{food} rations / {t.gold - total} crowns left"
                 label = "Buy" if buy else "Sell"
                 text(s, f"{label}   /   {outcome}", 804, 381 + 36 * i, 19, GOLD)
+        if p in ("escort", "wagon_log", "close_escort"):
+            details = [
+                "Take the direct road from Greyford.",
+                "Cross-country travel leaves the wagon behind.",
+                f"Intact delivery earns {WAGON.reward} crowns.",
+                "Only victory protects the full load in a raid.",
+                f"Recover surviving cargo for {WAGON.reward // 2} crowns.",
+            ]
+            for i, line in enumerate(details):
+                text(s, line, 804, 361 + i * 37, 18, GOLD if not i else PAPER)
         if p == "region":
             for i, line in enumerate(regional_report(c)):
                 text(s, line, 804, 355 + i * 35, 18, GOLD if not i else PAPER)
@@ -1006,7 +1061,7 @@ class Visit:
                 "No fee for refusal, abandonment or late return.",
             ]
             for i, line in enumerate(details):
-                text(s, line, 804, 364 + i * 36, 18, GOLD if not i else PAPER)
+                text(s, line, 804, 402 + i * 33, 18, GOLD if not i else PAPER)
         if c.deadline is not None and not c.paid and p == "town" and len(self.options()) < 6:
             text(
                 s,
@@ -1022,7 +1077,7 @@ class Visit:
             self.notice
             or (
                 "Enter   /   View report     Travel paused"
-                if p in ("journal", "ledger", "region")
+                if p in ("journal", "ledger", "region", "wagon_log")
                 else "Number   Open service     /     Esc   Leave"
                 if p == "town"
                 else "Up / Down   Choose      Enter   Select"
@@ -1033,7 +1088,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger", "region"):
+        if p in ("journal", "ledger", "region", "wagon_log"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

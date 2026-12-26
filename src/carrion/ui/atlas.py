@@ -261,6 +261,8 @@ class Atlas:
             if k == pg.K_f or (click and pg.Rect(258, 376, 205, 48).collidepoint(pos)):
                 self.fight = bool(self.company.available)
             elif k == pg.K_e or (click and pg.Rect(493, 376, 205, 48).collidepoint(pos)):
+                if self.company.guarding(t):
+                    self.company.escort.escort_event("raided")
                 self.notice = self.patrols.resolve(t, "Evade")
                 self.checkpoint()
             return k == pg.K_ESCAPE
@@ -470,8 +472,12 @@ class Atlas:
             previous = self.trip.town
             if not self.trip.progress:
                 self.notice = self.company.pursue(self.trip)
+            escorting = self.company.guarding(self.trip)
             self.patrols.tick(self.trip)
             if previous != self.trip.town:
+                if escorting:
+                    self.company.escort.escort_event("arrived")
+                    self.notice = "Wagon arrived. Collect the fee at Highwatch."
                 self.checkpoint()
             if self.waypoint == self.trip.progress:
                 self.waypoint = None
@@ -744,7 +750,10 @@ class Atlas:
             panel = pg.Rect(194, 196, 572, 274)
             pg.draw.rect(s, INK, panel, 0, 9)
             pg.draw.rect(s, GOLD, panel, 2, 9)
-            label(s, "BANDIT AMBUSH", 480, 229, 18, GOLD)
+            title = "BANDIT AMBUSH"
+            if self.company.guarding(t):
+                title = "WAGON RAID / Only victory protects the full fee"
+            label(s, title, 480, 229, 18, GOLD)
             label(s, gang.name, 480, 275, 32)
             label(s, f"Three raiders     /     Bounty   {gang.reward} crowns", 480, 317)
             label(s, "Defeat or withdrawal costs up to 20 crowns", 480, 348, 16)

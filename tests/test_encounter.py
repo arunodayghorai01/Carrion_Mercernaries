@@ -46,7 +46,7 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 19
+    assert json.loads(saved)["schema"] == 20
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved

@@ -193,6 +193,8 @@ Launch Play.cmd and press C, then T at a settlement. Click a service, press its 
 
 At a market, choose Baskets and rations, then Trade rations. A bundle contains six rations. Buying costs four crowns and selling earns two. Your food counter holds 36 rations. The preview shows the resulting balance or explains why the merchant cannot complete the trade. Each town restocks one bundle at dawn until it has six. The road trader keeps the same food supply between trades. The map provision action remains available.
 
+**Charcoal for the Wall** opens at Greyford. Accept the escort, take the direct Highwatch road and collect the fee at Highwatch. Cross-country movement leaves the wagon behind. Victory protects the full 30 crowns. After evasion, withdrawal, defeat or a draw, recover the remaining cargo at Highwatch for 15. Open J to check the contract.
+
 ### Desktop campaign transfer
 
 From the project root, export the latest compatible save to a new file or import a validated snapshot into a new manual slot. Existing destinations are refused. On the browser campaign map press O to export the current journey or I to import a JSON save. Confirm with Y, then use the browser dialog. Import resumes paused and leaves the quicksave untouched until you save with S.

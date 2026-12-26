@@ -38,3 +38,8 @@ Persist the generation seed, named random stream states, faction relations, movi
 The company stores ration_lots in the same order as merchant purses (Dunmere, Greyford, road trader). Each store holds zero to twelve bundles. Migration through schema 18 initializes six, six and three bundles respectively without changing the party's food or regular cargo. Journey.food remains the only party ration counter. A successful trade updates food, merchant stores, both purses and the trade revision together. Older builds cannot load schema 19. Use a separate slot to retain a save for an older build.
 
 The schema 18 fixture in tests/fixtures/blackwater-v18.json covers migration, desktop export, browser recovery and desktop reimport.
+
+
+## Schema 20 wagon escort
+
+Schema 19 and earlier receive an unaccepted Charcoal for the Wall offer. The stable charcoal:1 record preserves acceptance, optional raid, road arrival and receipt in order. A raid halves the provisional delivery fee. Only Highwatch pays, once. Decline and abandonment close the offer without a reward. Migration tests use tests/fixtures/blackwater-v19.json. Keep a separate older save for use in older builds.

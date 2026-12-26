@@ -17,13 +17,13 @@ from .company import (
     Company,
     issue,
 )
-from .contracts import legacy, restore
+from .contracts import WAGON, Contract, legacy, restore
 from .overland import TICKS, XY, March, Point
 from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 19, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 20, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -180,6 +180,10 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 8 <= data["schema"] <= 19:
+            jobs = data["company"]["contracts"]
+            check(WAGON.key not in jobs)
+            jobs[WAGON.key] = asdict(Contract.offer(WAGON))
         if type(data["schema"]) is int and 1 <= data["schema"] <= 18:
             check("ration_lots" not in data["company"])
             data["company"]["ration_lots"] = Company().ration_lots
@@ -299,6 +303,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 18
         if type(data["schema"]) is int and data["schema"] == 18:
             data["schema"] = 19
+        if type(data["schema"]) is int and data["schema"] == 19:
+            data["schema"] = 20
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

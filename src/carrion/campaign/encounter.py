@@ -48,6 +48,8 @@ class Encounter:
                 if rows[slot].outcome != "Survived":
                     absent.append(key)
             outcome = report.outcome
+        if outcome != "Victory" and company.guarding(state.trip):
+            company.escort.escort_event("raided")
         note = state.patrols.resolve(state.trip, outcome)
         if outcome == "Victory" and self.gang == GANG_IDS["sashes"]:
             # Patrols.resolve already credited the fee. Record the same event only.

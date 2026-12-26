@@ -568,6 +568,7 @@ def test_watch_picker_validation_and_migration():
     with pytest.raises(ValueError):
         decode(json.dumps(data))
     data["schema"] = 9
+    data["company"]["contracts"].pop("charcoal")
     data["company"].pop("duties")
     data["company"].pop("supply")
     for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock", "ration_lots"):
@@ -690,6 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     a.trip.hour = 130
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
+    data["company"]["contracts"].pop("charcoal")
     data["company"].pop("supply")
     for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage", "residents", "relief_stock", "ration_lots"):
         data["company"].pop(key)
@@ -1533,3 +1535,83 @@ def test_town_ration_dawns_skip_trader_and_preserve_surplus():
     assert elapsed.company.ration_lots == [6, 9, 1]
     assert elapsed.trip.food == 36 and elapsed.trip.gold == 96
     assert elapsed.company.cash == [124, 100, 45]
+
+
+@pytest.mark.parametrize("outcome", ["Victory", "Evade", "Withdrawal", "Defeat", "Draw"])
+def test_wagon_escort_from_old_save_to_one_receipt(tmp_path, outcome):
+    from pathlib import Path
+
+    from carrion.campaign.browser_save import recover
+    from carrion.campaign.encounter import deploy
+
+    fixture = Path(__file__).parent / "fixtures/blackwater-v19.json"
+    a = Atlas()
+    a.restore(decode(fixture.read_text(encoding="utf8")), False)
+    press(a, pg.K_t, pg.K_5, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE)
+    assert a.company.escort.accepted == 8
+    press(a, pg.K_j, pg.K_UP, pg.K_RETURN)
+    assert a.visit.page == "wagon_log"
+    press(a, pg.K_ESCAPE, pg.K_x, pg.K_RIGHT, pg.K_RETURN)
+    a.update(5)
+    assert a.patrols.contact == GANGS[3] and not a.fight
+    path = tmp_path / "wagon.db"
+    save(path, a.snapshot())
+    a.restore(load(path)[0], False)
+    if outcome == "Evade":
+        press(a, pg.K_e)
+    else:
+        press(a, pg.K_f)
+        assert a.fight
+        state = a.snapshot()
+        encounter, battle = deploy(state)
+        report = None
+        if outcome != "Withdrawal":
+            for unit, side in zip(battle.units, battle.side, strict=True):
+                if outcome == "Draw" or side == int(outcome == "Victory"):
+                    unit.hp = 0
+            report = battle.results()
+            assert report.outcome == outcome
+        encounter.apply(state, report)
+        assert not encounter.apply(state, report)
+    a.restore(decode(a.snapshot().encode()), False)
+    assert a.company.escort.events.count("raided") == int(outcome != "Victory")
+    press(a, pg.K_SPACE)
+    a.update(1)
+    assert a.trip.town == 2 and "arrived" in a.company.escort.events
+    before = a.trip.gold
+    press(a, pg.K_t, pg.K_3, pg.K_RETURN, pg.K_RETURN)
+    assert a.trip.gold == before + (30 if outcome == "Victory" else 15)
+    body = a.snapshot().encode()
+    for _ in range(2):
+        saved = recover([{"kind": "auto", "slot": "", "revision": 1, "body": body}], "auto")
+        state = saved.snapshot
+        assert state.company.escort.receipt == "charcoal:1:paid"
+        assert state.company.escort_action(state.trip, "deliver") == "Unavailable"
+        assert state.encode() == body
+    broken = json.loads(body)
+    broken["company"]["contracts"]["charcoal"]["events"].remove("arrived")
+    with pytest.raises(ValueError):
+        decode(json.dumps(broken))
+
+
+@pytest.mark.parametrize("accept", [False, True])
+def test_escort_cancellation_and_no_shortcut(accept):
+    a = Atlas()
+    a.trip.town = 1
+    press(a, pg.K_t, pg.K_5)
+    if accept:
+        press(a, pg.K_RETURN)
+        a.trip.town = 2
+        assert a.company.escort_action(a.trip, "deliver") == "Unavailable"
+        a.trip.town = 1
+    else:
+        press(a, pg.K_DOWN)
+    press(a, pg.K_RETURN, pg.K_ESCAPE)
+    assert not a.company.escort.branch
+    if not accept:
+        press(a, pg.K_DOWN)
+    press(a, pg.K_RETURN, pg.K_RETURN)
+    saved = decode(a.snapshot().encode())
+    assert saved.company.escort.branch == ("abandoned" if accept else "refused")
+    assert saved.company.escort_action(saved.trip, "accept") == "Unavailable"
+    assert saved.trip.gold == 120
