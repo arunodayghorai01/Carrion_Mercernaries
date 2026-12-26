@@ -553,3 +553,7 @@ src/carrion/ui/atlas.py and campaign/company.py delay imports at affected road e
 ## 2026-12-26 - CAM-10 local warrant foundation
 
 src/carrion/campaign/{company,snapshot}.py and ui/town.py separate town standing, faction scores and local heat in schema 12. A reported theft with a witness changes local standing and heat. Payment costs a provisional 10 crowns per point. tests/test_campaign_save.py and test_encounter.py cover migration, sale preserving warrant, wrong jurisdiction, insufficient funds, stale amount and reload after payment. 73 local and 68 isolated focused tests passed after correcting legacy migration order. Ruff and pip check passed. Inspected main.py with injected warrant at 800x450 including a contract deadline and payment. Full suite, hardware and WASM pending. Next connect live witnessed choices and faction consequences with previews. No playable theft source yet.
+
+## 2026-12-26 - CAM-10 witnessed market theft
+
+src/carrion/campaign/company.py and ui/town.py offer a provisional guild merchant encounter in Dunmere and Greyford. Inspect before choosing. Taking one herb changes real stock, town standing, local heat and guild reputation. tests/test_campaign_save.py checks preview, transfer, sale, reload, payment and stale replay. 74 focused local and 69 isolated tests passed. Ruff passed after import sorting and targeted retest, pip check passed. Inspected main.py at 800x450 through theft and local payment. Full suite, physical display and WASM pending. Next shared histories. Pursuit and permits remain open.

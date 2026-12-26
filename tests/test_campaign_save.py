@@ -848,3 +848,23 @@ def test_local_warrant_survives_sale_and_restitution_is_final():
     data["company"]["heat"][0] = -1
     with pytest.raises(ValueError):
         decode(json.dumps(data))
+
+
+def test_witnessed_theft_preview_and_replay():
+    a = Atlas()
+    t, c = a.trip, a.company
+    before = a.snapshot().encode()
+    press(a, pg.K_t, pg.K_UP, pg.K_RETURN)
+    assert a.visit.page == "theft" and before == a.snapshot().encode()
+    quote = a.visit.quote
+    press(a, pg.K_DOWN, pg.K_RETURN)
+    assert c.cargo["Herbs"] == 1 and c.stalls[0]["Herbs"] == 7
+    assert c.heat[:2] == [1, 0] and c.standing[:2] == [-1, 0]
+    assert "complete" in c.trade(t, "Herbs", 1, buy=False)
+    a.restore(decode(a.snapshot().encode()), False)
+    t, c = a.trip, a.company
+    assert c.restitution(t) == 10 and c.reputation["guild"] == -1
+    assert c.pay_restitution(t, 10)
+    paid = a.snapshot().encode()
+    assert c.take_herbs(t, quote) == "Offer expired"
+    assert paid == a.snapshot().encode()

@@ -10,7 +10,9 @@ from carrion.campaign.company import (
     CAPACITY,
     DUTIES,
     FOUNDERS,
+    GUILD_LOSS,
     PRICES,
+    RESTITUTION_PER_POINT,
     TRADER,
     WEIGHT,
     Company,
@@ -170,10 +172,15 @@ class Visit:
                 )
             if due := c.restitution(t):
                 items.append((f"pay:{due}", f"Clear local warrant   /   Pay {due} crowns"))
-            return items + [
+            items += [
                 ("party", "Company   /   Roster"),
                 ("rest", "Camp   /   Rest until dawn"),
             ]
+            if t.town in (0, 1) and not c.heat[t.town]:
+                items.append(("theft", "Merchant's herbs   /   Inspect"))
+            return items
+        if p == "theft":
+            return [("town", "Leave the herbs"), ("take", "Steal one bundle")]
         if p == "inn":
             return [
                 (k, r.name + ("   /   Hired" if k in c.hired else f"   /   {r.fee} crowns"))
@@ -323,7 +330,13 @@ class Visit:
             return False
         action = opts[self.index][0]
         self.notice = ""
-        if action.startswith("pay:"):
+        if action == "theft":
+            self.quote = c.quote(t)
+            self.page, self.index = "theft", 0
+        elif action == "take":
+            self.notice = c.take_herbs(t, self.quote)
+            self.page, self.index, self.quote = "town", 0, None
+        elif action.startswith("pay:"):
             paid = c.pay_restitution(t, int(action[4:]))
             self.index = 0
             self.notice = "Warrant cleared. Standing unchanged." if paid else "Not enough crowns"
@@ -403,12 +416,20 @@ class Visit:
         scene = "village" if t.town == 0 else "ford" if t.town == 1 else "road"
         title = TOWNS[t.town]
         lines = [f"Local standing  {c.standing[t.town]}", "Time stands still while you browse."]
-        if p == "town" and c.restitution(t):
-            lines[1] = "Payment clears local heat only."
+        if p == "town":
+            if c.restitution(t):
+                lines[1] = "Payment clears local heat only."
             if c.deadline is not None and not c.paid and len(self.options()) == 6:
                 left = c.deadline - t.hour
                 lines[0] += "   /   Roll " + (f"{left}h left" if left >= 0 else "overdue")
-        if p == "inn":
+        if p == "theft":
+            title, scene = "The merchant sees you", "stall"
+            guild = c.reputation.get("guild", 0)
+            lines = [
+                f"Standing -1   /   Guild {guild} to {guild - GUILD_LOSS}",
+                f"Local warrant   /   {RESTITUTION_PER_POINT} crowns to clear",
+            ]
+        elif p == "inn":
             title, scene = "The Black Reed", "inn"
             lines = ["Available for hire", "Inspect a recruit before paying."]
         elif p in CANDIDATES:

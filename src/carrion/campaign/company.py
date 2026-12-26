@@ -87,6 +87,7 @@ def prices_at(item: str, market: int) -> tuple[int, int]:
 CAPACITY = 20
 PATROL_DELAY_HOURS = 72
 RESTITUTION_PER_POINT = 10
+GUILD_LOSS = 1
 WEIGHT = {"Linen": 1, "Herbs": 1, "Iron": 3, "Tools": 2, "Bandages": 1}
 
 
@@ -261,6 +262,21 @@ class Company:
         self.standing[trip.town] -= 1
         self.heat[trip.town] += 1
         return True
+
+    def take_herbs(self, trip: Journey, quote: Quote | None) -> str:
+        town = market_id(trip)
+        if town not in (0, 1) or self.heat[town] or quote != self.quote(trip):
+            return "Offer expired"
+        if not self.stalls[town]["Herbs"]:
+            return "No herbs left"
+        if self.load + WEIGHT["Herbs"] > CAPACITY:
+            return "Pack full"
+        self.stalls[town]["Herbs"] -= 1
+        self.cargo["Herbs"] += 1
+        self.trade_revision += 1
+        self.report_theft(trip, "guild merchant")
+        self.reputation["guild"] = self.reputation.get("guild", 0) - GUILD_LOSS
+        return "Merchant reported theft. Local warrant issued."
 
     def restitution(self, trip: Journey) -> int:
         if trip.stops or not 0 <= trip.town < len(TOWNS):
