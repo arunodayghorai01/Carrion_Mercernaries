@@ -57,6 +57,12 @@ class Encounter:
             else:
                 job.close("paid", f"battle:{self.battle_id}")
         company.battles = self.battle_id
+        if outcome == "Victory":
+            survivors = [key for _, key in self.slots if key not in absent]
+            if survivors:
+                for slot, key in self.slots:
+                    if rows[slot].outcome == "Fallen":
+                        company.rescues.setdefault(key + ":" + survivors[0], self.battle_id)
         company.recovering.extend(absent)
         for watch in company.duties:
             for role in list(watch):

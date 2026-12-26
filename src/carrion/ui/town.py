@@ -139,6 +139,11 @@ class Visit:
             if favor:
                 medic = member_name(favor.split(":")[1])
                 extra.append(("favor:" + favor, f"Give {medic} 1 bandage   /   +1 loyalty"))
+            else:
+                for pair in sorted(c.care):
+                    if pair.startswith(self.selected + ":"):
+                        extra.append(("undo:" + pair, "Undo favor   /   +1 bandage, -1 loyalty"))
+                        break
             return [
                 ("weapons", "Swap weapon"),
                 ("suits", "Swap armour"),
@@ -335,7 +340,10 @@ class Visit:
             return False
         action = opts[self.index][0]
         self.notice = ""
-        if action.startswith("favor:"):
+        if action.startswith("undo:"):
+            self.notice = "Bandage returned" if c.undo_favor(action[5:]) else "Check pack space"
+            self.index = 0
+        elif action.startswith("favor:"):
             done = c.repay_care(action[6:])
             self.notice = "Favor returned. Loyalty +1" if done else "Need a bandage"
             self.index = 0
@@ -524,8 +532,14 @@ class Visit:
                 favor = c.pending_favor(self.selected)
                 if favor:
                     lines[1] = "Treated by " + member_name(favor.split(":")[1])
-                elif c.loyalty(self.selected):
-                    lines[1] = f"Favors returned   /   Loyalty +{c.loyalty(self.selected)}"
+                else:
+                    prefix = self.selected + ":"
+                    helper = next((k.split(":")[1] for k in c.rescues if k.startswith(prefix)), "")
+                    history = "Rescued by " + member_name(helper) if helper else "Favors returned"
+                    if self.selected in c.missed_pay:
+                        history = "Wages overdue" if c.arrears else "Back pay settled"
+                    if helper or self.selected in c.missed_pay or c.loyalty(self.selected):
+                        lines[1] = f"{history}   /   Loyalty {c.loyalty(self.selected):+d}"
         elif p == "party":
             title = "The company"
             lines = [

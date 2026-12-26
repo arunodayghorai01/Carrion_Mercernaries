@@ -386,7 +386,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
@@ -458,7 +458,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
-        for key in ("standing", "heat", "reputation", "care"):
+        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
             old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
@@ -570,7 +570,7 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
         data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
@@ -691,7 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
         data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
@@ -888,3 +888,26 @@ def test_medic_memory_and_personal_favor_only_once():
     assert saved.company.cargo["Bandages"] == 1
     assert saved.company.loyalty("founder-3") == 1
     assert saved.company.loyalty("founder-1") == 0
+    assert saved.company.undo_favor(key)
+    saved = decode(saved.encode())
+    assert not saved.company.undo_favor(key)
+    assert saved.company.cargo["Bandages"] == 2
+    assert saved.company.loyalty("founder-3") == 0
+    assert saved.company.pending_favor("founder-3") == key
+
+
+def test_missed_pay_is_one_reversible_grievance_per_hire():
+    a = Atlas()
+    a.company.hire(a.trip, "ines")
+    a.trip.hour, a.trip.gold = 30, 1
+    for _ in range(3):
+        a.company.settle(a.trip)
+        a.restore(decode(a.snapshot().encode()), False)
+        assert a.company.arrears == 3 and a.company.loyalty("ines") == -1
+        assert a.company.missed_pay == {"ines": 30}
+    a.trip.gold = 8
+    for _ in range(3):
+        a.company.settle(a.trip)
+        a.restore(decode(a.snapshot().encode()), False)
+        assert a.trip.gold == 5 and a.company.loyalty("ines") == 0
+        assert a.company.missed_pay == {"ines": 30}

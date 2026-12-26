@@ -129,6 +129,8 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    rescues: dict[str, int] = field(default_factory=dict)
+    missed_pay: dict[str, int] = field(default_factory=dict)
     care: dict[str, list] = field(default_factory=dict)
     standing: list[int] = field(default_factory=lambda: [0] * len(TOWNS))
     reputation: dict[str, int] = field(default_factory=dict)
@@ -310,6 +312,9 @@ class Company:
             amount = min(self.arrears, trip.gold)
             trip.gold -= amount
             self.arrears -= amount
+            if self.arrears:
+                for key in self.hired:
+                    self.missed_pay.setdefault(key, max(0, self.next_pay - 24))
 
     def hire(self, trip: Journey, key: str) -> str:
         if trip.stops or trip.town != 0 or key not in CANDIDATES or key in self.hired:
@@ -518,7 +523,11 @@ class Company:
             self.cargo["Bandages"] += 1
 
     def loyalty(self, patient: str) -> int:
-        return sum(done for pair, (_, done) in self.care.items() if pair.startswith(patient + ":"))
+        prefix = patient + ":"
+        favors = sum(done for pair, (_, done) in self.care.items() if pair.startswith(prefix))
+        rescues = sum(pair.startswith(prefix) for pair in self.rescues)
+        unpaid = bool(self.arrears and patient in self.missed_pay)
+        return favors + rescues - unpaid
 
     def pending_favor(self, patient: str) -> str:
         return next(
@@ -531,6 +540,15 @@ class Company:
             return False
         self.cargo["Bandages"] -= 1
         self.care[pair][1] = True
+        return True
+
+    def undo_favor(self, pair: str) -> bool:
+        if pair not in self.care or not self.care[pair][1]:
+            return False
+        if self.load + WEIGHT["Bandages"] > CAPACITY:
+            return False
+        self.care[pair][1] = False
+        self.cargo["Bandages"] += 1
         return True
 
     def dawn_payroll(self, trip: Journey) -> int:

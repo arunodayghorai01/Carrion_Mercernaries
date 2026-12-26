@@ -46,13 +46,18 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 13
+    assert json.loads(saved)["schema"] == 14
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved
     assert loaded.trip.gold == gold + GANGS[0].reward
     assert loaded.company.available == ("founder-1", "founder-2", "founder-3", "beric")
     assert loaded.company.wages == 10
+    assert loaded.company.loyalty("ines") == int(not lost)
+    for _ in range(3):
+        replay = decode(loaded.encode())
+        assert not encounter.apply(replay, report)
+        assert replay.encode() == saved
     loaded.patrols.contact = GANGS[1]
     next_encounter, _ = deploy(loaded)
     assert next_encounter.slots[3:] == ((6, "beric"),)
@@ -129,7 +134,7 @@ def test_gear_swap_withdrawal_and_legacy_upgrade():
     old["company"].pop("camp")
     old["company"].pop("duties")
     old["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
         old["company"].pop(key)
     old["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     old["company"]["cash"].pop()
@@ -168,7 +173,7 @@ def test_order_reserves_recovery_and_board():
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
