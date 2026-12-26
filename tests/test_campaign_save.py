@@ -1254,3 +1254,60 @@ def test_field_camp_cost_preview_matches_actual_stop(monkeypatch, guard):
     assert f"Rest {t.hour - 24} hours   /   Wages due  {gold - t.gold}" in labels
     assert f"Used by {t.hour % 24:02}:00 / Rations {food - t.food} / Herbs 1" in labels
     assert not c.cargo["Herbs"]
+
+
+@pytest.mark.parametrize("seed", [3, 17, 41])
+def test_monthly_active_market_conservation(seed):
+    from random import Random
+
+    def simulate(reload):
+        rng = Random(seed)
+        state = Atlas().snapshot()
+        purchases = 0
+        losses = 0
+        for day in range(30):
+            c, t = state.company, state.trip
+            t.hour = 30 + day * 24
+            c.settle(t)
+            if day in (2, 13):
+                c.disrupt_imports(t.hour, (0, 1))
+            for lane in c.supply.values():
+                if lane.cargo and day in (0, 7, 19):
+                    ticket = lane.arrival
+                    losses += lane.intercept(t.hour, ticket)
+                    assert not lane.intercept(t.hour, ticket)
+            for item in ("Linen", "Tools"):
+                if c.cargo[item]:
+                    c.trade(t, item, c.cargo[item], buy=False)
+            product = "Tools" if t.town else "Linen"
+            c.trade(t, product, rng.randint(1, 4), buy=True)
+            if t.food < 6:
+                gold = t.gold
+                assert t.provision()
+                purchases += gold - t.gold
+                c.settle(t)
+            assert t.depart(1 - t.town)
+            while t.stops:
+                t.tick()
+                c.settle(t)
+            assert t.gold + sum(c.cash) + purchases == 365
+            assert min(t.gold, t.food, *c.cash) >= 0
+            for item, lane in c.supply.items():
+                lane.validate(t.hour)
+                assert min(stall[item] for stall in c.stalls) >= 0
+                assert 16 + lane.produced == (
+                    sum(stall[item] for stall in c.stalls[:2])
+                    + c.cargo[item] + lane.consumed + lane.cargo + lane.lost
+                )
+                assert lane.sold_to_company - lane.bought_from_company == c.cargo[item]
+            if reload:
+                state = decode(state.encode())
+        assert losses and purchases and state.company.trade_revision > 20
+        # Let both import routes replenish without further purchases.
+        state.trip.hour += 8 * 24
+        state.company.settle(state.trip)
+        assert not state.company.shortage("Linen", 1)
+        assert not state.company.shortage("Tools", 0)
+        return state
+
+    assert simulate(False) == simulate(True)

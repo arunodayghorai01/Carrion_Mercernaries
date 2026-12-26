@@ -217,3 +217,7 @@ Dunmere previews the exact delivery day and hour before accepting. The active jo
 ## 2026-12-26 - CAM-08 field camp preview at first interruption
 
 Field camp distinguishes supplies required to start from meals used before the first unguarded raid. Wages, duration and parcel warnings use the predicted stop hour. Verified a 05:00 raid and guarded 06:00 dawn with a cook, including no preview mutations and displayed costs equal to actual spending. Inspected both at 800x450. Campaign selection 102 passed locally and 102 in review. Ruff and pip check passed. Next check long-run regional stock conservation and recovery.
+
+## 2026-12-26 - CAM-09 seeded active market conservation
+
+Seeds 3, 17 and 41 ran 30 dawn cycles of Dunmere-Greyford trade, road delays, shipment interception, repeated event rejection and provisioning. Checked cash, physical inventory, manifests and company trade counters each day. Daily snapshot reload matched uninterrupted execution. Both shortages cleared after eight quiet days. Campaign selection 105 passed in each copy. Ruff and pip check passed. This fixture drives the market and travel model. Full regional food production remains outside the two goods simulated. Next audit legal passage and local standing under saved jurisdiction changes.
