@@ -273,3 +273,7 @@ Equipment rows simulate the operation on a separate ownership table. Preview nam
 ## 2026-12-26 - CAM-06 finite ration bundles and schema 19
 
 Added separate finite merchant food stores at both stalls and the travelling trader. The party uses only Journey.food. Provisional six-ration bundle costs four and sells for two. Checked stale quotes, storage bounds, both purses, no same-shop or immediate provision profit, legacy migration and desktop to Python browser to desktop recovery. Inspected at 1280x720 and 800x450. Campaign and desktop selection 119 passed locally and 119 in review. Ruff and pip check passed. No packaged WASM claim. Next review availability and restocking without duplicating the provision action.
+
+## 2026-12-26 - CAM-09 dawn food supply
+
+Each town adds one bundle at dawn up to six, preserving surplus sold by players. Road traders retain their own stocks. An empty Dunmere store replenished once across repeated loads and matched elapsed versus hourly advancement through 30 days. No free company food or cash. Inspected the restock notice at 800x450 and 1280x720. Campaign and desktop selection 120 passed in each copy. Ruff and pip check passed. Next inspect Greyford wagon escort dependencies and existing encounter hooks.

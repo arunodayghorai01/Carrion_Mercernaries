@@ -13,6 +13,7 @@ from carrion.campaign.company import (
     BUNDLE_SIZE,
     CANDIDATES,
     CAPACITY,
+    DAWN_BUNDLES,
     DUTIES,
     FOUNDERS,
     GUILD_LOSS,
@@ -25,6 +26,7 @@ from carrion.campaign.company import (
     RESTITUTION_PER_POINT,
     RULERS,
     SIEGE_HOURS,
+    TOWN_FOOD_TARGET,
     TOWN_IDS,
     TRADER,
     WEIGHT,
@@ -960,6 +962,12 @@ class Visit:
             )
             text(s, result, 804, 494, 18)
         if p == "food":
+            schedule = (
+                "Road trader / Stock changes through trade only"
+                if self.road
+                else f"Dawn restock +{DAWN_BUNDLES} / Target {TOWN_FOOD_TARGET} bundles"
+            )
+            text(s, schedule, 804, 472, 18)
             for i, buy in enumerate((True, False)):
                 outcome = c.ration_preview(t, buy=buy, quote=c.quote(t))
                 if not isinstance(outcome, str):

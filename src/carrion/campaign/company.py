@@ -93,6 +93,8 @@ BUNDLE_SIZE = 6
 BUNDLE_BUY = 4
 BUNDLE_SELL = 2
 BUNDLE_LIMIT = 12
+TOWN_FOOD_TARGET = 6
+DAWN_BUNDLES = 1
 PATROL_DELAY_HOURS = 72
 RESTITUTION_PER_POINT = 10
 GUILD_LOSS = 1
@@ -160,7 +162,7 @@ class Company:
     passage: dict[str, str] = field(default_factory=dict)
     residents: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MERCHANTS, 0))
     relief_stock: int = 0
-    ration_lots: list[int] = field(default_factory=lambda: [6, 6, 3])
+    ration_lots: list[int] = field(default_factory=lambda: [TOWN_FOOD_TARGET, TOWN_FOOD_TARGET, 3])
     control: dict[str, list] = field(default_factory=dict)
     rescues: dict[str, int] = field(default_factory=dict)
     missed_pay: dict[str, int] = field(default_factory=dict)
@@ -383,6 +385,10 @@ class Company:
             lane.advance(trip.hour, self.stalls, item)
         if trip.hour >= self.next_pay:
             days = 1 + (trip.hour - self.next_pay) // 24
+            # Process each outstanding dawn once, even when the party owes no wages.
+            for town in (0, 1):
+                missing = max(0, TOWN_FOOD_TARGET - self.ration_lots[town])
+                self.ration_lots[town] += min(missing, DAWN_BUNDLES * days)
             self.next_pay += days * 24
             self.arrears += days * self.wages
         if not trip.stops and self.arrears:

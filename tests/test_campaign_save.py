@@ -1502,3 +1502,34 @@ def test_finite_ration_trade_and_no_provision_loop(market):
     c.cash[market] = t.gold = 0
     reject(False, "Merchant")
     reject(True, "crowns")
+
+
+def test_town_ration_dawns_skip_trader_and_preserve_surplus():
+    a = Atlas()
+    c, t = a.company, a.trip
+    t.food = 0
+    for _ in range(6):
+        assert "complete" in c.ration_trade(t, buy=True, quote=c.quote(t))
+    assert t.food == 36 and c.ration_lots[0] == 0
+    c.ration_lots[1:] = [9, 1]
+    before = a.snapshot().encode()
+    t.hour = 29
+    c.settle(t)
+    assert c.ration_lots == [0, 9, 1]
+    t.hour = 30
+    c.settle(t)
+    assert c.ration_lots == [1, 9, 1]
+    for _ in range(3):
+        a.restore(decode(a.snapshot().encode()), False)
+        a.company.settle(a.trip)
+        assert a.company.ration_lots == [1, 9, 1]
+    for hour in range(31, 729):
+        a.trip.hour = hour
+        a.company.settle(a.trip)
+    elapsed = decode(before)
+    elapsed.trip.hour = 728
+    elapsed.company.settle(elapsed.trip)
+    assert a.snapshot() == elapsed
+    assert elapsed.company.ration_lots == [6, 9, 1]
+    assert elapsed.trip.food == 36 and elapsed.trip.gold == 96
+    assert elapsed.company.cash == [124, 100, 45]
