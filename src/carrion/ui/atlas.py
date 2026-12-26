@@ -44,6 +44,18 @@ def road(a: int, b: int) -> list[pg.Vector2]:
     return [pg.Vector2(vertex(a, b, i)) for i in range(49)]
 
 
+MENU_ACTIONS = (
+    (pg.K_ESCAPE, "Resume   [Esc]"),
+    (pg.K_F6, "Save or load game   [F6]"),
+    (pg.K_s, "Save and leave   [S]"),
+    (pg.K_l, "Leave without saving   [L]"),
+)
+
+
+def menu_button(index: int) -> pg.Rect:
+    return pg.Rect(439, 264 + index * 60, 402, 48)
+
+
 VIEW = pg.Rect(0, 64, 960, 576)
 
 
@@ -57,6 +69,9 @@ class Atlas:
         self.drag: tuple[int, int] | None = None
         self.wagon = pg.transform.smoothscale(model("wagon"), (52, 30))
         self.picker: Picker | None = None
+        self.menu_open = False
+        self.menu_error = ""
+        self.saved_state = ""
         self.browser_action = ""
         self.web_dirty = False
         self.pending_slot = ""
@@ -193,13 +208,13 @@ class Atlas:
             return False
         return True
 
-    def checkpoint(self) -> None:
+    def checkpoint(self) -> bool:
         self.company.settle(self.trip)
         if WEB:
             self.web_dirty = True
-            return
+            return False
         if not self.persist:
-            return
+            return False
         from sqlite3 import Error
 
         from carrion.campaign.desktop_save import autosave
@@ -207,12 +222,15 @@ class Atlas:
 
         try:
             autosave(settings_path().with_name("blackwater.sqlite3"), self.snapshot(), CAMPAIGN)
+            self.saved_state = self.snapshot().encode()
+            return True
         except (OSError, Error, ValueError):
             self.notice = "Autosave failed. Use F6 to retry."
             if self.visit is not None:
                 self.visit.notice = "Autosave failed. Return to the map and use F6."
             self.speed = 0
             self.elapsed = 0
+            return False
 
     def quickslot(self, action: str) -> None:
         from sqlite3 import Error
@@ -223,6 +241,7 @@ class Atlas:
             path = settings_path().with_name("blackwater.sqlite3")
             if action == "Save":
                 save(path, self.snapshot())
+                self.saved_state = self.snapshot().encode()
                 self.notice = "Campaign saved"
                 return
             loaded, recovered = load(path)
@@ -237,6 +256,8 @@ class Atlas:
 
     def restore(self, loaded: Snapshot, recovered: bool) -> None:
         self.speed = 0
+        self.menu_open = False
+        self.saved_state = loaded.encode()
         self.visit = None  # Visits hold references to the previous company and journey.
         self.trip, self.march, self.company = loaded.trip, loaded.march, loaded.company
         self.patrols, self.target, self.free = loaded.patrols, loaded.target, loaded.free
@@ -279,6 +300,8 @@ class Atlas:
             loaded = self.picker.handle(e, pos, self.snapshot())
             if self.picker.closed:
                 self.notice = self.picker.message
+                if self.picker.saved:
+                    self.saved_state = self.snapshot().encode()
                 self.picker = None
                 if loaded:
                     self.restore(loaded.state, loaded.recovered)
@@ -295,6 +318,36 @@ class Atlas:
                 click and pg.Rect(659, 365, 218, 52).collidepoint(pos)
             ):
                 self.pending_slot = ""
+            return False
+        click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+        if self.menu_open:
+            if click:
+                k = next(
+                    (key for i, (key, _) in enumerate(MENU_ACTIONS) if menu_button(i).collidepoint(pos)),
+                    None,
+                )
+            if k == pg.K_s:
+                if not self.checkpoint():
+                    self.menu_error = "Save failed. Try F6 or resume the journey."
+                    return False
+                self.menu_open = False
+                return True
+            if k == pg.K_l:
+                self.menu_open = False
+                return True
+            if k in (pg.K_ESCAPE, pg.K_m, pg.K_RETURN):
+                self.menu_open = False
+            if k != pg.K_F6:
+                return False
+            self.menu_open = False
+        elif self.persist and not WEB and (
+            k == pg.K_m or (click and pg.Rect(BUTTONS[4]).collidepoint(pos))
+            or (k == pg.K_ESCAPE and self.saved_state != self.snapshot().encode())
+        ):
+            self.drag = None
+            self.speed = 0
+            self.menu_error = ""
+            self.menu_open = True
             return False
         if not WEB and (
             k == pg.K_F6
@@ -441,7 +494,7 @@ class Atlas:
         return False
 
     def update(self, dt: float) -> None:
-        if self.pending_slot or self.picker:
+        if self.pending_slot or self.picker or self.menu_open:
             return
         if self.visit is None:
             previous = self.patrols.contact
@@ -686,7 +739,7 @@ class Atlas:
             action,
             "Resupply   [B]",
             "Clear route   [X]",
-            "Menu   [Esc]",
+            "Menu   [M]" if self.persist and not WEB else "Menu   [Esc]",
             "Pause" if self.speed else "Resume" if t.stops else "At rest",
             "1x",
             "2x",
@@ -790,5 +843,19 @@ class Atlas:
             label(s, message, 640, 329, 20)
             button(s, pg.Rect(403, 365, 218, 52), self.pending_slot + "   [Y]", True)
             button(s, pg.Rect(659, 365, 218, 52), "Cancel   [Esc]")
+        if self.menu_open:
+            veil = pg.Surface(s.get_size(), pg.SRCALPHA)
+            veil.fill((8, 10, 12, 160))
+            s.blit(veil, (0, 0))
+            panel = pg.Rect(371, 138, 538, 444)
+            pg.draw.rect(s, INK, panel, 0, 9)
+            pg.draw.rect(s, GOLD, panel, 2, 9)
+            label(s, "Campaign paused", 640, 181, 30, GOLD)
+            dirty = self.saved_state != self.snapshot().encode()
+            label(s, "Unsaved progress" if dirty else "Progress saved", 640, 227, 19)
+            for i, (_, title) in enumerate(MENU_ACTIONS):
+                button(s, menu_button(i), title, i == 0)
+            message = self.menu_error or "Save and leave uses an automatic slot."
+            label(s, message, 640, 535, 18, GOLD)
         if self.picker:
             self.picker.draw(s)

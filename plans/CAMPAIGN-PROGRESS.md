@@ -273,3 +273,7 @@ Reproduced Continue reverting an escort payment to the earlier arrival. Atlas no
 ## 2026-12-26 - SAVE-01 committed town transactions and visible storage warnings
 
 Automatic saves now follow committed visit changes including hiring, market transactions, equipment swaps and completed rest. Compared snapshots on activation only. Verified desktop Continue after each change, stable rotation while browsing, and browser auto recovery after trade. Simulated storage failure on desktop and browser preserved the purchase in memory and warned on the active screen. 130 campaign and launch tests passed in each copy before adding both error cases. Then all eight browser-save tests passed in both copies. Ruff and pip check passed. Next inspect the remaining campaign menu and save-on-exit requirements.
+
+## 2026-12-26 - SAVE-01 desktop pause menu and exit recovery
+
+M opens the desktop map menu. Esc prompts when the current snapshot differs from the last save. Resume, F6, Save and leave and Leave without saving preserve the quickslot. Simulated disk-full failure stayed on the journey with a visible error. Verified exact road progress after retry. Main loop saved and resumed a changed routing preference after escort payment at both 800x450 and 1280x720. Inspected both sizes. Campaign and launch selection 133 passed locally and 133 in review. Ruff and pip check passed. Next check browser exit parity and error recovery.

@@ -23,6 +23,7 @@ class Picker:
         self.message = ""
         self.rows: list[ManualSave] = []
         self.closed = False
+        self.saved = False
         self.reload()
 
     def reload(self) -> None:
@@ -91,6 +92,7 @@ class Picker:
             else:
                 save_manual(self.path, state, CAMPAIGN, self.name.strip())
             self.closed = True
+            self.saved = True
             self.message = "Campaign saved"
         except FileExistsError:
             self.message = "Name taken or slot changed. Review and retry."

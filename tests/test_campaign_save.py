@@ -1652,3 +1652,46 @@ def test_resume_town_changes_without_rotating_for_browsing(tmp_path, monkeypatch
     confirm(4)
     press(a, pg.K_ESCAPE, pg.K_t, pg.K_1, pg.K_ESCAPE, pg.K_ESCAPE)
     confirm(4)
+
+
+def test_desktop_exit_menu_dirty_route_and_failed_storage(monkeypatch, tmp_path):
+    from carrion.campaign import desktop_save
+    from carrion.ui.atlas import BUTTONS, menu_button
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    a = Atlas(persist=True)
+    press(a, pg.K_F5, pg.K_y)
+    original = a.snapshot().encode()
+    press(a, pg.K_x, pg.K_RIGHT, pg.K_RETURN)
+    a.update(2)
+    assert a.trip.progress == 2
+    before = a.snapshot().encode()
+    press(a, pg.K_ESCAPE)
+    assert a.menu_open and not a.speed
+    press(a, pg.K_b, pg.K_3)
+    a.update(60)
+    assert before == a.snapshot().encode()
+    press(a, pg.K_ESCAPE)
+    assert not a.menu_open
+    click = pg.event.Event(pg.MOUSEBUTTONDOWN, button=1)
+    assert not a.handle(click, pg.Rect(BUTTONS[4]).center)
+    assert a.menu_open
+    with monkeypatch.context() as patch:
+        def full(*args):
+            raise OSError("Disk full")
+
+        patch.setattr(desktop_save, "autosave", full)
+        assert not a.handle(click, menu_button(2).center)
+        assert a.menu_open and a.menu_error and a.snapshot().encode() == before
+    assert a.handle(click, menu_button(2).center)
+    assert not a.menu_open
+    b = Atlas(persist=True)
+    assert b.resume_latest() and b.snapshot().encode() == before and not b.speed
+    press(b, pg.K_F9, pg.K_y)
+    assert b.snapshot().encode() == original
+    press(b, pg.K_m, pg.K_F6)
+    assert b.picker and not b.menu_open
+    press(b, pg.K_ESCAPE, pg.K_m)
+    assert b.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_l), (0, 0))
+    assert not b.menu_open
+    assert b.resume_latest() and b.snapshot().encode() == before

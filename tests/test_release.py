@@ -132,9 +132,14 @@ def run_escort(monkeypatch):
         (pg.K_r,),
         (pg.K_y,),
         (pg.K_t, pg.K_3, pg.K_RETURN),
+        (pg.K_ESCAPE, pg.K_ESCAPE, pg.K_f, pg.K_ESCAPE),
+        (pg.K_s,),
+        (pg.K_r,),
+        (pg.K_y,),
     ])
     draw = main.Atlas.draw
     states = []
+    routes = []
 
     async def frame(clock):
         return 6.0
@@ -149,6 +154,7 @@ def run_escort(monkeypatch):
 
     def inspect(atlas, screen):
         draw(atlas, screen)
+        routes.append(atlas.free)
         states.append((
             atlas.trip.town, atlas.trip.hour, atlas.trip.gold,
             atlas.company.escort.receipt, atlas.speed,
@@ -159,7 +165,8 @@ def run_escort(monkeypatch):
     monkeypatch.setattr(pg.display, "flip", advance)
     main.run()
     assert states.count((1, 21, 120, "", 0)) == 2, states
-    assert states[-3:] == [(2, 22, 135, "charcoal:1:paid", 0)] * 3, states
+    assert routes[-3:] == [False, True, True]
+    assert states[-5:] == [(2, 22, 135, "charcoal:1:paid", 0)] * 5, states
 
 
 if __name__ == "__main__":
