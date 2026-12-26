@@ -289,3 +289,57 @@ def test_final_hire_cancel_double_click_and_reload(monkeypatch):
         assert not a.company.hiring_pool and not a.company.openings
         a.company.hire(a.trip, "beric")
         assert a.snapshot().encode() == paid
+
+
+def test_market_basket_controls_and_reload():
+    from carrion.campaign.snapshot import decode
+
+    for road in (False, True):
+        a = Atlas()
+        c, t = a.company, a.trip
+
+        def key(code, a=a):
+            a.handle(pg.event.Event(pg.KEYDOWN, key=code), (0, 0))
+
+        def click(i, button=1, a=a):
+            a.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=button), row(i).center)
+
+        if road:
+            a.target = 1
+            key(pg.K_RETURN)
+            a.update(3)
+        key(pg.K_t)
+        if not road:
+            click(1)
+        click(5)
+        click(0)
+        click(0)
+        click(1)
+        click(1, 3)
+        assert a.visit.cart == {"Linen": 1}
+        key(pg.K_RIGHT)
+        assert a.visit.cart == {"Linen": 1, "Herbs": 1}
+        before = deepcopy((c, t))
+        key(pg.K_ESCAPE)
+        assert not a.visit.cart and (c, t) == before
+        click(0)
+        click(0)
+        click(1)
+        t.gold -= 1
+        before = deepcopy((c, t))
+        click(5)
+        assert "expired" in a.visit.notice and (c, t) == before
+        click(5)
+        assert c.load == 2 and not a.visit.cart
+        after = deepcopy((c, t))
+        click(5)
+        assert (c, t) == after
+        restored = decode(a.snapshot().encode())
+        assert (restored.company, restored.trip) == after
+        key(pg.K_ESCAPE)
+        click(1)
+        click(0)
+        click(1)
+        click(5)
+        assert c.load == 0 and t.gold < before[1].gold
+        assert c.trade_revision == before[0].trade_revision + 2

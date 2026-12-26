@@ -221,3 +221,7 @@ src/carrion/combat/skirmish.py checks a single enemy for attack eligibility. tes
 ## 2026-12-26 - Desktop release fixture and campaign save guide
 
 Ran main.run in isolated SDL dummy subprocesses at 800x450 and 1280x720. Scaled clicks from title through squad counters, map and deployment produced six allies, eight opponents and no delegated fighters. Inspected both frames. Checked launcher contents and version caption. Updated browser recovery keys and deployment guidance. Release and battle selection passed 61 tests locally and 61 in the review copy. Ruff and pip check passed. Physical display, audio and clean installed launch remain open. Next check market basket acceptance.
+
+## 2026-12-26 - CAM-06 multi-item market checkout
+
+Market > Trade several goods opens a buy or sell basket at town and road stalls. Click or Right adds, right-click or Left removes, Back discards. The projected balance and load use the same validation as confirmation. Tested cancellation, stale balance rejection, double confirmation, snapshot round trip and loss on immediate resale at both markets. Existing stock, merchant, pack and price rejection cases passed. Inspected 800x450 market and purchase frames. Campaign selection 98 passed locally and 98 in the review copy. Ruff and pip check passed. Next audit contract journal acceptance and deadlines.

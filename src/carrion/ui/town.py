@@ -121,6 +121,7 @@ class Visit:
         self.notice = ""
         self.qty = 1
         self.selected = ""
+        self.cart: dict[str, int] = {}
         self.quote: Quote | None = None
 
     def options(self) -> list[tuple[str, str]]:
@@ -222,7 +223,20 @@ class Visit:
                     + (" / Shortage" if c.shortage(k, self.market) else ""),
                 )
                 for k in PRICES
-            ]
+            ] + [("basket", "Trade several goods")]
+        if p == "basket":
+            return [("purchase", "Buy goods"), ("sale", "Sell goods")]
+        if p in ("purchase", "sale"):
+            buy = p == "purchase"
+            source = c.stalls[self.market] if buy else c.cargo
+            return [
+                (
+                    k,
+                    (f"{k}   {self.cart.get(k, 0)}/{source[k]}   "
+                    f"at {c.price(k, self.market)[0 if buy else 1]} crowns each     +"),
+                )
+                for k in PRICES
+            ] + [("checkout", "Confirm purchase" if buy else "Confirm sale")]
         if p in PRICES:
             ask, bid = c.price(p, self.market)
             maximum, sale = c.limits(t, p)
@@ -325,6 +339,14 @@ class Visit:
             return []
         return []
 
+    def adjust_cart(self, item: str, step: int) -> None:
+        count = max(0, min(99, self.cart.get(item, 0) + step))
+        if count:
+            self.cart[item] = count
+        else:
+            self.cart.pop(item, None)
+        self.notice = ""
+
     def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> bool:
         key = e.key if e.type == pg.KEYDOWN else None
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
@@ -335,6 +357,11 @@ class Visit:
             if p in ("town", "journal", "ledger", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
+            if p in ("purchase", "sale"):
+                self.cart.clear()
+                self.page = "basket"
+            if p == "basket":
+                self.page = "market"
             if p in ("weapons", "suits", "shields", "slots"):
                 self.page = "kit"
             if p == "kit":
@@ -358,18 +385,40 @@ class Visit:
         if key in (pg.K_UP, pg.K_DOWN, pg.K_TAB):
             self.index = (self.index + (-1 if key == pg.K_UP else 1)) % len(opts)
             return False
-        if click or e.type == pg.MOUSEMOTION:
+        editing = p in ("purchase", "sale")
+        remove = editing and e.type == pg.MOUSEBUTTONDOWN and e.button == 3
+        if click or remove or e.type == pg.MOUSEMOTION:
             for i in range(len(opts)):
                 if row(i).collidepoint(pos):
                     self.index = i
                     break
             else:
                 return False
+        if editing and (remove or key in (pg.K_LEFT, pg.K_RIGHT)):
+            item = opts[self.index][0]
+            if item in PRICES:
+                self.adjust_cart(item, 1 if key == pg.K_RIGHT else -1)
+            return False
         if not click and key not in (pg.K_RETURN, pg.K_KP_ENTER):
             return False
         action = opts[self.index][0]
         self.notice = ""
-        if action.startswith("undo:"):
+        if action in ("purchase", "sale"):
+            self.page, self.index, self.quote = action, 0, c.quote(t)
+            self.cart.clear()
+        elif editing and action in PRICES:
+            self.adjust_cart(action, 1)
+        elif action == "checkout":
+            if self.cart and self.quote is not None:
+                revision = c.trade_revision
+                self.notice = c.checkout(t, self.cart, buy=p == "purchase", quote=self.quote)
+                if revision != c.trade_revision:
+                    self.cart.clear()
+                    self.index = 0
+                self.quote = c.quote(t)
+            else:
+                self.notice = "Choose goods first"
+        elif action.startswith("undo:"):
             self.notice = "Bandage returned" if c.undo_favor(action[5:]) else "Check pack space"
             self.index = 0
         elif action.startswith("favor:"):
@@ -514,6 +563,22 @@ class Visit:
                 f"Fee  {r.fee}     ·     Daily wage  {r.wage}     ·     "
                 + ("Hired" if p in c.hired else f"After hire  {t.gold - r.fee}"),
             ]
+        elif p == "basket":
+            title, scene = "Trade several goods", "stall"
+            lines = ["Choose one side of the trade.", "Back discards unconfirmed goods."]
+        elif p in ("purchase", "sale"):
+            buy = p == "purchase"
+            title, scene = ("Buy goods" if buy else "Sell goods"), "stall"
+            summary = f"Pack {c.load}/{CAPACITY}   /   Merchant has {c.cash[self.market]} crowns"
+            if self.cart and self.quote is not None:
+                total = c.cart_total(t, self.cart, buy=buy, quote=self.quote)
+                if isinstance(total, str):
+                    summary = total
+                else:
+                    weight = sum(WEIGHT[k] * n for k, n in self.cart.items())
+                    load = c.load + (weight if buy else -weight)
+                    summary = f"{-total:+d} crowns   /   Balance {t.gold - total}   /   Pack {load}/{CAPACITY}"
+            lines = ["Click to add, right-click to remove. Or use Left / Right.", summary]
         elif p == "market" or p in PRICES:
             title, scene = ("Market" if p == "market" else p), "stall"
             lines = [
@@ -621,7 +686,7 @@ class Visit:
         for i, line in enumerate(lines):
             text(s, line, 804, 152 + 31 * i, 20)
         if p == "market" and (report := inbound(c, self.market)):
-            text(s, report, 804, 522, 18, GOLD)
+            text(s, report, 804, 207, 16, GOLD)
         for i, (_, name) in enumerate(self.options()):
             button(s, row(i), name, i == self.index)
         if p in CANDIDATES:

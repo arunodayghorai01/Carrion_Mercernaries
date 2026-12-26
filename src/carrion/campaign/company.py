@@ -463,7 +463,10 @@ class Company:
     def trader_room(self) -> int:
         return TRADER_CAPACITY - sum(WEIGHT[k] * n for k, n in self.stalls[TRADER].items())
 
-    def checkout(self, trip: Journey, cart: dict[str, int], *, buy: bool, quote: Quote) -> str:
+    def cart_total(
+        self, trip: Journey, cart: dict[str, int], *, buy: bool, quote: Quote
+    ) -> int | str:
+        """Return signed cost or a rejection without changing either inventory."""
         town = market_id(trip)
         if town < 0 or quote != self.quote(trip):
             return "Quote expired. Review the new prices."
@@ -493,6 +496,14 @@ class Company:
             total += n * (ask if buy else -bid)
         if trip.gold < total or self.cash[town] + total < 0:
             return "Not enough crowns" if buy else "Merchant lacks crowns"
+        return total
+
+    def checkout(self, trip: Journey, cart: dict[str, int], *, buy: bool, quote: Quote) -> str:
+        total = self.cart_total(trip, cart, buy=buy, quote=quote)
+        if isinstance(total, str):
+            return total
+        town = market_id(trip)
+        stock = self.stalls[town]
         for k, n in cart.items():
             change = n if buy else -n
             stock[k] -= change
