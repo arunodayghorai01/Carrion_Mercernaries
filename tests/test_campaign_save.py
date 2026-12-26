@@ -1226,3 +1226,31 @@ def test_overnight_journal_cutoff_and_repeated_turn_in(late):
         state = decode(a.snapshot().encode())
         state.company.parcel(state.trip)
         assert state == a.snapshot()
+
+
+@pytest.mark.parametrize("guard", [False, True])
+def test_field_camp_cost_preview_matches_actual_stop(monkeypatch, guard):
+    from carrion.ui import town
+
+    pg.font.init()
+    a = Atlas()
+    t, c = a.trip, a.company
+    c.hire(t, "ines")
+    t.hour = 24
+    c.cargo["Herbs"] = 1
+    c.plan_watch(0, "Cook", "founder-1")
+    if guard:
+        c.plan_watch(1, "Watch", "founder-2")
+    a.march = March(GANGS[0].location(29), [])
+    press(a, pg.K_t)
+    before = a.snapshot().encode()
+    labels = []
+    monkeypatch.setattr(town, "text", lambda surface, value, *args: labels.append(value))
+    a.visit.draw(pg.Surface((1280, 720)), pg.Surface((754, 648)))
+    assert before == a.snapshot().encode()
+    assert ("Wake at 06:00" if guard else "Raid at 05:00") in labels
+    gold, food = t.gold, t.food
+    press(a, pg.K_RETURN)
+    assert f"Rest {t.hour - 24} hours   /   Wages due  {gold - t.gold}" in labels
+    assert f"Used by {t.hour % 24:02}:00 / Rations {food - t.food} / Herbs 1" in labels
+    assert not c.cargo["Herbs"]

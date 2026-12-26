@@ -682,7 +682,10 @@ class Company:
 
     def dawn_payroll(self, trip: Journey) -> int:
         dawn = trip.hour + ((6 - trip.hour) % 24 or 24)
-        paydays = max(0, 1 + (dawn - self.next_pay) // 24)
+        return self.payroll_at(dawn)
+
+    def payroll_at(self, hour: int) -> int:
+        paydays = max(0, 1 + (hour - self.next_pay) // 24)
         return self.arrears + paydays * self.wages
 
     def shortfall(self, trip: Journey) -> int:

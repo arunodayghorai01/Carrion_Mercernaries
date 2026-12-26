@@ -257,7 +257,7 @@ class Visit:
             cost = f"Rations {food}   /   Herbs {herbs}"
             if self.field:
                 return [
-                    ("field_rest", f"Make camp   /   {cost}"),
+                    ("field_rest", f"Camp requires   /   {cost}"),
                     ("shift:0", f"Watch 1 duties   /   {len(c.duties[0])} assigned"),
                     ("shift:1", f"Watch 2 duties   /   {len(c.duties[1])} assigned"),
                 ]
@@ -636,12 +636,22 @@ class Visit:
         elif p == "rest":
             title = "Plan field camp" if self.field else "Rest until dawn"
             hours = (6 - t.hour) % 24 or 24
-            lines = [
-                f"Rest {hours} hours   /   Wages due  {c.dawn_payroll(t)}",
-                "Warning: parcel will be late"
-                if not c.paid and c.deadline is not None and t.hour + hours > c.deadline
-                else "Wake at 06:00",
-            ]
+            end, finished = t.hour + hours, 2
+            if self.field:
+                patrols, point = self.field
+                risks = patrols.camp_risks(point, t.hour)
+                for i, risk in enumerate(risks):
+                    if risk and "Watch" not in c.duties[i]:
+                        end, finished = risk[0], i
+                        break
+            due = c.payroll_at(end)
+            outcome = f"Raid at {end % 24:02}:00" if finished < 2 else "Wake at 06:00"
+            if not c.paid and c.deadline is not None and end > c.deadline:
+                outcome += " / Parcel overdue"
+            lines = [f"Rest {end - t.hour} hours   /   Wages due  {due}", outcome]
+            if self.field and (hours < 3 or t.food < c.meals()[0]):
+                lines = ["Cannot make camp", "Need three hours and supplies for both watches"]
+                finished, end, due, risks = 0, t.hour, 0, []
         elif p == "slots":
             title = "Deployment order"
             lines = [
@@ -740,8 +750,7 @@ class Visit:
             )
             text(s, "Missing materials skip that task.", 804, 548, 17)
         if p == "rest" and self.field:
-            patrols, point = self.field
-            for i, risk in enumerate(patrols.camp_risks(point, t.hour)):
+            for i, risk in enumerate(risks):
                 detail = "No nearby patrol"
                 if risk:
                     hour, gang = risk
@@ -749,11 +758,15 @@ class Visit:
                         detail = f"Guard conceals camp   /   {gang.name}"
                     else:
                         detail = f"Raid at {hour % 24:02}:00   /   Assign a guard"
+                if i > finished:
+                    detail = "Cancelled by raid"
                 text(s, f"Watch {i + 1}   /   {detail}", 804, 414 + 30 * i, 18, GOLD)
-            text(s, "Only finished watches use supplies.", 804, 482, 18)
+            herbs = min(c.cargo["Herbs"], sum("Cook" in d for d in c.duties[:finished]))
+            used = f"Used by {end % 24:02}:00 / Rations {finished - herbs} / Herbs {herbs}"
+            text(s, used, 804, 482, 18)
             text(s, "Medic care only. No town recovery.", 804, 510, 18)
-            if c.shortfall(t):
-                text(s, f"Unpaid at dawn: {c.shortfall(t)} crowns", 804, 538, 18, GOLD)
+            if due > t.gold:
+                text(s, f"Unpaid wages: {due - t.gold} crowns", 804, 538, 18, GOLD)
         elif p == "rest":
             lack = max(0, c.meals()[0] - t.food)
             shelter = f"Need {lack} more rations" if lack else "Town shelter   /   No raid risk"

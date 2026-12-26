@@ -213,3 +213,7 @@ Market > Trade several goods opens a buy or sell basket at town and road stalls.
 ## 2026-12-26 - CAM-07 overnight cutoff and journal
 
 Dunmere previews the exact delivery day and hour before accepting. The active journal identifies the final hour. Bounty road and fee text now read the target patrol. Tested acceptance at 21:00, arrival and reload at 05:00 versus 06:00 next day, repeated turn-in and two further reloads. Only the on-time branch paid once. Inspected contract and journal at 800x450. Campaign selection 100 passed locally and 100 in review. Ruff and pip check passed. Live prisoner alternative still needs a capture outcome. Next independent check is camp cost preview across dawn.
+
+## 2026-12-26 - CAM-08 field camp preview at first interruption
+
+Field camp distinguishes supplies required to start from meals used before the first unguarded raid. Wages, duration and parcel warnings use the predicted stop hour. Verified a 05:00 raid and guarded 06:00 dawn with a cook, including no preview mutations and displayed costs equal to actual spending. Inspected both at 800x450. Campaign selection 102 passed locally and 102 in review. Ruff and pip check passed. Next check long-run regional stock conservation and recovery.
