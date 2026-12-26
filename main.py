@@ -44,6 +44,7 @@ async def play() -> None:
     hud = pg.Surface((1280, 720))
     clock = pg.time.Clock()
     atlas = None
+    picker = None
     travelling = False
     menu = Title()
     menu.settings = Settings.load()
@@ -108,7 +109,25 @@ async def play() -> None:
                     area = hud.get_rect().fit(window.get_rect())
                     break
                 continue
+            if picker is not None and event.type != pg.QUIT:
+                loaded = picker.handle(event, pos, None)
+                if picker.closed:
+                    picker = None
+                    menu.refresh_saves()
+                    if loaded:
+                        atlas = Atlas(persist=True)
+                        atlas.restore(loaded.state, loaded.recovered)
+                        travelling = True
+                        clock.tick()
+                    break
+                continue
             result = menu.handle(event, pos)
+            if result == "browse" and not WEB:
+                from carrion.ui.controls import settings_path
+                from carrion.ui.save_picker import Picker
+
+                picker = Picker(settings_path().with_name("blackwater.sqlite3"), load_only=True)
+                break
             if result in ("resume", "confirmed") and not WEB:
                 if atlas is not None and result == "resume":
                     menu.confirm_resume = True
@@ -146,6 +165,8 @@ async def play() -> None:
             atlas.draw(hud)
         else:
             menu.draw(hud, t)
+            if picker is not None:
+                picker.draw(hud)
         window.fill("black")
         pg.transform.smoothscale(hud, area.size, window.subsurface(area))
         pg.display.flip()

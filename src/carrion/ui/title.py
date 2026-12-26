@@ -25,7 +25,7 @@ if WEB:
     PAGES["pause"] = ("Continue Game", "Settings", "Main Menu")
     PAGES["quit"] = ("Stay", "Main Menu")
 else:
-    PAGES["home"] = (*PAGES["home"][:-1], "Continue   [R]", "Quit Game")
+    PAGES["home"] = (*PAGES["home"][:-1], "Continue [R]", "Quit Game")
 GUIDE = (
     (
         ("1", "Move to a highlighted hex"),
@@ -164,6 +164,8 @@ class Title:
             else:
                 self.back()
             return ""
+        if self.page == "home" and not WEB and key == pg.K_F6:
+            return "browse"
         if self.page == "home" and not WEB and key == pg.K_r:
             self.index = 4
             return "resume" if self.can_resume else ""
@@ -198,6 +200,8 @@ class Title:
             if self.index == 3:
                 return "campaign"
             if self.index == 4 and not WEB:
+                if e.type == pg.MOUSEBUTTONDOWN and pos[0] >= 260:
+                    return "browse"
                 return "resume" if self.can_resume else ""
             self.page = {1: "manual", 2: "settings", 5: "quit"}[self.index]
             self.index = 0
@@ -284,7 +288,7 @@ class Title:
                     "Explore Blackwater Vale."
                     if WEB
                     else "Open or return to your current company.",
-                    self.resume_notice or "Load the latest compatible campaign save.",
+                    self.resume_notice or "R for latest save or F6 to browse.",
                     "Return to the desktop.",
                 )[self.index],
                 75,
@@ -368,6 +372,7 @@ class Title:
                     pg.draw.line(s, GOLD, box.bottomleft, box.bottomright, 2)
                 continue
             if self.page == "home" and i == 4 and not WEB and not self.can_resume:
+                text("Load [F6]", 275, box.centery, 25, DIM, serif=True)
                 text(name, box.x + 41, box.centery, 25, DIM, serif=True)
                 continue
             if active:
@@ -376,6 +381,8 @@ class Title:
                 pg.draw.line(s, BRASS, box.bottomleft, (box.x + 260, box.bottom))
                 diamond(box.x + 17, box.centery, 6, GOLD)
             text(name, box.x + 41, box.centery, 25, GOLD if active else IVORY, serif=True)
+            if self.page == "home" and i == 4 and not WEB:
+                text("Load [F6]", 275, box.centery, 25, GOLD if active else IVORY, serif=True)
             if self.page == "keys" and i < len(DEFAULTS):
                 value = (
                     "..."

@@ -15,8 +15,9 @@ ACTIONS = tuple(pg.Rect(265 + 194 * i, 528, 178, 50) for i in range(4))
 
 
 class Picker:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, load_only: bool = False) -> None:
         self.path = path
+        self.load_only = load_only
         self.index = 0
         self.mode = ""
         self.name = ""
@@ -35,7 +36,7 @@ class Picker:
         self.index = 0
 
     def handle(
-        self, event: pg.event.Event, pos: tuple[int, int], state: Snapshot
+        self, event: pg.event.Event, pos: tuple[int, int], state: Snapshot | None
     ) -> ManualSave | None:
         key = event.key if event.type == pg.KEYDOWN else None
         click = event.type == pg.MOUSEBUTTONDOWN and event.button == 1
@@ -46,9 +47,12 @@ class Picker:
             return None
         row = self.rows[self.index] if self.rows else None
         if not self.mode:
-            if key == pg.K_n or action == 0:
+            if not self.load_only and (key == pg.K_n or action == 0):
                 self.mode = "New"
-            elif row and not row.automatic and (key == pg.K_s or action == 1):
+            elif (
+                not self.load_only and row and not row.automatic
+                and (key == pg.K_s or action == 1)
+            ):
                 self.mode = "Replace"
             elif row and (key == pg.K_RETURN or action == 2):
                 self.mode = "Load"
@@ -87,6 +91,8 @@ class Picker:
                     raise FileExistsError
                 self.closed = True
                 return current
+            if state is None or self.load_only:
+                raise ValueError
             if self.mode == "Replace" and row:
                 save_manual(self.path, state, CAMPAIGN, row.name, expected_head=row.head)
             else:
@@ -172,9 +178,10 @@ class Picker:
                 s, ACTIONS[2], "Save [Enter]" if self.mode == "New" else self.mode + " [Y]", True
             )
         else:
-            button(s, ACTIONS[0], "New [N]", True)
+            if not self.load_only:
+                button(s, ACTIONS[0], "New [N]", True)
             if self.rows:
-                if not self.rows[self.index].automatic:
+                if not self.load_only and not self.rows[self.index].automatic:
                     button(s, ACTIONS[1], "Replace [S]")
                 button(s, ACTIONS[2], "Load [Enter]")
         button(s, ACTIONS[3], ("Cancel" if self.mode else "Close") + " [Esc]")

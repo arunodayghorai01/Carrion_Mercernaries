@@ -297,3 +297,7 @@ M opens the desktop map menu. Esc prompts when the current snapshot differs from
 ## 2026-12-26 - SAVE-01 browser exit parity
 
 Browser Save and leave waits for storage acknowledgement. A simulated quota failure kept the paused journey visible and retry returned to title. Cancelling quickload preserved progress. Checked the staged Python entry point with simulated browser storage and inspected 800x450 and 1280x720 renders. 133 focused tests passed in each working and isolated copy, Ruff and pip check passed. Packaged WASM remains unverified without the runtime. Next check desktop title slot selection.
+
+## 2026-12-26 - SAVE-01 desktop title load
+
+F6 or the Load target opens a load-only slot picker. Continue still selects the latest save. Verified keyboard and mouse write attempts leave named revision unchanged, cancellation and confirmed entry-point load restore the paid escort journey. Inspected title and picker at 800x450. 134 focused tests passed per working and isolated copy, Ruff and pip check passed. Next audit remaining recovery scenarios and battle baseline.

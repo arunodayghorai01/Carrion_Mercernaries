@@ -134,7 +134,11 @@ def run_escort(monkeypatch):
         (pg.K_t, pg.K_3, pg.K_RETURN),
         (pg.K_ESCAPE, pg.K_ESCAPE, pg.K_f, pg.K_ESCAPE),
         (pg.K_s,),
-        (pg.K_r,),
+        (pg.K_F6,),
+        (pg.K_n, pg.K_s, pg.K_RETURN),
+        (pg.K_ESCAPE, pg.K_ESCAPE),
+        (pg.K_F6,),
+        (pg.K_RIGHT, pg.K_LEFT, pg.K_RETURN),
         (pg.K_y,),
     ])
     draw = main.Atlas.draw

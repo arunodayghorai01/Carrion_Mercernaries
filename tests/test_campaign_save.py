@@ -1695,3 +1695,27 @@ def test_desktop_exit_menu_dirty_route_and_failed_storage(monkeypatch, tmp_path)
     assert b.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_l), (0, 0))
     assert not b.menu_open
     assert b.resume_latest() and b.snapshot().encode() == before
+
+
+def test_title_load_only_mouse_and_keys(tmp_path):
+    from carrion.campaign.desktop_save import save_manual, slots
+    from carrion.ui.save_picker import ACTIONS, CAMPAIGN, Picker
+    from carrion.ui.title import Title
+
+    title = Title()
+    title.can_resume = True
+    click = pg.event.Event(pg.MOUSEBUTTONDOWN, button=1)
+    y = title.boxes()[4].centery
+    assert title.handle(click, (125, y)) == "resume"
+    assert title.handle(click, (300, y)) == "browse"
+    path = tmp_path / "campaign.sqlite3"
+    save_manual(path, Atlas().snapshot(), CAMPAIGN, "Before crossing")
+    picker = Picker(path, load_only=True)
+    head = picker.rows[0].head
+    for i, key in enumerate((pg.K_n, pg.K_s)):
+        picker.handle(pg.event.Event(pg.KEYDOWN, key=key), (0, 0), None)
+        picker.handle(click, ACTIONS[i].center, None)
+        assert not picker.mode
+    assert picker.handle(click, ACTIONS[2].center, None) is None
+    assert picker.handle(click, ACTIONS[2].center, None).head == head
+    assert [row.head for row in slots(path, CAMPAIGN)] == [head]
