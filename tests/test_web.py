@@ -82,11 +82,17 @@ from carrion.campaign.bandits import GANGS
 from carrion.campaign.overland import March
 from carrion.campaign.snapshot import decode
 store = []
+fail_once = True
 def send(raw):
+    global fail_once
     data = json.loads(raw)
     assert data["kind"] == "auto"
     result = store
     if "body" in data:
+        if len(store) == 2 and fail_once:
+            fail_once = False
+            platform.window.valeReply = json.dumps(dict(id=data["id"], error="Quota"))
+            return
         result = len(store) + 1
         store.insert(0, dict(kind="auto", slot="", revision=result, body=data["body"]))
     platform.window.valeReply = json.dumps(dict(id=data["id"], result=result))
@@ -97,14 +103,31 @@ def seed(a, **kw):
     a.trip.hour = 24
     a.march = March(GANGS[0].location(29), [])
 main.Atlas.__init__ = seed
-keys = iter([pg.K_c, pg.K_t, pg.K_RETURN, pg.K_e, pg.K_a, pg.K_y, None])
+keys = iter([pg.K_c, pg.K_t, pg.K_RETURN, pg.K_e, pg.K_a, pg.K_y,
+             pg.K_m, pg.K_l, pg.K_ESCAPE, pg.K_m, pg.K_s, pg.K_s, pg.K_c, None])
+titles = []
+title_draw = main.Title.draw
+def title(menu, *args):
+    titles.append(len(store))
+    return title_draw(menu, *args)
+main.Title.draw = title
+draw = main.Atlas.draw
+states = []
+def inspect(a, screen):
+    draw(a, screen)
+    states.append((a.menu_open, bool(a.menu_error), len(store)))
+main.Atlas.draw = inspect
 def flip():
     key = next(keys)
     pg.event.post(pg.event.Event(pg.QUIT if key is None else pg.KEYDOWN, key=key))
 pg.display.flip = flip
 main.run()
-assert len(store) == 2
-assert decode(store[1]["body"]).patrols.contact == GANGS[0]
+assert titles == [0, 3], titles
+assert (True, True, 2) in states
+assert states[-1][0] is False and states[-1][2] == 3
+assert len(store) == 3
+assert store[0]["body"] == store[1]["body"]
+assert decode(store[2]["body"]).patrols.contact == GANGS[0]
 saved = decode(store[0]["body"])
 assert saved.trip.hour == 32 and not saved.patrols.contact
 """

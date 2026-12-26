@@ -47,6 +47,7 @@ async def exchange(atlas: "Atlas", action: str) -> None:
         if not isinstance(raw, str) or len(raw.encode("utf8")) >= 200000:
             raise ValueError("Invalid campaign file")
         atlas.restore(decode(raw), False)
+        atlas.saved_state = ""
         atlas.notice = "Imported and paused. Press S to save."
         return
     kind = "auto" if action in ("Autosave", "Resume") else "quick"
@@ -72,11 +73,12 @@ async def exchange(atlas: "Atlas", action: str) -> None:
     revision = await request(kind=kind, body=body, valid=valid, expected=expected)
     if type(revision) is not int or revision <= expected:
         raise ValueError("Missing commit")
+    atlas.saved_state = body
     if kind == "quick":
         atlas.notice = "Campaign saved"
 
 
-async def quickslot(atlas: "Atlas", action: str) -> None:
+async def quickslot(atlas: "Atlas", action: str) -> bool:
     try:
         from platform import window
 
@@ -95,10 +97,11 @@ async def quickslot(atlas: "Atlas", action: str) -> None:
     except Exception:  # noqa: BLE001 - JS proxy errors vary by browser
         error = action + " failed. Check browser storage."
     else:
-        return
+        return True
     atlas.notice = error
     if atlas.visit is not None:
         atlas.visit.notice = error
+    return False
 
 
 async def flush(atlas: "Atlas") -> None:

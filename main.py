@@ -72,7 +72,15 @@ async def play() -> None:
                     from carrion.ui.web_slot import quickslot
 
                     action, atlas.browser_action = atlas.browser_action, ""
-                    await quickslot(atlas, action)
+                    if action == "SaveExit":
+                        if await quickslot(atlas, "Autosave"):
+                            atlas.menu_open = False
+                            travelling = False
+                            menu.refresh_saves()
+                        else:
+                            atlas.menu_error = atlas.notice
+                    else:
+                        await quickslot(atlas, action)
                     break
                 if atlas.fight and atlas.patrols.contact:
                     atlas.fight = False

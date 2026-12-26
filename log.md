@@ -699,3 +699,7 @@ Automatic saves now follow committed visit changes including hiring, market tran
 ## 2026-12-26 - SAVE-01 desktop pause menu and exit recovery
 
 M opens the desktop map menu. Esc prompts when the current snapshot differs from the last save. Resume, F6, Save and leave and Leave without saving preserve the quickslot. Simulated disk-full failure stayed on the journey with a visible error. Verified exact road progress after retry. Main loop saved and resumed a changed routing preference after escort payment at both 800x450 and 1280x720. Inspected both sizes. Campaign and launch selection 133 passed locally and 133 in review. Ruff and pip check passed. Next check browser exit parity and error recovery.
+
+## 2026-12-26 - SAVE-01 browser exit parity
+
+Browser Save and leave waits for storage acknowledgement. A simulated quota failure kept the paused journey visible and retry returned to title. Cancelling quickload preserved progress. Checked the staged Python entry point with simulated browser storage and inspected 800x450 and 1280x720 renders. 133 focused tests passed in each working and isolated copy, Ruff and pip check passed. Packaged WASM remains unverified without the runtime. Next check desktop title slot selection.

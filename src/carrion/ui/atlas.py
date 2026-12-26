@@ -52,6 +52,17 @@ MENU_ACTIONS = (
 )
 
 
+def menu_actions() -> tuple[tuple[int, str], ...]:
+    if WEB:
+        return (
+            MENU_ACTIONS[0],
+            (pg.K_l, "Load quicksave   [L]"),
+            MENU_ACTIONS[2],
+            (pg.K_t, "Leave without saving   [T]"),
+        )
+    return MENU_ACTIONS
+
+
 def menu_button(index: int) -> pg.Rect:
     return pg.Rect(439, 264 + index * 60, 402, 48)
 
@@ -323,24 +334,31 @@ class Atlas:
         if self.menu_open:
             if click:
                 k = next(
-                    (key for i, (key, _) in enumerate(MENU_ACTIONS) if menu_button(i).collidepoint(pos)),
+                    (key for i, (key, _) in enumerate(menu_actions()) if menu_button(i).collidepoint(pos)),
                     None,
                 )
+            if WEB and k == pg.K_l:
+                self.menu_open = False
+                self.pending_slot = "Load"
+                return False
             if k == pg.K_s:
+                if WEB:
+                    self.browser_action = "SaveExit"
+                    return False
                 if not self.checkpoint():
                     self.menu_error = "Save failed. Try F6 or resume the journey."
                     return False
                 self.menu_open = False
                 return True
-            if k == pg.K_l:
+            if k == (pg.K_t if WEB else pg.K_l):
                 self.menu_open = False
                 return True
             if k in (pg.K_ESCAPE, pg.K_m, pg.K_RETURN):
                 self.menu_open = False
-            if k != pg.K_F6:
+            if WEB or k != pg.K_F6:
                 return False
             self.menu_open = False
-        elif self.persist and not WEB and (
+        elif (self.persist or WEB) and (
             k == pg.K_m or (click and pg.Rect(BUTTONS[4]).collidepoint(pos))
             or (k == pg.K_ESCAPE and self.saved_state != self.snapshot().encode())
         ):
@@ -739,7 +757,7 @@ class Atlas:
             action,
             "Resupply   [B]",
             "Clear route   [X]",
-            "Menu   [M]" if self.persist and not WEB else "Menu   [Esc]",
+            "Menu   [M]" if self.persist or WEB else "Menu   [Esc]",
             "Pause" if self.speed else "Resume" if t.stops else "At rest",
             "1x",
             "2x",
@@ -853,7 +871,7 @@ class Atlas:
             label(s, "Campaign paused", 640, 181, 30, GOLD)
             dirty = self.saved_state != self.snapshot().encode()
             label(s, "Unsaved progress" if dirty else "Progress saved", 640, 227, 19)
-            for i, (_, title) in enumerate(MENU_ACTIONS):
+            for i, (_, title) in enumerate(menu_actions()):
                 button(s, menu_button(i), title, i == 0)
             message = self.menu_error or "Save and leave uses an automatic slot."
             label(s, message, 640, 535, 18, GOLD)
