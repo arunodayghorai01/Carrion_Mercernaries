@@ -9,11 +9,11 @@ from .company import CANDIDATES, FOUNDERS, PRICES, TRADER_CASH, TRADER_STOCK, Co
 from .contracts import legacy, restore
 from .overland import TICKS, XY, March, Point
 from .supply import Lane, lanes
-from .travel import ROADS, Journey
+from .travel import ROADS, TOWNS, Journey
 
 TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 11, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 12, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -77,6 +77,12 @@ def point(pair: list[float]) -> Point:
 def company(data: dict, hour: int, cleared: bool) -> Company:
     check(data.keys() == Company.__dataclass_fields__.keys())
     c = Company(**data)
+    for values in (c.heat, c.standing):
+        check(isinstance(values, list) and len(values) == len(TOWNS))
+        check(all(type(n) is int and abs(n) <= 10**9 for n in values))
+    check(min(c.heat) >= 0 and isinstance(c.reputation, dict))
+    for key, score in c.reputation.items():
+        check(bool(key.strip()) and type(score) is int and abs(score) <= 10**9)
     number(c.battles)
     c.contracts = restore(data["contracts"], hour, cleared, c.battles)
     number(c.trade_revision)
@@ -131,6 +137,11 @@ def decode(raw: str) -> Snapshot:
     try:
         check(type(raw) is str and len(raw) < 200000)
         data = json.loads(raw)
+        if type(data["schema"]) is int and 1 <= data["schema"] <= 11:
+            defaults = Company()
+            for key in ("standing", "heat", "reputation"):
+                check(key not in data["company"])
+                data["company"][key] = getattr(defaults, key)
         if type(data["schema"]) is int and 1 <= data["schema"] <= 10:
             old = data["company"]
             check("supply" not in old)
@@ -201,6 +212,8 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 10
         if type(data["schema"]) is int and data["schema"] == 10:
             data["schema"] = 11
+        if type(data["schema"]) is int and data["schema"] == 11:
+            data["schema"] = 12
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

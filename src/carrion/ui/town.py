@@ -168,6 +168,8 @@ class Visit:
                         ("job", "Contract   /   The Sealed Roll"),
                     ]
                 )
+            if due := c.restitution(t):
+                items.append((f"pay:{due}", f"Clear local warrant   /   Pay {due} crowns"))
             return items + [
                 ("party", "Company   /   Roster"),
                 ("rest", "Camp   /   Rest until dawn"),
@@ -321,7 +323,11 @@ class Visit:
             return False
         action = opts[self.index][0]
         self.notice = ""
-        if action.startswith("shift:"):
+        if action.startswith("pay:"):
+            paid = c.pay_restitution(t, int(action[4:]))
+            self.index = 0
+            self.notice = "Warrant cleared. Standing unchanged." if paid else "Not enough crowns"
+        elif action.startswith("shift:"):
             self.shift = int(action[-1])
             self.page, self.index = "duties", 0
         elif action.startswith("role:"):
@@ -396,7 +402,12 @@ class Visit:
         p, t, c = self.page, self.t, self.c
         scene = "village" if t.town == 0 else "ford" if t.town == 1 else "road"
         title = TOWNS[t.town]
-        lines = ["Choose a service", "Time stands still while you browse."]
+        lines = [f"Local standing  {c.standing[t.town]}", "Time stands still while you browse."]
+        if p == "town" and c.restitution(t):
+            lines[1] = "Payment clears local heat only."
+            if c.deadline is not None and not c.paid and len(self.options()) == 6:
+                left = c.deadline - t.hour
+                lines[0] += "   /   Roll " + (f"{left}h left" if left >= 0 else "overdue")
         if p == "inn":
             title, scene = "The Black Reed", "inn"
             lines = ["Available for hire", "Inspect a recruit before paying."]
@@ -609,7 +620,7 @@ class Visit:
             ]
             for i, line in enumerate(details):
                 text(s, line, 804, 364 + i * 36, 18, GOLD if not i else PAPER)
-        if c.deadline is not None and not c.paid and p == "town":
+        if c.deadline is not None and not c.paid and p == "town" and len(self.options()) < 6:
             text(
                 s,
                 "The Sealed Roll   /   "

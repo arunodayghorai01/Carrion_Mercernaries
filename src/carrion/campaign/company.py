@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from carrion.campaign.contracts import ROLL, SASH, Contract, offers
 from carrion.campaign.supply import ORIGINS, TARGET, Lane, lanes
-from carrion.campaign.travel import Journey
+from carrion.campaign.travel import TOWNS, Journey
 from carrion.combat.gear import DEFAULTS
 
 
@@ -86,6 +86,7 @@ def prices_at(item: str, market: int) -> tuple[int, int]:
 # Provisional pack units. A sealed parcel occupies one unit until delivered or returned.
 CAPACITY = 20
 PATROL_DELAY_HOURS = 72
+RESTITUTION_PER_POINT = 10
 WEIGHT = {"Linen": 1, "Herbs": 1, "Iron": 3, "Tools": 2, "Bandages": 1}
 
 
@@ -127,6 +128,9 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    standing: list[int] = field(default_factory=lambda: [0] * len(TOWNS))
+    reputation: dict[str, int] = field(default_factory=dict)
+    heat: list[int] = field(default_factory=lambda: [0] * len(TOWNS))
     supply: dict[str, Lane] = field(default_factory=lanes)
     camp: dict[str, int] | None = None
     duties: list[dict[str, str]] = field(default_factory=lambda: [{}, {}])
@@ -250,6 +254,26 @@ class Company:
     @property
     def wages(self) -> int:
         return sum(CANDIDATES[k].wage for k in self.hired)
+
+    def report_theft(self, trip: Journey, witness: str | None) -> bool:
+        if trip.stops or not witness or not 0 <= trip.town < len(TOWNS):
+            return False
+        self.standing[trip.town] -= 1
+        self.heat[trip.town] += 1
+        return True
+
+    def restitution(self, trip: Journey) -> int:
+        if trip.stops or not 0 <= trip.town < len(TOWNS):
+            return 0
+        return self.heat[trip.town] * RESTITUTION_PER_POINT
+
+    def pay_restitution(self, trip: Journey, quoted: int) -> bool:
+        due = self.restitution(trip)
+        if not due or quoted != due or trip.gold < due:
+            return False
+        trip.gold -= due
+        self.heat[trip.town] = 0
+        return True
 
     def disrupt_imports(self, hour: int, endpoints: tuple[int, int]) -> None:
         for item, lane in self.supply.items():

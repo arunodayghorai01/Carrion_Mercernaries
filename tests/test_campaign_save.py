@@ -386,6 +386,8 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
+    for key in ("standing", "heat", "reputation"):
+        legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
     legacy["company"]["stalls"].pop()
@@ -456,6 +458,8 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
+        for key in ("standing", "heat", "reputation"):
+            old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
         old["schema"] = 7
@@ -566,6 +570,8 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
+    for key in ("standing", "heat", "reputation"):
+        data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
     assert a.company.duties == [{}, {}]
@@ -685,6 +691,8 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
+    for key in ("standing", "heat", "reputation"):
+        data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
     c.settle(t)
@@ -810,3 +818,33 @@ def test_direct_trade_pays_wages_and_restores_full_provisions():
         assert "complete" in c.trade(t, item, 4, buy=False)
     assert t.provision() and t.provision() and t.food == 36
     assert t.gold == start + 32 - 4 - 20 and not c.arrears and not c.load
+
+
+def test_local_warrant_survives_sale_and_restitution_is_final():
+    a = Atlas()
+    t, c = a.trip, a.company
+    c.reputation["fixture"] = 5
+    assert not c.report_theft(t, None)
+    assert c.report_theft(t, "merchant")
+    assert "complete" in c.trade(t, "Linen", 1, buy=True)
+    assert "complete" in c.trade(t, "Linen", 1, buy=False)
+    a.restore(decode(a.snapshot().encode()), False)
+    t, c = a.trip, a.company
+    due = c.restitution(t)
+    assert due == 10 and c.heat[0] == 1
+    t.town = 1
+    assert not c.pay_restitution(t, due) and c.standing[1] == 0
+    t.town = 0
+    t.gold = due - 1
+    assert not c.pay_restitution(t, due) and c.heat[0] == 1
+    t.gold = 30
+    assert not c.pay_restitution(t, due + 1)
+    assert c.pay_restitution(t, due)
+    saved = decode(a.snapshot().encode())
+    assert not saved.company.pay_restitution(saved.trip, due)
+    assert saved.trip.gold == 20 and saved.company.standing[0] == -1
+    assert saved.company.reputation == {"fixture": 5}
+    data = json.loads(saved.encode())
+    data["company"]["heat"][0] = -1
+    with pytest.raises(ValueError):
+        decode(json.dumps(data))
