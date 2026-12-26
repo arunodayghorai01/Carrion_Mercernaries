@@ -11,10 +11,13 @@ from carrion.campaign.company import (
     DUTIES,
     FOUNDERS,
     GUILD_LOSS,
+    PASS_COST,
     PRICES,
+    PURSUIT_HOURS,
     REPORTS,
     RESTITUTION_PER_POINT,
     RULERS,
+    TOWN_IDS,
     TRADER,
     WEIGHT,
     Company,
@@ -183,7 +186,7 @@ class Visit:
                     ]
                 )
             if due := c.restitution(t):
-                items.append((f"pay:{due}", f"Clear local warrant   /   Pay {due} crowns"))
+                items.append(("warrant", f"Local warrant   /   {due} crowns due"))
             items += [
                 ("party", "Company   /   Roster"),
                 ("rest", "Camp   /   Rest until dawn"),
@@ -191,6 +194,12 @@ class Visit:
             if t.town in (0, 1) and not c.heat[t.town]:
                 items.append(("theft", "Merchant's herbs   /   Inspect"))
             return items
+        if p == "warrant":
+            due = c.restitution(t)
+            choices = [("town", "Return to town"), (f"pay:{due}", f"Clear warrant   /   {due} crowns")]
+            if TOWN_IDS[t.town] not in c.passage:
+                choices.append(("permit", f"Travel permit   /   {PASS_COST} crowns"))
+            return choices
         if p == "theft":
             return [("town", "Leave the herbs"), ("take", "Steal one bundle")]
         if p == "inn":
@@ -357,7 +366,11 @@ class Visit:
         elif action == "take":
             self.notice = c.take_herbs(t, self.quote)
             self.page, self.index, self.quote = "town", 0, None
+        elif action == "permit":
+            self.notice = "Pass granted. Warrant remains." if c.buy_pass(t) else "Check funds"
+            self.page, self.index = "town", 0
         elif action.startswith("pay:"):
+            self.page = "town"
             paid = c.pay_restitution(t, int(action[4:]))
             self.index = 0
             self.notice = "Warrant cleared. Standing unchanged." if paid else "Not enough crowns"
@@ -443,11 +456,19 @@ class Visit:
             if c.rival_phase:
                 lines[1] = REPORTS[c.rival_phase]
             if c.restitution(t):
-                lines[1] = "Payment clears local heat only."
+                lines[1] = {
+                    "permit": "Permit valid. Warrant remains.",
+                    "pursued": "Guards evaded. Warrant remains.",
+                }.get(c.passage.get(TOWN_IDS[t.town], ""), f"Guards will pursue on departure (+{PURSUIT_HOURS}h).")
             if c.deadline is not None and not c.paid and len(self.options()) == 6:
                 left = c.deadline - t.hour
                 lines[0] += "   /   Roll " + (f"{left}h left" if left >= 0 else "overdue")
-        if p == "theft":
+        if p == "warrant":
+            title = "Local warrant"
+            lines = ["Restitution clears local heat only.", "Standing remains unchanged."]
+            if TOWN_IDS[t.town] not in c.passage:
+                lines[1] = f"Permit avoids pursuit (+{PURSUIT_HOURS}h). Debt stays."
+        elif p == "theft":
             title, scene = "The merchant sees you", "stall"
             guild = c.reputation.get("guild", 0)
             lines = [

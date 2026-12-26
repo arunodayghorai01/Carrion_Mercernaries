@@ -424,8 +424,8 @@ class Atlas:
             t = self.trip
             while self.elapsed + 1e-9 >= 1 / TICKS and m.path:
                 self.elapsed = max(0, self.elapsed - 1 / TICKS)
+                self.notice = self.company.pursue(t) if m.pos == XY[t.town] else ""
                 m.tick(t)
-                self.notice = ""
                 if not m.path and m.town is not None:
                     t.town = m.town
                     self.march = None
@@ -443,6 +443,8 @@ class Atlas:
             self.elapsed -= 1
             self.notice = ""
             previous = self.trip.town
+            if not self.trip.progress:
+                self.notice = self.company.pursue(self.trip)
             self.patrols.tick(self.trip)
             if previous != self.trip.town:
                 self.checkpoint()

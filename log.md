@@ -573,3 +573,7 @@ src/carrion/campaign/{company,snapshot}.py and ui/town.py save control revisions
 ## 2026-12-26 - CAM-12 autonomous Greyford siege
 
 src/carrion/campaign/{company,snapshot}.py and ui/town.py run one provisional rival campaign from hour 222 with a day of road disruption and two days of occupation. Schema 16 defers it on older saves. tests/test_campaign_save.py and test_encounter.py verify hourly reloads during takeover, one parcel payment, continued provisioning and return to Dunmere, delayed linen delivery and restored council. 78 focused local and 73 isolated tests passed, Ruff and pip check passed. Inspected main.py at 800x450 with accelerated time. No separate Greyford resident roster exists to verify. Full suite, hardware and WASM pending. Next local permits and pursuit. Rival strategy and map heraldry remain open.
+
+## 2026-12-26 - CAM-10 local passage and pursuit
+
+src/carrion/campaign/{company,snapshot}.py and ui/{town,atlas}.py offer a provisional 3-crown local permit or a one-time 2h pursuit on departure per warrant. Only restitution removes heat. Schema 17 saves passage status. tests/test_campaign_save.py and test_encounter.py cover road and cross-country resumes, jurisdiction, permit replay and payment. 81 focused local and 76 isolated tests passed, Ruff and pip check passed. Fixed stale permit warning found at 800x450 and replayed main.py theft through payment. Full suite, physical display and WASM pending. Next standing discounts, resident persistence and rival reports on map. Death, succession and final art decisions deferred.

@@ -88,6 +88,8 @@ CAPACITY = 20
 PATROL_DELAY_HOURS = 72
 RESTITUTION_PER_POINT = 10
 GUILD_LOSS = 1
+PASS_COST = 3
+PURSUIT_HOURS = 2
 RIVAL_START = 222
 SIEGE_HOURS = 24
 OCCUPATION_HOURS = 48
@@ -142,6 +144,7 @@ class Company:
     trade_revision: int = 0
     rival_start: int = RIVAL_START
     rival_phase: int = 0
+    passage: dict[str, str] = field(default_factory=dict)
     control: dict[str, list] = field(default_factory=dict)
     rescues: dict[str, int] = field(default_factory=dict)
     missed_pay: dict[str, int] = field(default_factory=dict)
@@ -305,8 +308,27 @@ class Company:
         if not due or quoted != due or trip.gold < due:
             return False
         trip.gold -= due
+        self.passage.pop(TOWN_IDS[trip.town], None)
         self.heat[trip.town] = 0
         return True
+
+    def buy_pass(self, trip: Journey) -> bool:
+        if not self.restitution(trip) or trip.gold < PASS_COST:
+            return False
+        town = TOWN_IDS[trip.town]
+        if town in self.passage:
+            return False
+        self.passage[town] = "permit"
+        trip.gold -= PASS_COST
+        return True
+
+    def pursue(self, trip: Journey) -> str:
+        town = TOWN_IDS[trip.town]
+        if not self.heat[trip.town] or town in self.passage:
+            return ""
+        self.passage[town] = "pursued"
+        trip.hour += PURSUIT_HOURS
+        return f"Evaded town guards   /   +{PURSUIT_HOURS}h"
 
     def advance_rivals(self, hour: int) -> None:
         capture = self.rival_start + SIEGE_HOURS

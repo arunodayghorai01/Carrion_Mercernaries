@@ -386,7 +386,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
@@ -458,7 +458,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
-        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
+        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
             old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
@@ -570,7 +570,7 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
         data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
@@ -691,7 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control", "rival_start", "rival_phase", "passage"):
         data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
@@ -977,3 +977,41 @@ def test_autonomous_siege_mid_contract_and_relief():
         saved.company.settle(saved.trip)
         saved.company.parcel(saved.trip)
         assert saved == a.snapshot()
+
+
+@pytest.mark.parametrize("permit", [True, False])
+def test_local_pass_or_single_pursuit(permit):
+    a = Atlas()
+    t, c = a.trip, a.company
+    c.report_theft(t, "merchant")
+    if permit:
+        assert c.buy_pass(t) and not c.buy_pass(t)
+    assert t.depart(1)
+    for _ in range(6):
+        a.speed = 1
+        a.update(1)
+        a.restore(decode(a.snapshot().encode()), False)
+    t, c = a.trip, a.company
+    assert t.hour == (14 if permit else 16)
+    assert t.gold == (117 if permit else 120) and c.heat[:2] == [1, 0]
+    assert not c.buy_pass(t) and not c.pursue(t)
+    assert t.depart(0)
+    a.speed = 1
+    a.update(6)
+    assert not c.pursue(t) and c.pay_restitution(t, 10)
+    assert not c.passage and not c.heat[0]
+
+
+def test_cross_country_guard_delay_survives_resume():
+    from carrion.campaign.overland import TICKS
+
+    a = Atlas()
+    a.company.report_theft(a.trip, "merchant")
+    a.march = March(XY[0], [])
+    assert a.march.order(XY[3], 3)
+    for _ in range(2):
+        a.speed = 1
+        a.update(1 / TICKS)
+        a.restore(decode(a.snapshot().encode()), False)
+        assert a.trip.hour == 10
+        assert a.company.passage == {"dunmere": "pursued"}
