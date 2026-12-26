@@ -7,7 +7,7 @@ from random import Random
 
 import pygame as pg
 
-from carrion.campaign.overland import river
+from carrion.campaign.overland import PEAKS, WOODS, river
 
 
 @lru_cache(None)
@@ -104,20 +104,7 @@ def landscape(towns: tuple[tuple[int, int], ...], roads: list[list[pg.Vector2]])
                     for k in (-14, 14):
                         pg.draw.circle(s, "#493422", p + v * k, 2)
     objects = []
-    for cx, cy in (
-        (60, 171),
-        (260, 367),
-        (396, 384),
-        (773, 126),
-        (897, 446),
-        (78, 552),
-        (444, 98),
-        (466, 445),
-        (852, 578),
-        (744, 223),
-        (145, 228),
-        (695, 356),
-    ):
+    for cx, cy in WOODS:
         for _ in range(145):
             x, y = int(r.gauss(cx * 2, 93)), int(r.gauss(cy * 2, 55))
             if (
@@ -129,7 +116,7 @@ def landscape(towns: tuple[tuple[int, int], ...], roads: list[list[pg.Vector2]])
             if any((x - 2 * u) ** 2 + (y - 2 * v) ** 2 < 12000 for u, v in towns):
                 continue
             objects.append((y, x, r.choice(("pine", "pine", "oak")), r.randrange(31, 65)))
-    for x, y in ((479, 222), (1750, 376), (810, 1320), (47, 952), (830, 123), (1431, 175)):
+    for x, y in PEAKS:
         for _ in range(14):
             objects.append(
                 (

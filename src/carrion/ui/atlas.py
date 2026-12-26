@@ -90,7 +90,7 @@ class Atlas:
         start = road_point(t.town, t.stops[0], t.progress + self.elapsed) if t.stops else XY[t.town]
         march = self.march or March(start, [], ticks=int(self.elapsed * TICKS))
         if not march.order(goal, town):
-            self.notice = "Choose dry ground beyond the river"
+            self.notice = "Choose dry ground or steer around peaks"
             return
         if not self.march:
             self.elapsed %= 1 / TICKS

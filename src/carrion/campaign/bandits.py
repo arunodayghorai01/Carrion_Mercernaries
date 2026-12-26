@@ -7,7 +7,7 @@ from carrion.combat.duel import Fighter
 from carrion.combat.skirmish import Battle
 
 from .company import CANDIDATES, FOUNDERS
-from .overland import Point, bank, road_point, sight
+from .overland import Point, bank, clear_view, road_point, sight
 from .travel import Journey, route
 
 
@@ -26,7 +26,9 @@ class Gang:
         return sight(hour, 60 + self.reward)
 
     def sees(self, point: Point, hour: float) -> bool:
-        return dist(point, self.location(hour)) <= self.radius(hour)
+        return dist(point, self.location(hour)) <= self.radius(hour) and clear_view(
+            point, self.location(hour)
+        )
 
     def position(self, hour: float) -> float:
         span = route(self.a, self.b)[0] - 2
@@ -55,7 +57,9 @@ class Patrols:
         return [
             g
             for g in GANGS
-            if g not in self.defeated and dist(point, g.location(hour)) <= sight(hour, 172)
+            if g not in self.defeated
+            and dist(point, g.location(hour)) <= sight(hour, 172)
+            and clear_view(point, g.location(hour))
         ]
 
     def scout(self, point: Point, hour: float) -> None:

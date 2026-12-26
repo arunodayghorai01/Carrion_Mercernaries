@@ -9,6 +9,40 @@ Point = tuple[float, float]
 XY = ((118, 332), (418, 266), (635, 146), (825, 315), (720, 527), (327, 513))
 STEP = 1.0
 TICKS = 40
+WOODS = (
+    (60, 171),
+    (260, 367),
+    (396, 384),
+    (773, 126),
+    (897, 446),
+    (78, 552),
+    (444, 98),
+    (466, 445),
+    (852, 578),
+    (744, 223),
+    (145, 228),
+    (695, 356),
+)
+PEAKS = ((479, 222), (1750, 376), (810, 1320), (47, 952), (830, 123), (1431, 175))
+
+
+def crosses(p: Point, q: Point, center: Point, rx: float, ry: float) -> bool:
+    """Closest point on the segment in unit ellipse coordinates."""
+    x, y = (p[0] - center[0]) / rx, (p[1] - center[1]) / ry
+    dx, dy = (q[0] - p[0]) / rx, (q[1] - p[1]) / ry
+    length = dx * dx + dy * dy
+    f = min(1.0, max(0.0, -(x * dx + y * dy) / length)) if length else 0
+    return (x + dx * f) ** 2 + (y + dy * f) ** 2 < 1
+
+
+def blocked(p: Point, q: Point) -> bool:
+    return any(crosses(p, q, (x / 2, y / 2), 24, 15) for x, y in PEAKS)
+
+
+def clear_view(p: Point, q: Point) -> bool:
+    if dist(p, q) <= 15:
+        return True
+    return not blocked(p, q) and not any(crosses(p, q, tree, 34, 20) for tree in WOODS)
 
 
 def river(y: float) -> float:
@@ -47,7 +81,7 @@ def sight(hour: float, base: int) -> float:
     return base * (1 if 6 <= hour % 24 < 19 else 0.6)
 
 
-def trail(start: Point, end: Point) -> list[Point]:
+def _trail(start: Point, end: Point) -> list[Point]:
     """Follow the bank around bends and use public bridges when changing sides."""
     if abs(bank(end)) < 14:
         return []
@@ -73,6 +107,16 @@ def trail(start: Point, end: Point) -> list[Point]:
         bridges.append(bridge if bank(start) < 0 else bridge[::-1])
     span = min(bridges, key=lambda pts: dist(start, pts[0]) + dist(end, pts[-1]))
     return land(start, span[0]) + span[1:] + land(span[-1], end)
+
+
+def trail(start: Point, end: Point) -> list[Point]:
+    path = _trail(start, end)
+    previous = start
+    for point in path:
+        if blocked(previous, point) and not blocked(previous, previous):
+            return []
+        previous = point
+    return path
 
 
 @dataclass

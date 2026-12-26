@@ -185,3 +185,7 @@ Reviewed CAM-01 through CAM-12, ROADMAP, docs/BATTLE_BASELINE and FUTURE_FEATURE
 ## 2026-12-26 - CAM-03 return selection
 
 src/carrion/ui/town.py restores the selected product and building on Back. tests/test_town.py checks Herbs to Market to town to the same map state with no clock change or automatic re-entry. Kept confirmation defaults after the initial broad fix broke refusal navigation. 86 local and 81 isolated focused tests passed including refusal, Ruff and pip check passed. Inspected highlighted Market in main.py at 800x450. Next CAM-02 terrain visibility and CAM-04 recruitment limits. Full suite, physical device and browser runtime pending.
+
+## 2026-12-26 - CAM-02 woodland sight and peak obstructions
+
+src/carrion/campaign/{overland,bandits}.py share terrain centers with rendering/vale.py. Woodland and peaks screen patrol markers, alerts and scouting beyond provisional close contact. ui/atlas.py explains rejected peak or water orders. tests/test_atlas.py checks concealed Wolves, rejected crossing preserving orders and identical free-march contacts at 1x and 4x. 88 local and 83 isolated focused tests passed, Ruff and pip check passed. Compared hidden and visible Wolves in main.py at 800x450. No separate ranged patrol targeting exists. Cover uses approximate terrain clusters. Next recruitment capacity. Full suite, hardware and WASM pending.

@@ -182,3 +182,35 @@ def test_cross_country_public_bridge_and_interception():
     v.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_SPACE), (0, 0))
     v.update(1)
     assert not v.patrols.contact
+
+
+def test_woodland_conceals_patrol_and_peak_rejects_order():
+    from carrion.campaign.bandits import GANGS, Patrols
+    from carrion.campaign.overland import March, clear_view
+
+    wolves = GANGS[0]
+    hidden = (695, 378)
+    patrols = Patrols()
+    assert not clear_view(hidden, wolves.location(7))
+    assert wolves not in patrols.visible(hidden, 7) and not wolves.sees(hidden, 7)
+    patrols.scout(hidden, 7)
+    assert not patrols.contact
+    assert wolves in patrols.visible((745, 310), 7)
+    m = March((180, 111), [])
+    assert m.order((180, 166))
+    original = m.path.copy()
+    assert not m.order((300, 111)) and m.path == original
+
+
+def test_free_march_speed_parity_through_woods():
+    def run(speed):
+        a = Atlas()
+        a.steer((302, 454))
+        a.speed = speed
+        for _ in range(100):
+            a.update(0.125)
+            if a.patrols.contact:
+                return a.snapshot().encode()
+        raise AssertionError("Expected patrol interception")
+
+    assert run(1) == run(4)
