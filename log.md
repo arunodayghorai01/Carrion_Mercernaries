@@ -623,3 +623,7 @@ tests/test_lifecycle.py compares standard and tactical six-versus-eight fixtures
 ## 2026-12-26 - UX-01 6v8 performance and eligibility
 
 src/carrion/combat/skirmish.py checks a single enemy for attack eligibility. tests/test_lifecycle.py reconciles against full visibility on both sides. tools/simulation/profile_frames.py separates update, drawing, scaling and flip. docs/BATTLE_BASELINE.md records hidden 1080p runs of 1200 frames per phase per ruleset. 106 local and 106 isolated tests passed, Ruff and pip check passed. Peak phase p95 was 10.08 ms with dummy audio. Live performance, physical controls, full suite and WASM remain unverified. Next release fixtures and launch guidance.
+
+## 2026-12-26 - Desktop release fixture and campaign save guide
+
+Ran main.run in isolated SDL dummy subprocesses at 800x450 and 1280x720. Scaled clicks from title through squad counters, map and deployment produced six allies, eight opponents and no delegated fighters. Inspected both frames. Checked launcher contents and version caption. Updated browser recovery keys and deployment guidance. Release and battle selection passed 61 tests locally and 61 in the review copy. Ruff and pip check passed. Physical display, audio and clean installed launch remain open. Next check market basket acceptance.
