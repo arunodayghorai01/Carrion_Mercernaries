@@ -221,3 +221,7 @@ Field camp distinguishes supplies required to start from meals used before the f
 ## 2026-12-26 - CAM-09 seeded active market conservation
 
 Seeds 3, 17 and 41 ran 30 dawn cycles of Dunmere-Greyford trade, road delays, shipment interception, repeated event rejection and provisioning. Checked cash, physical inventory, manifests and company trade counters each day. Daily snapshot reload matched uninterrupted execution. Both shortages cleared after eight quiet days. Campaign selection 105 passed in each copy. Ruff and pip check passed. This fixture drives the market and travel model. Full regional food production remains outside the two goods simulated. Next audit legal passage and local standing under saved jurisdiction changes.
+
+## 2026-12-26 - CAM-10 local passage across changes of ruler
+
+Greyford warrant view names the authority, passage status, remaining balance and standing after payment. Theft shows both standing changes. Tested permits and pursuit through rival occupation and council restoration with SQLite saves at both transitions. No duplicate cost or delay. Local restitution preserved Dunmere heat and guild reputation and restored eligible pricing. Inspected at 1280x720 and 800x450. Campaign and desktop launch selection 110 passed locally and 110 in the review copy. Ruff and pip check passed. Next check CAM-11 personal history under repeated care and roster changes.

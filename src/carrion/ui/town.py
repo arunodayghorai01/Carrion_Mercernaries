@@ -539,7 +539,7 @@ class Visit:
                 left = c.deadline - t.hour
                 lines[0] += "   /   Roll " + (f"{left}h left" if left >= 0 else "overdue")
         if p == "warrant":
-            title = "Local warrant"
+            title = f"Warrant / {TOWNS[t.town]}"
             lines = ["Restitution clears local heat only.", "Standing remains unchanged."]
             if TOWN_IDS[t.town] not in c.passage:
                 lines[1] = f"Permit avoids pursuit (+{PURSUIT_HOURS}h). Debt stays."
@@ -547,7 +547,7 @@ class Visit:
             title, scene = "The merchant sees you", "stall"
             guild = c.reputation.get("guild", 0)
             lines = [
-                f"Standing -1   /   Guild {guild} to {guild - GUILD_LOSS}",
+                f"Standing {c.standing[t.town]} to {c.standing[t.town] - 1}   /   Guild {guild} to {guild - GUILD_LOSS}",
                 f"Local warrant   /   {RESTITUTION_PER_POINT} crowns to clear",
             ]
         elif p == "inn":
@@ -803,6 +803,21 @@ class Visit:
             )
             if c.deadline is not None and not c.paid and t.hour + hours > c.deadline:
                 text(s, "Parcel overdue by dawn", 804, 510, 19, GOLD)
+        if p == "warrant":
+            authority = RULERS[c.ruler(t.town)]
+            passage = {
+                "permit": "Permit valid",
+                "pursued": "Guards evaded",
+            }.get(c.passage.get(TOWN_IDS[t.town]), "Pursuit on departure")
+            text(s, f"{authority}   /   {passage}", 804, 421, 19, GOLD)
+            standing = c.standing[t.town]
+            guild = c.reputation.get("guild", 0)
+            text(s, f"After payment   /   Standing {standing}   /   Guild {guild}", 804, 459, 18)
+            balance = t.gold - c.restitution(t)
+            result = f"Balance after payment   /   {balance} crowns" if balance >= 0 else (
+                f"Need {-balance} more crowns to clear the warrant"
+            )
+            text(s, result, 804, 494, 18)
         if p in ("ledger", "bounty"):
             details = [
                 f"Defeat the {gang.name} on the road",

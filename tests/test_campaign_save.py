@@ -1311,3 +1311,45 @@ def test_monthly_active_market_conservation(seed):
         return state
 
     assert simulate(False) == simulate(True)
+
+
+@pytest.mark.parametrize("permit", [True, False])
+def test_warrant_under_occupation_and_restored_council(tmp_path, permit):
+    from carrion.campaign.company import OCCUPATION_HOURS, SIEGE_HOURS
+
+    a = Atlas()
+    t, c = a.trip, a.company
+    c.report_theft(t, "Dunmere merchant")
+    t.town = 1
+    c.standing[1] = 2
+    c.reputation["guild"] = 2
+    assert c.discount(1)
+    press(a, pg.K_t, pg.K_UP, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN)
+    assert c.heat[:2] == [1, 1] and not c.discount(1)
+    assert c.standing[:2] == [-1, 1] and c.reputation["guild"] == 1
+    press(a, pg.K_ESCAPE)
+    if permit:
+        press(a, pg.K_t, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN, pg.K_UP, pg.K_RETURN, pg.K_ESCAPE)
+        assert t.gold == 117
+    else:
+        assert c.pursue(t)
+    before = t.gold
+    capture = c.rival_start + SIEGE_HOURS
+    path = tmp_path / "jurisdiction.db"
+    for hour, ruler in [(capture, "rival"), (capture + OCCUPATION_HOURS, "local")]:
+        a.trip.hour = hour
+        a.company.settle(a.trip)
+        save(path, a.snapshot())
+        a.restore(load(path)[0], False)
+        t, c = a.trip, a.company
+        assert c.ruler(1) == ruler and c.restitution(t) == 10
+        assert c.passage == {"greyford": "permit" if permit else "pursued"}
+        assert not c.pursue(t) and not c.buy_pass(t)
+        assert (t.gold, t.hour) == (before, hour)
+        assert not c.discount(1) and c.standing[:2] == [-1, 1]
+    press(a, pg.K_t, pg.K_DOWN, pg.K_DOWN, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN)
+    state = decode(a.snapshot().encode())
+    assert not state.company.pay_restitution(state.trip, 10)
+    assert state.trip.gold == before - 10 and state.company.heat[:2] == [1, 0]
+    assert state.company.discount(1) and not state.company.passage
+    assert state.company.standing[:2] == [-1, 1] and state.company.reputation["guild"] == 1
