@@ -6,7 +6,7 @@ from math import dist
 from carrion.combat.duel import Fighter
 from carrion.combat.skirmish import Battle
 
-from .company import CANDIDATES, FOUNDERS
+from .company import CANDIDATES, FOUNDERS, Company
 from .overland import Point, bank, clear_view, road_point, sight
 from .travel import Journey, route
 
@@ -79,6 +79,46 @@ class Patrols:
             ):
                 self.contact = gang
                 return
+
+    def camp_risks(self, point: Point, start: int) -> list[tuple[int, Gang] | None]:
+        hours = (6 - start) % 24 or 24
+        mid = start + hours // 2
+        risks = []
+        for begin, end in ((start, mid), (mid, start + hours)):
+            risks.append(
+                next(
+                    (
+                        (hour, gang)
+                        for hour in range(begin + 1, end + 1)
+                        for gang in GANGS
+                        if gang not in self.defeated
+                        and gang.sees(point, hour)
+                        and bank(point) * bank(gang.location(hour)) >= 0
+                        and dist(point, gang.location(hour)) <= gang.radius(hour) * 0.45
+                    ),
+                    None,
+                )
+            )
+        return risks
+
+    def field_rest(self, point: Point, t: Journey, c: Company) -> str:
+        hours = (6 - t.hour) % 24 or 24
+        if self.contact or t.stops or c.camp is not None or hours < 3 or t.food < c.meals()[0]:
+            return "Need three hours and supplies for camp"
+        c.check_duties(c.duties)
+        start = t.hour
+        risks = self.camp_risks(point, start)
+        for i, risk in enumerate(risks):
+            if risk and "Watch" not in c.duties[i]:
+                t.hour, self.contact = risk
+                c.duties = [{}, {}]
+                c.settle(t)
+                return f"Camp interrupted by {self.contact.name}"
+            t.hour = start + (hours // 2 if i == 0 else hours)
+            c._complete_watch(t, i, t.hour)
+        c.duties = [{}, {}]
+        c.settle(t)
+        return "Dawn / Guards kept camp hidden" if any(risks) else "Dawn / Camp packed"
 
     def tick(self, t: Journey) -> None:
         if self.contact or not t.stops:

@@ -303,6 +303,15 @@ class Atlas:
             self.visit = Visit(t, self.company)
             self.visit.page = "journal"
             return False
+        if self.march and not self.march.path and (
+            k == pg.K_t or (e.type == pg.MOUSEBUTTONDOWN and e.button == 1 and ENTER.collidepoint(pos))
+        ):
+            self.speed = 0
+            self.drag = None
+            self.visit = Visit(t, self.company)
+            self.visit.field = (self.patrols, self.march.pos)
+            self.visit.page = "rest"
+            return False
         if (
             not self.march
             and (not t.stops or trader_here(t))
@@ -692,7 +701,9 @@ class Atlas:
                 16,
             )
         label(s, "Journal   [J]", 346, 675)
-        if not m and trader_here(t):
+        if m and not m.path:
+            button(s, ENTER, "Field camp   [T]", True)
+        elif not m and trader_here(t):
             button(s, ENTER, "Road trader   [T]", True)
         elif not m and not t.stops:
             title = "Second watch" if self.company.camp is not None else "Enter " + TOWNS[t.town]

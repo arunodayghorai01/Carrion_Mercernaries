@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pygame as pg
 
+from carrion.campaign.bandits import Patrols
 from carrion.campaign.company import (
     CANDIDATES,
     CAPACITY,
@@ -111,6 +112,7 @@ class Visit:
         self.c = company
         self.market = market_id(trip)
         self.road = self.market == TRADER
+        self.field: tuple[Patrols, tuple[float, float]] | None = None
         self.camp_changed = False
         self.shift = 0
         self.role = ""
@@ -238,6 +240,12 @@ class Visit:
             hours = (6 - t.hour) % 24 or 24
             food, herbs = c.meals()
             cost = f"Rations {food}   /   Herbs {herbs}"
+            if self.field:
+                return [
+                    ("field_rest", f"Make camp   /   {cost}"),
+                    ("shift:0", f"Watch 1 duties   /   {len(c.duties[0])} assigned"),
+                    ("shift:1", f"Watch 2 duties   /   {len(c.duties[1])} assigned"),
+                ]
             if c.shortfall(t):
                 label = "Rest to wage dispute" if hours >= 3 else "Accept arrears and rest"
                 choices = [("sleep", f"{label}   /   {cost}")]
@@ -322,6 +330,8 @@ class Visit:
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
         p, t, c = self.page, self.t, self.c
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
+            if self.field and p == "rest":
+                return True
             if p in ("town", "journal", "ledger", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
@@ -440,6 +450,12 @@ class Visit:
             self.notice = c.end_watch(t, leave=action == "leave_watch")
             self.camp_changed = c.camp is None
             return self.camp_changed
+        elif action == "field_rest" and self.field:
+            patrols, point = self.field
+            start = t.hour
+            self.notice = patrols.field_rest(point, t, c)
+            self.camp_changed = t.hour != start
+            return self.camp_changed
         elif action == "sleep":
             self.notice = c.rest(t)
             if c.camp is not None:
@@ -533,7 +549,7 @@ class Visit:
             title = f"Watch {self.shift + 1}   /   " + ("Duties" if p == "duties" else self.role)
             role = list(DUTIES)[self.index] if p == "duties" else self.role
             lines = [
-                DUTIES[role],
+                "Conceal camp from patrols" if self.field and role == "Watch" else DUTIES[role],
                 "One duty each. Unassigned soldiers rest."
                 if p == "duties"
                 else "Select the assigned soldier again to clear.",
@@ -548,7 +564,7 @@ class Visit:
                 else "First watch complete   /   Town shelter",
             ]
         elif p == "rest":
-            title = "Rest until dawn"
+            title = "Plan field camp" if self.field else "Rest until dawn"
             hours = (6 - t.hour) % 24 or 24
             lines = [
                 f"Rest {hours} hours   /   Wages due  {c.dawn_payroll(t)}",
@@ -591,11 +607,13 @@ class Visit:
             ]
             scene = "road"
         s.fill(INK)
-        art = backdrop(scene)
+        art = backdrop("road" if self.field else scene)
         s.blit(art if art is not None else pg.transform.smoothscale(world, (754, 648)), (0, 72))
         pg.draw.line(s, GOLD, (754, 72), (754, 720))
         pg.draw.line(s, GOLD, (0, 71), (1280, 71))
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
+        if self.field:
+            heading = "FIELD CAMP"
         text(s, "JOURNAL" if p in ("journal", "ledger") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
@@ -651,7 +669,22 @@ class Visit:
                 GOLD,
             )
             text(s, "Missing materials skip that task.", 804, 548, 17)
-        if p == "rest":
+        if p == "rest" and self.field:
+            patrols, point = self.field
+            for i, risk in enumerate(patrols.camp_risks(point, t.hour)):
+                detail = "No nearby patrol"
+                if risk:
+                    hour, gang = risk
+                    if "Watch" in c.duties[i]:
+                        detail = f"Guard conceals camp   /   {gang.name}"
+                    else:
+                        detail = f"Raid at {hour % 24:02}:00   /   Assign a guard"
+                text(s, f"Watch {i + 1}   /   {detail}", 804, 414 + 30 * i, 18, GOLD)
+            text(s, "Only finished watches use supplies.", 804, 482, 18)
+            text(s, "Medic care only. No town recovery.", 804, 510, 18)
+            if c.shortfall(t):
+                text(s, f"Unpaid at dawn: {c.shortfall(t)} crowns", 804, 538, 18, GOLD)
+        elif p == "rest":
             lack = max(0, c.meals()[0] - t.food)
             shelter = f"Need {lack} more rations" if lack else "Town shelter   /   No raid risk"
             text(s, shelter, 804, 468, 18, GOLD)

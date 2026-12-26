@@ -1107,3 +1107,71 @@ def test_watch_forecast_matches_pause_without_committing_care():
     saved.company.end_watch(saved.trip, leave=False)
     assert saved.company.cargo["Bandages"] == 0
     assert saved.company.pending_favor("ines") == "ines:founder-2"
+
+
+@pytest.mark.parametrize("guard", [True, False])
+def test_field_camp_interruption_or_guard_with_repeat_loads(guard):
+    from carrion.campaign.encounter import deploy
+
+    a = Atlas()
+    c, t = a.company, a.trip
+    c.hire(t, "ines")
+    c.recovering.extend(["ines", "founder-3"])
+    c.cargo.update(Bandages=1, Linen=1)
+    c.plan_watch(0, "Medic", "founder-1")
+    c.plan_watch(1, "Craft", "founder-1")
+    if guard:
+        c.plan_watch(1, "Watch", "founder-2")
+    t.hour = 24
+    a.march = March(GANGS[0].location(29), [])
+    before = a.snapshot().encode()
+    press(a, pg.K_t, pg.K_ESCAPE)
+    assert a.visit is None and before == a.snapshot().encode()
+    press(a, pg.K_t, pg.K_RETURN)
+    assert not a.fight and a.visit is None
+    for _ in range(3):
+        a.restore(decode(a.snapshot().encode()), False)
+        a.update(0)
+        c, t = a.company, a.trip
+        assert c.recovering == ["founder-3"] and len(c.care) == 1
+        assert t.food == (34 if guard else 35)
+        assert c.cargo["Linen"] == int(not guard)
+        assert c.cargo["Bandages"] == int(guard)
+        assert (t.hour, t.gold) == ((30, 86) if guard else (29, 90))
+    if guard:
+        assert a.patrols.contact is None
+        return
+    assert a.patrols.contact == GANGS[0]
+    press(a, pg.K_f)
+    assert a.fight
+    state = a.snapshot()
+    encounter, battle = deploy(state)
+    for unit, side in zip(battle.units, battle.side, strict=True):
+        if side == 1:
+            unit.hp = 0
+    report = battle.results()
+    encounter.apply(state, report)
+    for _ in range(3):
+        state = decode(state.encode())
+        assert not encounter.apply(state, report)
+        assert state.trip.gold == 120 and state.company.battles == 1
+        assert state.company.recovering == ["founder-3"]
+
+
+def test_first_watch_raid_costs_no_materials_and_town_is_safe():
+    a = Atlas()
+    t, c = a.trip, a.company
+    t.hour = 24
+    c.cargo["Linen"] = 1
+    c.plan_watch(0, "Craft", "founder-1")
+    a.march = March(GANGS[0].location(25), [])
+    press(a, pg.K_t, pg.K_RETURN)
+    assert a.patrols.contact == GANGS[0] and not a.fight
+    assert t.hour == 25 and t.food == 36 and c.cargo["Linen"] == 1
+    assert not c.cargo["Bandages"]
+    press(a, pg.K_e)
+    assert not a.patrols.contact and t.hour == 28
+    b = Atlas()
+    b.trip.hour = 24
+    b.company.rest(b.trip)
+    assert b.trip.hour == 30 and b.trip.food == 34 and not b.patrols.contact
