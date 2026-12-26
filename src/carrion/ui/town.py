@@ -13,6 +13,7 @@ from carrion.campaign.company import (
     GUILD_LOSS,
     PRICES,
     RESTITUTION_PER_POINT,
+    RULERS,
     TRADER,
     WEIGHT,
     Company,
@@ -298,7 +299,9 @@ class Visit:
                 return [("parcel", "Return late parcel")] if not t.town else []
             if not t.town:
                 return [("decline", "Abandon and return parcel")]
-            return [("parcel", "Deliver   /   Collect 24 crowns")] if t.town == 1 else []
+            if t.town == 1:
+                return [("parcel", f"Deliver to {RULERS[c.ruler(1)]}   /   24 crowns")]
+            return []
         return []
 
     def handle(self, e: pg.event.Event, pos: tuple[int, int]) -> bool:
@@ -432,6 +435,8 @@ class Visit:
         p, t, c = self.page, self.t, self.c
         scene = "village" if t.town == 0 else "ford" if t.town == 1 else "road"
         title = TOWNS[t.town]
+        if p == "town" and c.ruler(t.town) != "local":
+            title += " / " + RULERS[c.ruler(t.town)]
         lines = [f"Local standing  {c.standing[t.town]}", "Time stands still while you browse."]
         if p == "town":
             if c.restitution(t):

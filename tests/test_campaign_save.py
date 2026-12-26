@@ -386,7 +386,7 @@ def test_market_revision_and_legacy_load(tmp_path):
     legacy["company"].pop("camp")
     legacy["company"].pop("duties")
     legacy["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
         legacy["company"].pop(key)
     legacy["company"].update(deadline=state.company.deadline, paid=state.company.paid)
     legacy["company"]["cash"].pop()
@@ -458,7 +458,7 @@ def test_journal_outcomes(tmp_path, ending):
         old["company"].pop("camp")
         old["company"].pop("duties")
         old["company"].pop("supply")
-        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
+        for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
             old["company"].pop(key)
         old["company"].update(deadline=c.deadline, paid=c.paid)
         assert decode(json.dumps(old)).company.parcel_end == "paid"
@@ -570,7 +570,7 @@ def test_watch_picker_validation_and_migration():
     data["schema"] = 9
     data["company"].pop("duties")
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
         data["company"].pop(key)
     assert decode(json.dumps(data)).company.duties == [{}, {}]
     press(a, pg.K_ESCAPE, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
@@ -691,7 +691,7 @@ def test_supply_migration_and_no_same_stall_profit():
     data = json.loads(a.snapshot().encode())
     data["schema"] = 10
     data["company"].pop("supply")
-    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay"):
+    for key in ("standing", "heat", "reputation", "care", "rescues", "missed_pay", "control"):
         data["company"].pop(key)
     restored = decode(json.dumps(data))
     t, c = restored.trip, restored.company
@@ -911,3 +911,33 @@ def test_missed_pay_is_one_reversible_grievance_per_hire():
         a.restore(decode(a.snapshot().encode()), False)
         assert a.trip.gold == 5 and a.company.loyalty("ines") == 0
         assert a.company.missed_pay == {"ines": 30}
+
+
+def test_greyford_changes_hands_during_delivery():
+    a = Atlas()
+    c, t = a.company, a.trip
+    c.hire(t, "ines")
+    c.parcel(t)
+    assert t.depart(1)
+    t.tick()
+    before = a.snapshot().encode()
+    assert c.transfer_control("greyford", "rival", 1)
+    assert not c.transfer_control("greyford", "rival", 1)
+    old = decode(before).company
+    assert (c.stalls, c.cash, c.hired, c.owners) == (old.stalls, old.cash, old.hired, old.owners)
+    a.restore(decode(a.snapshot().encode()), False)
+    t, c = a.trip, a.company
+    while t.stops:
+        a.patrols.tick(t)
+    assert t.town == 1 and c.ruler(1) == "rival" and c.ruler(0) == "local"
+    gold = t.gold
+    assert "Rival company" in c.parcel(t) and t.gold == gold + 24
+    assert "complete" in c.trade(t, "Tools", 1, buy=True)
+    assert t.provision()
+    saved = decode(a.snapshot().encode())
+    gold = saved.trip.gold
+    saved.company.parcel(saved.trip)
+    assert saved.trip.gold == gold
+    assert saved.company.transfer_control("greyford", "local", 2)
+    assert not saved.company.transfer_control("greyford", "rival", 1)
+    assert saved.company.ruler(1) == "local"

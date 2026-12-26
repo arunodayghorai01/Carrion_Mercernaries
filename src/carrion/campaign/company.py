@@ -88,6 +88,8 @@ CAPACITY = 20
 PATROL_DELAY_HOURS = 72
 RESTITUTION_PER_POINT = 10
 GUILD_LOSS = 1
+TOWN_IDS = ("dunmere", "greyford", "highwatch", "eastbank", "saltwick", "ashmill")
+RULERS = {"local": "Town council", "rival": "Rival company"}
 WEIGHT = {"Linen": 1, "Herbs": 1, "Iron": 3, "Tools": 2, "Bandages": 1}
 
 
@@ -129,6 +131,7 @@ class Company:
     owners: dict[str, str] = field(default_factory=issue)
     formation: list[str] = field(default_factory=lambda: list(FOUNDERS))
     trade_revision: int = 0
+    control: dict[str, list] = field(default_factory=dict)
     rescues: dict[str, int] = field(default_factory=dict)
     missed_pay: dict[str, int] = field(default_factory=dict)
     care: dict[str, list] = field(default_factory=dict)
@@ -453,6 +456,19 @@ class Company:
         self.roll.close(outcome, self.roll.id + ":" + outcome)
         return self.journal(trip)
 
+    def ruler(self, town: int) -> str:
+        return self.control.get(TOWN_IDS[town], [0, "local"])[1]
+
+    def transfer_control(self, town_id: str, ruler: str, revision: int) -> bool:
+        if town_id not in TOWN_IDS or ruler not in RULERS or type(revision) is not int:
+            return False
+        previous, current = self.control.get(town_id, [0, "local"])
+        if revision != previous + 1 or current == ruler:
+            return False
+        self.control[town_id] = [revision, ruler]
+        self.trade_revision += 1
+        return True
+
     def parcel(self, trip: Journey) -> str:
         if trip.stops or self.parcel_end or self.paid:
             return "No outstanding payment"
@@ -470,7 +486,7 @@ class Company:
             if trip.town == 1 and self.roll.stage(trip.hour, "greyford") == "ready":
                 if self.roll.close("paid", self.roll.id + ":paid"):
                     trip.gold += ROLL.reward
-                return "Parcel delivered   /   +24 crowns"
+                return f"Parcel delivered   /   {RULERS[self.ruler(1)]} paid 24"
         return "Collect in Dunmere, deliver in Greyford"
 
     def check_duties(self, plan: list[dict[str, str]]) -> None:
