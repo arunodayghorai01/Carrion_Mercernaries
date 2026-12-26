@@ -641,9 +641,10 @@ class Visit:
                     result = "Pack capacity exceeded"
                 text(s, f"{label} at {price}  /  {result}", 804, 516 + i * 28, 18, GOLD)
         if p in ("duties", "worker"):
+            herbs, linen, bandages = c.watch_stock(t, self.shift)
             text(
                 s,
-                f"Herbs {c.cargo['Herbs']}    /    Linen {c.cargo['Linen']}    /    Bandages {c.cargo['Bandages']}",
+                f"At start   /   Herbs {herbs}   /   Linen {linen}   /   Bandages {bandages}",
                 804,
                 522,
                 18,

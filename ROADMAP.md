@@ -193,3 +193,7 @@ src/carrion/campaign/{overland,bandits}.py share terrain centers with rendering/
 ## 2026-12-26 - CAM-04 final recruitment slot
 
 src/carrion/campaign/company.py and ui/town.py use a provisional five-person roster including wounded and reserves. The inn removes hired IDs and displays remaining capacity. tests/test_town.py checks cancellation, full roster rejection, double-click and two reloads. 89 local and 84 isolated focused tests passed, Ruff and pip check passed. Inspected main.py inn before and after hiring Beric at 800x450. Two named candidates only, no rotating pool yet. Next inspect incomplete watch outcomes. Full suite, hardware and WASM pending.
+
+## 2026-12-26 - CAM-08 watch supply forecast
+
+src/carrion/campaign/company.py and ui/town.py project watch-start herbs, linen and bandages using an isolated first watch. tests/test_campaign_save.py checks preview purity, paused reload, no same-watch use of freshly crafted bandages and one second-watch treatment. 90 local and 85 isolated focused tests passed, Ruff and pip check passed. Inspected main.py second-watch screen at 800x450. Next assess field-camp danger and guard duties outside town shelter. Full suite, hardware and WASM pending.

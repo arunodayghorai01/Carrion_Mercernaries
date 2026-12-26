@@ -1085,3 +1085,25 @@ def test_same_orders_at_normal_and_fast_speed():
         return a.snapshot().encode()
 
     assert travel(1) == travel(4)
+
+
+def test_watch_forecast_matches_pause_without_committing_care():
+    a = Atlas()
+    c, t = a.company, a.trip
+    c.hire(t, "ines")
+    c.recovering.append("ines")
+    c.cargo.update(Herbs=1, Linen=2, Bandages=0)
+    for i, role in enumerate(("Cook", "Medic", "Craft"), 1):
+        c.plan_watch(0, role, f"founder-{i}")
+    c.plan_watch(1, "Medic", "founder-2")
+    initial = a.snapshot().encode()
+    assert c.watch_stock(t, 0) == (1, 2, 0)
+    assert c.watch_stock(t, 1) == (0, 1, 1)
+    assert a.snapshot().encode() == initial
+    c.start_watch(t)
+    saved = decode(a.snapshot().encode())
+    assert saved.company.watch_stock(saved.trip, 1) == (0, 1, 1)
+    assert saved.company.recovering == ["ines"] and not saved.company.care
+    saved.company.end_watch(saved.trip, leave=False)
+    assert saved.company.cargo["Bandages"] == 0
+    assert saved.company.pending_favor("ines") == "ines:founder-2"

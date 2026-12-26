@@ -1,5 +1,6 @@
 """First Blackwater Vale hiring, parcel and market transactions."""
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 
 from carrion.campaign.contracts import ROLL, SASH, Contract, offers
@@ -608,6 +609,17 @@ class Company:
         remaining = self.duties[1:] if self.camp is not None else self.duties
         herbs = min(self.cargo["Herbs"], sum("Cook" in roles for roles in remaining))
         return len(remaining) - herbs, herbs
+
+    def watch_stock(self, trip: Journey, index: int) -> tuple[int, int, int]:
+        """Project supplies at watch start without committing work or memories."""
+        if index not in (0, 1):
+            raise ValueError("Invalid watch")
+        stock = self.cargo
+        if index == 1 and self.camp is None:
+            preview = deepcopy(self)
+            preview._complete_watch(deepcopy(trip), 0, trip.hour)
+            stock = preview.cargo
+        return stock["Herbs"], stock["Linen"], stock["Bandages"]
 
     def _complete_watch(self, trip: Journey, index: int, completed: int) -> None:
         roles = self.duties[index]
