@@ -731,3 +731,7 @@ The main.py loop with the dedicated test flag accepted synthetic title, squad ed
 ## 2026-12-27 - UX-01 pursuit report reconciliation
 
 Seed 1 Greenfields 6v8 with duplicate names. Both pursuit choices in both modes matched fatal hit records, logged losses, roster IDs, HP, damage, kills and displayed side totals. Inspected tactics report at 800x450 for release and 1280x720 for pursuit. Five allies survived and one fell. Five enemies fell and three were lost, explicitly released or routed off map. 145 focused tests passed per working and isolated copy, Ruff and pip check passed. Remaining release evidence includes live hardware, clean installation and full-suite review.
+
+## 2026-12-27 - UX-01 tracked source export
+
+Archived f6e6ae19477aa806bba5f93aaba52607640a95bc into build/source-f6e6ae194. Verified imports inside the extracted tree. 266 distinct focused tests passed (66 + 125 + 75) with Ruff clean. Seed 19 contact frames matched the working copy byte for byte at both play sizes. Selection and version details in plans/UX-01.md. Existing Python environment only. Clean installation, physical devices, packaged WASM, visible 1080p and full-suite review remain open.
