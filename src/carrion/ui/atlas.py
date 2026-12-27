@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pygame as pg
 
-from carrion.campaign.bandits import Patrols
+from carrion.campaign.bandits import MAP_COLUMNS, MAP_ROWS, Patrols
 from carrion.campaign.company import Company, trader_here
 from carrion.campaign.overland import STEP, TICKS, XY, March, road_point, sight, vertex
 from carrion.campaign.snapshot import Incompatible, Snapshot
@@ -35,7 +35,7 @@ BUTTONS = (
 )
 
 
-def label(s: pg.Surface, value: str, x: int, y: int, n: int = 18, color: str = PAPER) -> None:
+def label(s: pg.Surface, value: str, x: int, y: int, n: int = 18, color: str | pg.Color = PAPER) -> None:
     img = font(n).render(value, True, color)
     s.blit(img, img.get_rect(center=(x, y)))
 
@@ -623,6 +623,14 @@ class Atlas:
         center = self.screen_point(marker)
         fog = pg.Surface(VIEW.size, pg.SRCALPHA)
         fog.fill((15, 23, 30, 100))
+        if self.zoom == 1.0:
+            # Soften the boundary between travelled corridors and unfamiliar land.
+            haze = pg.Surface((MAP_COLUMNS * 8, MAP_ROWS * 8), pg.SRCALPHA)
+            haze.fill((15, 23, 30, 177))
+            for cell in self.patrols.explored:
+                origin = (cell % MAP_COLUMNS * 8 + 4, cell // MAP_COLUMNS * 8 + 4)
+                pg.draw.circle(haze, (15, 23, 30, 96), origin, 16)
+            pg.transform.smoothscale(haze, VIEW.size, fog)
         radius = int(sight(now, 172) * self.zoom)
         for extra in range(16, -1, -2):
             pg.draw.circle(fog, (15, 23, 30, extra * 6), center - VIEW.topleft, radius + extra)
@@ -706,6 +714,7 @@ class Atlas:
                 age = now - tick / TICKS
                 if gang in visible or gang in self.patrols.defeated or not 0 <= age < 24:
                     continue
+                tint = pg.Color(PAPER).lerp("#ad9f8c", age / 24)
                 u, v = self.screen_point(gang.location(tick / TICKS))
                 if not VIEW.collidepoint(u, v):
                     continue
@@ -715,13 +724,13 @@ class Atlas:
                         clear = pg.Rect(u - 7, v - 7, 14, 14).collidelist(occupied) == -1
                         occupied.append(tag)
                         if clear:
-                            pg.draw.circle(s, PAPER, (u, v), 7, 2)
-                            pg.draw.line(s, PAPER, (u, v), tag.center)
+                            pg.draw.circle(s, tint, (u, v), 7, 2)
+                            pg.draw.line(s, tint, (u, v), tag.center)
                         pg.draw.rect(s, INK, tag, 0, 5)
                         if not clear:
-                            pg.draw.circle(s, PAPER, (tag.left + 10, tag.centery), 5, 1)
+                            pg.draw.circle(s, tint, (tag.left + 10, tag.centery), 5, 1)
                         when = f"{int(age)}h ago" if age >= 1 else "<1h ago"
-                        label(s, f"{gang.name} / {when}", *tag.center, 15)
+                        label(s, f"{gang.name} / {when}", *tag.center, 15, tint)
                         break
         x, y = self.screen_point(marker)
         s.blit(self.wagon, (x - 32, y - 27))

@@ -47,3 +47,7 @@ Schema 19 and earlier receive an unaccepted Charcoal for the Wall offer. The sta
 ## Schema 21 - regional patrol sightings
 
 Store the last visible simulation tick per patrol ID during road and free travel. Reconstruct the historical location using the deterministic patrol route at that tick. Hidden patrols never update the record. Reject unknown IDs, defeated patrols and future ticks. A hollow regional marker lasts 24 hours (provisional) and has no combat action. Older saves start without observations. See tests/fixtures/blackwater-v20.json. Keep a copy of saves for older builds.
+
+## Schema 22 - travelled ground
+
+Keep a sorted set of travelled grid cells (20 columns and 12 rows, 48 map units per side). Older saves retain any sightings and start without a reconstructed route history. Reject duplicate, noninteger or out-of-bounds cells. This overview shading never changes live vision or patrol contact. See tests/fixtures/blackwater-v21.json.

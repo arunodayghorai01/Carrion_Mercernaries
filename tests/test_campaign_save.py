@@ -1806,3 +1806,41 @@ def test_last_seen_markers_migration_visibility_and_storage(tmp_path, monkeypatc
     patrols.contact = GANGS[0]
     patrols.resolve(a.trip, "Victory")
     assert GANGS[0] not in patrols.sightings
+
+
+def test_overview_memory_parity_and_concealment(tmp_path):
+    from pathlib import Path
+
+    from carrion.campaign.bandits import MAP_CELLS
+    from carrion.campaign.browser_save import recover, validate
+
+    old = (Path(__file__).parent / "fixtures/blackwater-v21.json").read_text(encoding="utf8")
+    assert json.loads(old)["schema"] == 21
+
+    def journey(speed):
+        a = Atlas()
+        a.restore(decode(old), False)
+        assert not a.patrols.explored and GANGS[2] in a.patrols.sightings
+        press(a, pg.K_x, pg.K_RIGHT, pg.K_RETURN)
+        a.speed = speed
+        for _ in range(24 // speed):
+            a.update(0.25)
+        assert len(a.patrols.explored) > 1
+        return a.snapshot().encode()
+
+    body = journey(1)
+    assert body == journey(4)
+    state = decode(body)
+    path = tmp_path / "region.db"
+    save(path, state)
+    assert load(path)[0].encode() == body
+    record = {"kind": "quick", "slot": "", "revision": 1, "body": body}
+    assert recover([record], "quick").snapshot.encode() == body
+    for invalid in ([True], [-1], [MAP_CELLS], [1, 1], {}):
+        data = json.loads(body)
+        data["patrols"]["explored"] = invalid
+        assert not validate(json.dumps(data))
+    state.patrols.explored = set(range(MAP_CELLS))
+    assert GANGS[0] not in state.patrols.visible((695, 378), 7)
+    state.patrols.scout((695, 378), 7)
+    assert state.patrols.contact is None

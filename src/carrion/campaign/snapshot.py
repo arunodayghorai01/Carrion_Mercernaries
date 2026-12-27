@@ -4,7 +4,7 @@ import json
 from dataclasses import asdict, dataclass
 from math import isfinite
 
-from .bandits import GANGS, Patrols
+from .bandits import GANGS, MAP_CELLS, Patrols
 from .company import (
     BUNDLE_LIMIT,
     CANDIDATES,
@@ -23,7 +23,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 21, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 22, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -54,6 +54,7 @@ class Snapshot:
             waypoint=self.waypoint,
             patrols={
                 "passed": p.passed,
+                "explored": sorted(p.explored),
                 "sightings": {ids[g]: tick for g, tick in p.sightings.items() if g not in p.defeated},
                 "contact": ids[p.contact] if p.contact else None,
                 "defeated": sorted(ids[g] for g in p.defeated),
@@ -309,6 +310,9 @@ def decode(raw: str) -> Snapshot:
         if type(data["schema"]) is int and data["schema"] == 20:
             data["patrols"]["sightings"] = {}
             data["schema"] = 21
+        if type(data["schema"]) is int and data["schema"] == 21:
+            data["patrols"]["explored"] = []
+            data["schema"] = 22
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
@@ -354,6 +358,9 @@ def decode(raw: str) -> Snapshot:
             passed=p["passed"],
         )
         check(patrols.contact not in patrols.defeated)
+        check(isinstance(p["explored"], list) and len(p["explored"]) <= MAP_CELLS)
+        patrols.explored = {number(cell, MAP_CELLS - 1) for cell in p["explored"]}
+        check(len(patrols.explored) == len(p["explored"]))
         check(isinstance(p["sightings"], dict))
         now = trip.hour * TICKS + (march.ticks if march else 0)
         for key, tick in p["sightings"].items():

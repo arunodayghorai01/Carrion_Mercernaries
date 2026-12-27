@@ -45,6 +45,11 @@ GANGS = (
 )
 
 
+# Schema 22 stores row-major indices for the 960 x 576 regional map.
+MAP_COLUMNS, MAP_ROWS, CELL_SIZE, MAP_TOP = 20, 12, 48, 64
+MAP_CELLS = MAP_COLUMNS * MAP_ROWS
+
+
 @dataclass
 class Patrols:
     defeated: set[Gang] = field(default_factory=set)
@@ -54,8 +59,14 @@ class Patrols:
     avoided: set[Gang] = field(default_factory=set)
 
     sightings: dict[Gang, int] = field(default_factory=dict)
+    explored: set[int] = field(default_factory=set)
 
     def observe(self, point: Point, tick: int) -> None:
+        # Regional memory is independent of live patrol visibility.
+        x, y = point
+        col = min(MAP_COLUMNS - 1, max(0, int(x // CELL_SIZE)))
+        row = min(MAP_ROWS - 1, max(0, int((y - MAP_TOP) // CELL_SIZE)))
+        self.explored.add(col + MAP_COLUMNS * row)
         for gang in self.visible(point, tick / TICKS):
             self.sightings[gang] = tick
 
