@@ -206,3 +206,22 @@ def test_pressure_scales_cover_threshold_once():
     assert shot.intercepted(10) and shot.intercepted(12) and not shot.intercepted(13)
     target.pos = (3, 6)
     assert b.forecast(a, target).hit == 12
+
+
+@pytest.mark.parametrize("row", [6, 7])
+def test_fence_rails_follow_all_shared_hex_edges(row):
+    from carrion.rendering.terrain import CORNERS, fence_edge, point
+
+    board = Board(PRESETS[0])
+    origin = (8, row)
+
+    def corners(cell):
+        x, y = point(cell, board)
+        return {(x + dx, y + dy) for dx, dy in CORNERS}
+
+    neighbors = list(adjacent(origin, board))
+    assert len(neighbors) == 6
+    for other in neighbors:
+        x, y, dx, dy = fence_edge(origin, other, board)
+        assert fence_edge(other, origin, board) == (x, y, dx, dy)
+        assert {(x - dx, y - dy), (x + dx, y + dy)} == corners(origin) & corners(other)

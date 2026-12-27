@@ -711,3 +711,7 @@ F6 or the Load target opens a load-only slot picker. Continue still selects the 
 ## 2026-12-26 - SAVE-01 quicksave recovery in desktop picker
 
 The picker now lists the Blackwater quicksave even when it is the only slot. A damaged latest revision between preview and confirmation rejected the stale choice. A second confirmation recovered the previous revision without replacing a same-named manual slot. Inspected the recovery notice at 800x450. 135 focused tests passed in each copy including desktop entry and web staging, Ruff and pip check passed. Next review crowded battle scenes.
+
+## 2026-12-27 - MAP-02 fence projection recovery
+
+Recovered the interrupted renderer change. Flat-board fence endpoints match the two shared corners for all six directions on odd and even rows, including reversed endpoints. Inspected synthetic Merchant's Road seed 3 manual 6v8 frames at 800x450 and 1280x720. 139 focused tests passed in both working and isolated copies, including the desktop loop. Ruff and pip check passed. Next verify the separate village crowd and four-Archer interception fixtures. Physical input and audio remain open.

@@ -274,6 +274,17 @@ def road_texture(s: pg.Surface, b: Board, r: Random) -> None:
             D.line(s, col, p, p + (r.randint(1, 4), 0), r.choice([1, 1, 2]))
 
 
+def fence_edge(a: Cell, c: Cell, b: Board) -> tuple[int, int, int, int]:
+    """Project the shared edge at mean elevation, accounting for staggered rows."""
+    x, y = point(a, b)
+    u, v = point(c, b)
+    if a[1] == c[1]:
+        dx, dy = 0, 20
+    else:
+        dx, dy = 27, -10 if (u - x) * (c[1] - a[1]) > 0 else 10
+    return (x + u) // 2, (y + v) // 2, dx, dy
+
+
 def details(s: pg.Surface, b: Board, r: Random) -> None:
     road_texture(s, b, r)
     for p in sorted(b):
@@ -292,10 +303,7 @@ def details(s: pg.Surface, b: Board, r: Random) -> None:
             ):
                 prop(s, "hill", x, y - 8, 0.78)
     for a, c in sorted(b.fences):
-        x, y = point(a, b)
-        u, v = point(c, b)
-        x, y = (x + u) // 2, (y + v) // 2
-        dx, dy = (0, 20) if a[1] == c[1] else (27, -10 if c[1] > a[1] else 10)
+        x, y, dx, dy = fence_edge(a, c, b)
         for h in (4, 14):
             D.line(s, (65, 40, 22), (x - dx, y - dy - h), (x + dx, y + dy - h), 6)
             D.line(s, (189, 142, 82), (x - dx, y - dy - h - 2), (x + dx, y + dy - h - 2), 2)
