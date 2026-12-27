@@ -329,3 +329,7 @@ Seed 1 Greenfields 6v8 with duplicate names. Both pursuit choices in both modes 
 ## 2026-12-27 - UX-01 tracked source export
 
 Archived f6e6ae19477aa806bba5f93aaba52607640a95bc into build/source-f6e6ae194. Verified imports inside the extracted tree. 266 distinct focused tests passed (66 + 125 + 75) with Ruff clean. Seed 19 contact frames matched the working copy byte for byte at both play sizes. Selection and version details in plans/UX-01.md. Existing Python environment only. Clean installation, physical devices, packaged WASM, visible 1080p and full-suite review remain open.
+
+## 2026-12-27 - UX-01 fresh Windows source installation
+
+Verified f6e6ae194 from its archive in a new venv under build/source-f6e6ae194/install using Python 3.12.14 directly (py unavailable). pygame-ce 2.5.9. Main campaign entry worked before dev extras. 279 distinct focused tests passed after dev extras, plus Ruff and pip check. Exact groups in plans/UX-01.md. Synthetic SDL only. Physical input, visible 1080p, audio hardware, packaged WASM and full-suite review remain outstanding.
