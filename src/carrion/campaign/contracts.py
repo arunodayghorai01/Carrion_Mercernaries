@@ -36,7 +36,11 @@ PINES = Template("pines", "Ash Beneath the Pines", "ashmill", "ashmill", "tower"
 TOWER = (466, 445)
 BELL = Template("third-bell", "The Third Bell", "saltwick", "saltwick", "ashmill", 26)
 EVAC_FOOD = 4  # Provisional extra resident supplies, separate from travel.
-JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK, PINES, BELL)}
+RING = Template("family-seal", "A Ring in the Mud", "highwatch", "highwatch", "eastbank", 20)
+JOBS = {
+    job.key: job
+    for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK, PINES, BELL, RING)
+}
 
 
 def lead(roll: "Contract", hour: int) -> str:
@@ -161,6 +165,19 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key == RING.key:
+            if obj.accepted is not None:
+                if "recovered" in obj.events:
+                    expected.events.append("recovered")
+                if obj.branch:
+                    if obj.branch not in ("return", "evidence", "abandoned"):
+                        raise ValueError("Invalid handover")
+                    if obj.branch != "abandoned" and "recovered" not in expected.events:
+                        raise ValueError("Missing family seal")
+                    expected.close(obj.branch, expected.id + ":" + obj.branch)
+            if expected != obj:
+                raise ValueError("Invalid family seal history")
+            continue
         if key == BELL.key:
             if obj.accepted is not None:
                 if "guard" in obj.events:

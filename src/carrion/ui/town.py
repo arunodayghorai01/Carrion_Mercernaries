@@ -44,6 +44,7 @@ from carrion.campaign.contracts import (
     FORD,
     PINES,
     RANSOM,
+    RING,
     ROLL,
     SASH,
     SASH_LEADER,
@@ -111,7 +112,10 @@ def button(s: pg.Surface, r: pg.Rect, name: str, active: bool = False) -> None:
     text(s, name, r.x + 16, r.y + 10, 20, INK if active else PAPER, r.w - 28)
 
 
-def row(i: int) -> pg.Rect:
+def row(i: int, count: int = 0) -> pg.Rect:
+    if count > 6:
+        step = 342 // count
+        return pg.Rect(804, 229 + i * step, 425, step - 4)
     return pg.Rect(804, 229 + i * 57, 425, 47)
 
 
@@ -335,9 +339,26 @@ class Visit:
             silk = c.contracts[SILK.key]
             if t.town == 3 and silk.accepted is not None and not silk.branch:
                 items.append(("contact", "Customs   /   Inspect salt cargo"))
+            if t.town == 2 or (t.town == 3 and c.ring.accepted is not None and not c.ring.branch):
+                items.append(("ring", "Recovery   /   " + RING.title))
             return items
+        if p == "ring":
+            if c.ring.branch:
+                return []
+            if c.ring.accepted is None:
+                return [("seal:accept", "Accept the family request")]
+            if t.town == 3:
+                if "recovered" in c.ring.events:
+                    return []
+                return [("seal:search", "Search the mud at Eastbank quay")]
+            if "recovered" in c.ring.events:
+                return [("family", "Return seal to the family"), ("proof", "Submit evidence against the heir")]
+            return [("end_ring", "Abandon without pay")]
+        if p in ("family", "proof", "end_ring"):
+            action = {"family": "return", "proof": "evidence", "end_ring": "abandoned"}[p]
+            return [("seal:" + action, "Confirm decision")]
         if p == "survey_log":
-            return [("bell_log", "View The Third Bell")]
+            return [("bell_log", "View The Third Bell"), ("ring_log", "View " + RING.title)]
         if p == "bell":
             if c.bell.branch:
                 return []
@@ -609,7 +630,7 @@ class Visit:
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale", "food"):
@@ -631,6 +652,8 @@ class Visit:
                 self.page = "escort"
             if p == "close_bounty":
                 self.page = "bounty"
+            if p in ("family", "proof", "end_ring"):
+                self.page = "ring"
             if p in ("hold_gate", "evac", "leave_bell"):
                 self.page = "bell"
             if p in ("sell_map", "share_map", "quit_survey"):
@@ -674,7 +697,7 @@ class Visit:
         remove = editing and e.type == pg.MOUSEBUTTONDOWN and e.button == 3
         if click or remove or e.type == pg.MOUSEMOTION:
             for i in range(len(opts)):
-                if row(i).collidepoint(pos):
+                if row(i, len(opts)).collidepoint(pos):
                     self.index = i
                     break
             else:
@@ -707,6 +730,10 @@ class Visit:
                 self.quote = c.quote(t)
             else:
                 self.notice = "Choose goods first"
+        elif action.startswith("seal:"):
+            if not c.seal_action(t, action[5:]):
+                self.notice = "Make room for the seal."
+            self.page, self.index = "ring", 0
         elif action.startswith("bell:"):
             self.notice = c.bell_action(t, action[5:])
             self.page, self.index = "bell", 0
@@ -971,6 +998,20 @@ class Visit:
             if p == "close_escort":
                 status = "Close permanently? Esc cancels."
             lines = ["Greyford to Highwatch   /   Wagon escort", status]
+        elif p in ("ring", "ring_log", "family", "proof", "end_ring"):
+            title, scene = RING.title, "road"
+            status = "Meet the family in Highwatch."
+            if c.ring.accepted is not None:
+                status = "Search the mud at Eastbank quay."
+            if "recovered" in c.ring.events:
+                status = "Seal in pack. Hand over in Highwatch."
+            if c.ring.branch:
+                status = {
+                    "return": f"Returned   /   Paid {RING.reward} crowns",
+                    "evidence": "Evidence filed   /   Highwatch standing +1",
+                    "abandoned": "Closed without pay.",
+                }[c.ring.branch]
+            lines = ["Highwatch family   /   No deadline", status]
         elif p in ("bell", "bell_log", "hold_gate", "evac", "leave_bell"):
             title, scene = BELL.title, "road"
             dawn = c.bell.deadline or t.hour + ((6 - t.hour) % 24 or 24)
@@ -1134,7 +1175,7 @@ class Visit:
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -1142,9 +1183,10 @@ class Visit:
             text(s, line, 804, 152 + 31 * i, 20)
         if p == "market" and (report := inbound(c, self.market)):
             text(s, report, 804, 207, 16, GOLD)
-        for i, (_, name) in enumerate(self.options()):
+        options = self.options()
+        for i, (_, name) in enumerate(options):
             label = f"{i + 1}.  {name}" if p == "town" else name
-            button(s, row(i), label, i == self.index)
+            button(s, row(i, len(options)), label, i == self.index)
         if p in ("weapons", "suits", "shields") and self.options():
             item = self.options()[self.index][0].removeprefix("item:")
             first, second = equipment_preview(c, self.selected, item)
@@ -1331,6 +1373,24 @@ class Visit:
             ]
             for i, line in enumerate(details):
                 text(s, line, 804, 361 + i * 37, 18, GOLD if not i else PAPER)
+        if p in ("ring", "ring_log", "family", "proof", "end_ring"):
+            details = [
+                "The seal takes one pack space.",
+                f"Family   /   {RING.reward} crowns on return",
+                "Town hall   /   Evidence, +1 local standing",
+                "The seal identifies the heir. Guilt is unproven.",
+                "Abandon before recovery at no cost.",
+            ]
+            if p in ("family", "proof", "end_ring"):
+                details[0] = {
+                    "family": "Return it and forgo the evidence claim?",
+                    "proof": "Submit the seal and forgo payment?",
+                    "end_ring": "Close permanently without pay?",
+                }[p]
+            if c.ring.branch:
+                details = ["Recovery closed."]
+            for i, line in enumerate(details):
+                text(s, line, 804, 401 + i * 33, 18, GOLD if not i else PAPER)
         if p in ("bell", "bell_log", "hold_gate", "evac", "leave_bell"):
             details = [
                 f"Reward   /   {BELL.reward} crowns, +1 Saltwick standing",
@@ -1463,7 +1523,7 @@ class Visit:
             self.notice
             or (
                 "Enter   /   View report     Travel paused"
-                if p in ("journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log")
+                if p in ("journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log")
                 else "Number   Open service     /     Esc   Leave"
                 if p == "town"
                 else "Up / Down   Choose      Enter   Select"
@@ -1474,7 +1534,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log"):
+        if p in ("journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

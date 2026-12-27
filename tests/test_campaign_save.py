@@ -2276,3 +2276,72 @@ def test_third_bell_expiry_is_independent_of_update_size():
             state.company.settle(state.trip)
         assert state.company.bell.progress == 31
         assert decode(state.encode()).company.bell.branch == "expired"
+
+
+@pytest.mark.parametrize("evidence", [True, False])
+def test_ring_recovery_both_handoffs(evidence):
+    from pathlib import Path
+
+    from carrion.campaign.contracts import RING
+
+    a = Atlas()
+    a.restore(decode(Path(__file__).with_name("fixtures").joinpath("blackwater-v29.json").read_text()), False)
+    press(a, pg.K_t, pg.K_4, pg.K_RETURN)
+    assert not a.company.seal_action(a.trip, "return")
+    press(a, pg.K_ESCAPE, pg.K_ESCAPE, pg.K_x, pg.K_RIGHT, pg.K_RETURN)
+    a.update(7)
+    assert a.trip.town == 3
+    press(a, pg.K_t, pg.K_5, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.load == 1
+    a.restore(decode(a.snapshot().encode()), False)
+    assert not a.company.seal_action(a.trip, "search")
+    press(a, pg.K_x, pg.K_LEFT, pg.K_RETURN)
+    a.update(7)
+    assert a.trip.town == 2 and a.trip.food == 22
+    press(a, pg.K_t, pg.K_4)
+    if evidence:
+        press(a, pg.K_DOWN)
+    press(a, pg.K_RETURN, pg.K_ESCAPE)
+    assert a.company.load == 1 and not a.company.ring.branch
+    press(a, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.load == 0 and a.company.standing[2] == int(evidence)
+    assert a.trip.gold == 120 + (0 if evidence else RING.reward)
+    final = a.snapshot().encode()
+    for _ in range(2):
+        state = decode(final)
+        for action in ("search", "return", "evidence", "abandoned"):
+            assert not state.company.seal_action(state.trip, action)
+        assert state.encode() == final
+    broken = json.loads(final)
+    broken["company"]["contracts"][RING.key]["events"].remove("recovered")
+    with pytest.raises(ValueError):
+        decode(json.dumps(broken))
+
+
+def test_eastbank_seventh_service_and_full_pack():
+    from pathlib import Path
+
+    from carrion.campaign.company import CAPACITY
+    from carrion.ui.town import row
+
+    a = Atlas()
+    fixture = Path(__file__).with_name("fixtures") / "blackwater-v26.json"
+    a.restore(decode(fixture.read_text()), False)
+    a.trip.town = 2
+    assert a.company.seal_action(a.trip, "accept")
+    a.trip.town = 3
+    a.company.heat[3] = 1
+    a.company.cargo["Linen"] = CAPACITY - 1
+    press(a, pg.K_t)
+    assert len(a.visit.options()) == 7
+    assert row(6, 7).bottom < 580
+    a.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), row(6, 7).center)
+    assert a.visit.page == "ring"
+    before = a.snapshot().encode()
+    press(a, pg.K_RETURN)
+    assert a.snapshot().encode() == before
+    press(a, pg.K_ESCAPE, pg.K_7)
+    assert a.visit.page == "ring"
+    a.company.cargo["Linen"] -= 1
+    press(a, pg.K_RETURN)
+    assert decode(a.snapshot().encode()).company.load == CAPACITY

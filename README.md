@@ -227,3 +227,7 @@ Accept the survey in Ashmill and travel off-road to the pines inside the gold ri
 ## The Third Bell
 
 Saltwick offers a voluntary defence until the next 06:00. Assign Watch on both camp shifts before choosing to hold. Press T during the second watch to finish or leave. Alternatively spend four extra rations and escort residents to Ashmill. Report there by dawn, allowing seven road hours plus any delays. Success pays 26 crowns and one Saltwick standing. Leaving early or missing dawn forfeits the fee. Ordinary town rest remains peaceful. Terms are provisional.
+
+## A Ring in the Mud
+
+Accept the request at Highwatch, then search the Eastbank quay with one pack space free. Return the seal in Highwatch for 20 crowns or submit it to the town hall for one local standing. Evidence does not settle guilt or succession. The route and rewards are provisional.

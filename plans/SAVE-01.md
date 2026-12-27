@@ -79,3 +79,7 @@ Migrate older campaigns with an unopened survey. Persist the first off-road disc
 ## Schema 29 - The Third Bell
 
 Migrate the v28 Saltwick fixture with an unaccepted job. An open gate defence requires the corresponding interrupted Saltwick camp and a guard on each shift. Arrival at dawn qualifies for payment. Record escort expiry at dawn plus one hour even across larger updates. Never reapply the resident provisions, meals, wages or final payment on load.
+
+## Schema 30 - Family seal
+
+Earlier saves receive an unopened recovery request. Test fixture v29 starts at Highwatch. Count one recovered seal in pack space until handover. Validate that both return and evidence require one recovery, reject competing outcomes and keep silk occupancy separate.

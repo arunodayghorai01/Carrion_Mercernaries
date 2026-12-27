@@ -12,6 +12,7 @@ from carrion.campaign.contracts import (
     FORD,
     PINES,
     RANSOM,
+    RING,
     ROLL,
     SASH,
     SILK,
@@ -486,6 +487,39 @@ class Company:
                 lane.closed_until = max(lane.closed_until, hour + PATROL_DELAY_HOURS)
 
     @property
+    def ring(self) -> Contract:
+        return self.contracts[RING.key]
+
+    def seal_action(self, trip: Journey, action: str) -> bool:
+        job = self.ring
+        if trip.stops or self.camp or job.branch:
+            return False
+        if action == "accept":
+            return trip.town == 2 and job.accept(trip.hour)
+        if job.accepted is None:
+            return False
+        recovered = "recovered" in job.events
+        if action == "search":
+            if trip.town != 3 or recovered or self.load >= CAPACITY:
+                return False
+            job.events.append("recovered")
+            self.trade_revision += 1
+            return True
+        if trip.town != 2:
+            return False
+        if action == "abandoned" and not recovered:
+            return job.close(action, job.id + ":" + action)
+        if not recovered or action not in ("return", "evidence"):
+            return False
+        job.close(action, job.id + ":" + action)
+        self.trade_revision += 1
+        if action == "return":
+            trip.gold += RING.reward
+        else:
+            self.standing[2] += 1
+        return True
+
+    @property
     def bell(self) -> Contract:
         return self.contracts[BELL.key]
 
@@ -582,6 +616,7 @@ class Company:
     def load(self) -> int:
         parcel = int(self.deadline is not None and not self.paid)
         silk = self.contracts[SILK.key]
+        parcel += int("recovered" in self.ring.events and not self.ring.branch)
         parcel += int(silk.accepted is not None and not silk.branch)
         return parcel + sum(self.cargo[key] * weight for key, weight in WEIGHT.items())
 

@@ -23,6 +23,7 @@ from .contracts import (
     FERRY,
     FORD,
     PINES,
+    RING,
     SASH,
     SILK,
     WAGON,
@@ -36,7 +37,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 29, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 30, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -167,6 +168,8 @@ def company(data: dict, hour: int, cleared: bool) -> Company:
     for lots in c.ration_lots:
         number(lots, BUNDLE_LIMIT)
     check(c.trader_room >= 0)
+    if "recovered" in c.ring.events and not c.ring.branch:
+        check(c.load <= CAPACITY)
     if c.contracts[SILK.key].accepted is not None and not c.contracts[SILK.key].branch:
         check(c.load <= CAPACITY)
     for cash in c.cash:
@@ -370,6 +373,12 @@ def decode(raw: str) -> Snapshot:
             check(jobs.get(BELL.key, offer) == offer)
             jobs[BELL.key] = offer
             data["schema"] = 29
+        if type(data["schema"]) is int and data["schema"] == 29:
+            jobs = data["company"]["contracts"]
+            offer = asdict(Contract.offer(RING))
+            check(jobs.get(RING.key, offer) == offer)
+            jobs[RING.key] = offer
+            data["schema"] = 30
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
