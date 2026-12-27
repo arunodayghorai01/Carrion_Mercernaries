@@ -10,6 +10,7 @@ from carrion.campaign.contracts import (
     FERRY_FARE,
     FERRY_HOURS,
     FORD,
+    GRAIN,
     PINES,
     RANSOM,
     RING,
@@ -487,6 +488,47 @@ class Company:
                 lane.closed_until = max(lane.closed_until, hour + PATROL_DELAY_HOURS)
 
     @property
+    def grain(self) -> Contract:
+        return self.contracts[GRAIN.key]
+
+    def grain_action(self, trip: Journey, action: str, quote: Quote | None = None) -> str:
+        job = self.grain
+        if job.branch or self.camp or trip.stops or self.rival_phase not in (1, 2):
+            return "No active siege."
+        if action == "accept" and trip.town == 0 and job.accept(trip.hour):
+            return "Bring a ration bundle to Greyford."
+        if job.accepted is None:
+            return "Unavailable"
+        if action == "abandoned" and trip.town == 0:
+            message = "Closed. Keep your provisions."
+        else:
+            if trip.town != 1 or quote != self.quote(trip):
+                return "Terms changed. Review the offer."
+            if trip.food < BUNDLE_SIZE:
+                return "Need a full ration bundle."
+            if action == "town":
+                if self.ration_lots[1] >= BUNDLE_LIMIT:
+                    return "Town stores full."
+                self.ration_lots[1] += 1
+                self.standing[1] += 1
+                message = "Residents received one bundle."
+            elif action == "occupiers" and self.rival_phase == 2 and self.ruler(1) == "rival":
+                if self.cash[1] < GRAIN.reward:
+                    return "Insufficient occupation funds."
+                self.cash[1] -= GRAIN.reward
+                trip.gold += GRAIN.reward
+                job.escrow = 1
+                self.standing[1] -= 1
+                message = "One bundle sold to the occupiers."
+            else:
+                return "Unavailable"
+            trip.food -= BUNDLE_SIZE
+            self.trade_revision += 1
+        job.progress = trip.hour
+        job.close(action, job.id + ":" + action)
+        return message
+
+    @property
     def ring(self) -> Contract:
         return self.contracts[RING.key]
 
@@ -571,6 +613,11 @@ class Company:
         if self.bell.deadline is not None and not self.bell.branch and trip.hour > self.bell.deadline:
             self._close_bell(trip, "expired")
         self.advance_rivals(trip.hour)
+        if self.rival_phase in (3, 4) and self.grain.accepted is not None and not self.grain.branch:
+            self.grain.progress = self.rival_start + SIEGE_HOURS
+            if self.rival_phase == 3:
+                self.grain.progress += OCCUPATION_HOURS
+            self.grain.close("expired", self.grain.id + ":expired")
         for item, lane in self.supply.items():
             lane.advance(trip.hour, self.stalls, item)
         if trip.hour >= self.next_pay:

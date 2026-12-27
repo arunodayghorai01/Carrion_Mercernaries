@@ -42,6 +42,7 @@ from carrion.campaign.contracts import (
     FERRY_FARE,
     FERRY_HOURS,
     FORD,
+    GRAIN,
     PINES,
     RANSOM,
     RING,
@@ -341,7 +342,23 @@ class Visit:
                 items.append(("contact", "Customs   /   Inspect salt cargo"))
             if t.town == 2 or (t.town == 3 and c.ring.accepted is not None and not c.ring.branch):
                 items.append(("ring", "Recovery   /   " + RING.title))
+            if t.town in (0, 1) and (c.rival_phase in (1, 2) or c.grain.accepted is not None):
+                items.append(("grain", "Relief   /   " + GRAIN.title))
             return items
+        if p == "grain":
+            if c.grain.branch:
+                return []
+            if c.grain.accepted is None:
+                return [("grain:accept", "Accept relief request")] if t.town == 0 else []
+            if t.town == 0:
+                return [("quit_grain", "Abandon without pay")]
+            choices = [("feed", "Give one bundle to residents")]
+            if c.rival_phase == 2 and c.ruler(1) == "rival":
+                choices.append(("sell_grain", "Sell to the occupiers"))
+            return choices
+        if p in ("feed", "sell_grain", "quit_grain"):
+            action = {"feed": "town", "sell_grain": "occupiers", "quit_grain": "abandoned"}[p]
+            return [("grain:" + action, "Confirm decision")]
         if p == "ring":
             if c.ring.branch:
                 return []
@@ -358,7 +375,11 @@ class Visit:
             action = {"family": "return", "proof": "evidence", "end_ring": "abandoned"}[p]
             return [("seal:" + action, "Confirm decision")]
         if p == "survey_log":
-            return [("bell_log", "View The Third Bell"), ("ring_log", "View " + RING.title)]
+            return [
+                ("bell_log", "View The Third Bell"),
+                ("ring_log", "View " + RING.title),
+                ("grain_log", "View " + GRAIN.title),
+            ]
         if p == "bell":
             if c.bell.branch:
                 return []
@@ -630,7 +651,7 @@ class Visit:
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale", "food"):
@@ -652,6 +673,8 @@ class Visit:
                 self.page = "escort"
             if p == "close_bounty":
                 self.page = "bounty"
+            if p in ("feed", "sell_grain", "quit_grain"):
+                self.page = "grain"
             if p in ("family", "proof", "end_ring"):
                 self.page = "ring"
             if p in ("hold_gate", "evac", "leave_bell"):
@@ -730,6 +753,9 @@ class Visit:
                 self.quote = c.quote(t)
             else:
                 self.notice = "Choose goods first"
+        elif action.startswith("grain:"):
+            self.notice = c.grain_action(t, action[6:], self.quote)
+            self.page, self.index = "grain", 0
         elif action.startswith("seal:"):
             if not c.seal_action(t, action[5:]):
                 self.notice = "Make room for the seal."
@@ -864,7 +890,7 @@ class Visit:
             self.page, self.index = "town", 0
         else:
             self.page, self.index, self.qty = action, 0, 1
-            self.quote = c.quote(t) if action in PRICES or action == "food" else None
+            self.quote = c.quote(t) if action in PRICES or action in ("food", "feed", "sell_grain") else None
         return False
 
     def draw(self, s: pg.Surface, world: pg.Surface) -> None:
@@ -998,6 +1024,23 @@ class Visit:
             if p == "close_escort":
                 status = "Close permanently? Esc cancels."
             lines = ["Greyford to Highwatch   /   Wagon escort", status]
+        elif p in ("grain", "grain_log", "feed", "sell_grain", "quit_grain"):
+            title = GRAIN.title
+            status = "Accept in Dunmere. Supply Greyford." if c.rival_phase in (1, 2) else "No current siege."
+            if c.grain.accepted is not None:
+                status = "Supply Greyford before relief arrives."
+            if p == "feed":
+                status = "Give to residents for +1 standing?"
+            if p == "sell_grain":
+                status = f"Take {GRAIN.reward} crowns and lose 1 standing?"
+            if c.grain.branch:
+                status = {
+                    "town": "Town fed   /   Standing +1",
+                    "occupiers": f"Sold for {GRAIN.reward} crowns   /   Standing -1",
+                    "expired": "Siege lifted. Contract expired.",
+                    "abandoned": "Closed without payment.",
+                }[c.grain.branch]
+            lines = ["Dunmere   /   Greyford siege", status]
         elif p in ("ring", "ring_log", "family", "proof", "end_ring"):
             title, scene = RING.title, "road"
             status = "Meet the family in Highwatch."
@@ -1175,7 +1218,7 @@ class Visit:
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -1373,6 +1416,23 @@ class Visit:
             ]
             for i, line in enumerate(details):
                 text(s, line, 804, 361 + i * 37, 18, GOLD if not i else PAPER)
+        if p in ("grain", "grain_log", "feed", "sell_grain", "quit_grain"):
+            end = c.rival_start + SIEGE_HOURS + (OCCUPATION_HOURS if c.rival_phase == 2 else 0)
+            details = [
+                f"One grain bundle   /   {BUNDLE_SIZE} carried rations",
+                "Residents   /   +1 Greyford standing",
+                f"Occupiers only   /   {GRAIN.reward} crowns, -1 standing",
+                f"Review day {end // 24 + 1}, {end % 24:02}:00. Ends at relief.",
+                "Abandon in Dunmere. Keep your food.",
+            ]
+            if p == "quit_grain":
+                details = ["Close permanently? No payment or penalty."]
+            if c.rival_phase not in (1, 2):
+                details = ["Available during a Greyford siege."]
+            if c.grain.branch:
+                details = ["Relief contract closed."]
+            for i, line in enumerate(details):
+                text(s, line, 804, 401 + i * 33, 18, GOLD if not i else PAPER)
         if p in ("ring", "ring_log", "family", "proof", "end_ring"):
             details = [
                 "The seal takes one pack space.",
@@ -1523,7 +1583,7 @@ class Visit:
             self.notice
             or (
                 "Enter   /   View report     Travel paused"
-                if p in ("journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log")
+                if p in ("journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log")
                 else "Number   Open service     /     Esc   Leave"
                 if p == "town"
                 else "Up / Down   Choose      Enter   Select"
@@ -1534,7 +1594,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger", "region", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log"):
+        if p in ("journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

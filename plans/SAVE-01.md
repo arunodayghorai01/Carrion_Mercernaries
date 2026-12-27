@@ -83,3 +83,7 @@ Migrate the v28 Saltwick fixture with an unaccepted job. An open gate defence re
 ## Schema 30 - Family seal
 
 Earlier saves receive an unopened recovery request. Test fixture v29 starts at Highwatch. Count one recovered seal in pack space until handover. Validate that both return and evidence require one recovery, reject competing outcomes and keep silk occupancy separate.
+
+## Schema 31 - Siege grain
+
+The v30 fixture begins before capture. Preserve the issuer through occupation and record one delivery hour or the actual relief boundary on expiry. The escrow field counts a single bundle retained by the occupying force. Town donations enter the ration ledger only. Neither can be applied again after reload.

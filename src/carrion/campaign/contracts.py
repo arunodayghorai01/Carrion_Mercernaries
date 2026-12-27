@@ -37,9 +37,10 @@ TOWER = (466, 445)
 BELL = Template("third-bell", "The Third Bell", "saltwick", "saltwick", "ashmill", 26)
 EVAC_FOOD = 4  # Provisional extra resident supplies, separate from travel.
 RING = Template("family-seal", "A Ring in the Mud", "highwatch", "highwatch", "eastbank", 20)
+GRAIN = Template("grain", "Grain Through the Lines", "dunmere", "dunmere", "greyford", 12)
 JOBS = {
     job.key: job
-    for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK, PINES, BELL, RING)
+    for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK, PINES, BELL, RING, GRAIN)
 }
 
 
@@ -165,6 +166,18 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key == GRAIN.key:
+            if obj.branch:
+                if obj.accepted is None or obj.branch not in ("town", "occupiers", "expired", "abandoned"):
+                    raise ValueError("Invalid relief recipient")
+                if not obj.accepted <= obj.progress <= hour:
+                    raise ValueError("Invalid relief hour")
+                expected.progress = obj.progress
+                expected.escrow = int(obj.branch == "occupiers")
+                expected.close(obj.branch, expected.id + ":" + obj.branch)
+            if expected != obj:
+                raise ValueError("Invalid relief history")
+            continue
         if key == RING.key:
             if obj.accepted is not None:
                 if "recovered" in obj.events:

@@ -2345,3 +2345,81 @@ def test_eastbank_seventh_service_and_full_pack():
     a.company.cargo["Linen"] -= 1
     press(a, pg.K_RETURN)
     assert decode(a.snapshot().encode()).company.load == CAPACITY
+
+
+def grain_offer():
+    from pathlib import Path
+
+    a = Atlas()
+    fixture = Path(__file__).with_name("fixtures") / "blackwater-v30.json"
+    a.restore(decode(fixture.read_text()), False)
+    press(a, pg.K_t, pg.K_7, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE)
+    assert a.company.grain.accepted == 243
+    return a
+
+
+@pytest.mark.parametrize("sell", [True, False])
+def test_grain_crosses_change_of_control(sell):
+    from carrion.campaign.contracts import GRAIN
+
+    a = grain_offer()
+    press(a, pg.K_x, pg.K_RIGHT, pg.K_RETURN)
+    for _ in range(6):
+        a.speed = 1
+        a.update(1)
+        a.restore(decode(a.snapshot().encode()), False)
+    c, t = a.company, a.trip
+    assert c.rival_phase == 2 and c.ruler(1) == "rival"
+    stock, cash = c.ration_lots[1], c.cash[1] + t.gold
+    press(a, pg.K_t, pg.K_7)
+    if sell:
+        press(a, pg.K_DOWN)
+    before = a.snapshot().encode()
+    press(a, pg.K_RETURN, pg.K_ESCAPE)
+    assert a.snapshot().encode() == before
+    press(a, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
+    assert c.grain.branch == ("occupiers" if sell else "town")
+    assert t.food == 24 and c.ration_lots[1] + c.grain.escrow == stock + 1
+    assert t.gold == 120 + (GRAIN.reward if sell else 0)
+    assert c.cash[1] + t.gold == cash and c.relief_stock == 0
+    assert c.standing[1] == (-1 if sell else 1)
+    t.hour = 294
+    c.settle(t)
+    final = a.snapshot().encode()
+    for _ in range(2):
+        state = decode(final)
+        for action in ("town", "occupiers"):
+            state.company.grain_action(state.trip, action, state.company.quote(state.trip))
+        assert state.encode() == final
+    invalid = json.loads(final)
+    invalid["company"]["contracts"][GRAIN.key]["escrow"] += 1
+    with pytest.raises(ValueError):
+        decode(json.dumps(invalid))
+
+
+def test_grain_invalid_terms_or_expiry_do_not_charge():
+    from carrion.campaign.company import BUNDLE_LIMIT, RELIEF_LOAD
+
+    a = grain_offer()
+    c, t = a.company, a.trip
+    t.town = 1
+    old = c.quote(t)
+    t.hour = 246
+    c.settle(t)
+    before = a.snapshot().encode()
+    c.grain_action(t, "town", old)
+    assert a.snapshot().encode() == before
+    c.ration_lots[1] = BUNDLE_LIMIT
+    c.cash[1] = 0
+    before = a.snapshot().encode()
+    for action in ("town", "occupiers"):
+        c.grain_action(t, action, c.quote(t))
+        assert a.snapshot().encode() == before
+    t.hour = 294
+    c.settle(t)
+    assert decode(a.snapshot().encode()).company.grain.branch == "expired"
+    a = grain_offer()
+    a.company.relief_stock = RELIEF_LOAD
+    a.trip.hour = 246
+    a.company.settle(a.trip)
+    assert decode(a.snapshot().encode()).company.grain.progress == 246

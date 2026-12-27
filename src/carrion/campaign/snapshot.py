@@ -10,8 +10,10 @@ from .company import (
     CANDIDATES,
     CAPACITY,
     FOUNDERS,
+    OCCUPATION_HOURS,
     PRICES,
     RULERS,
+    SIEGE_HOURS,
     TOWN_IDS,
     TRADER_CASH,
     TRADER_STOCK,
@@ -22,6 +24,7 @@ from .contracts import (
     BELL,
     FERRY,
     FORD,
+    GRAIN,
     PINES,
     RING,
     SASH,
@@ -37,7 +40,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 30, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 31, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -141,6 +144,18 @@ def company(data: dict, hour: int, cleared: bool) -> Company:
     check(type(c.relief_stock) is int and abs(c.relief_stock) <= 10**9)
     number(c.battles)
     c.contracts = restore(data["contracts"], hour, cleared, c.battles)
+    if c.grain.accepted is not None:
+        capture = c.rival_start + SIEGE_HOURS
+        end = capture if c.rival_phase == 4 else capture + OCCUPATION_HOURS
+        check(c.rival_phase != 0 and c.rival_start <= c.grain.accepted < end)
+        if c.grain.branch == "expired":
+            check(c.grain.progress == end and c.rival_phase in (3, 4))
+        elif c.grain.branch:
+            check(c.grain.progress < end)
+            if c.grain.branch == "occupiers":
+                check(c.grain.progress >= capture and c.rival_phase in (2, 3))
+        else:
+            check(hour < end and c.rival_phase in (1, 2))
     number(c.trade_revision)
     check(c.parcel_end in ("", "refused", "abandoned", "returned", "paid"))
     check(c.paid == (c.parcel_end == "paid"))
@@ -379,6 +394,12 @@ def decode(raw: str) -> Snapshot:
             check(jobs.get(RING.key, offer) == offer)
             jobs[RING.key] = offer
             data["schema"] = 30
+        if type(data["schema"]) is int and data["schema"] == 30:
+            jobs = data["company"]["contracts"]
+            offer = asdict(Contract.offer(GRAIN))
+            check(jobs.get(GRAIN.key, offer) == offer)
+            jobs[GRAIN.key] = offer
+            data["schema"] = 31
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

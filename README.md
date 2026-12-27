@@ -231,3 +231,7 @@ Saltwick offers a voluntary defence until the next 06:00. Assign Watch on both c
 ## A Ring in the Mud
 
 Accept the request at Highwatch, then search the Eastbank quay with one pack space free. Return the seal in Highwatch for 20 crowns or submit it to the town hall for one local standing. Evidence does not settle guilt or succession. The route and rewards are provisional.
+
+## Grain Through the Lines
+
+During the Greyford siege or occupation, accept the request in Dunmere. Deliver six rations as one grain bundle in Greyford before relief. Giving it to residents adds one town bundle and one standing. Selling to occupiers instead draws 12 crowns from local funds and costs one standing. These provisional terms do not change the linen objective.
