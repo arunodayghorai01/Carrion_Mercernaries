@@ -17,13 +17,13 @@ from .company import (
     Company,
     issue,
 )
-from .contracts import WAGON, Contract, legacy, restore
+from .contracts import SASH, WAGON, Contract, legacy, restore
 from .overland import TICKS, XY, March, Point
 from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 22, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 23, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -313,6 +313,12 @@ def decode(raw: str) -> Snapshot:
         if type(data["schema"]) is int and data["schema"] == 21:
             data["patrols"]["explored"] = []
             data["schema"] = 22
+        if type(data["schema"]) is int and data["schema"] == 22:
+            job = data["company"]["contracts"][SASH.key]
+            if job["branch"] == "paid":
+                check(isinstance(job["events"], list) and len(job["events"]) == 2)
+                job["events"].insert(1, "target:unknown")
+            data["schema"] = 23
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

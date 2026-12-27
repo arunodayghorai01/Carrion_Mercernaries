@@ -357,3 +357,7 @@ Accept The Red Sash in Eastbank to mark its public patrol road with dashes on th
 ## 2026-12-27 - CAM-05 and CAM-07 battle report validation
 
 Reproduced a contradictory victory with no surviving ally. Campaign settlement now verifies the deployed sides and callsigns against slot IDs, outcome and HP consistency, round bounds and winning side before any state changes. Invalid reports left the snapshot unchanged. A genuine turn-limit draw still settles once. 174 focused campaign and battle checks passed per working and isolated copy including desktop and staged web loops, Ruff and pip check passed. Next distinguish the named Red Sash objective from the general patrol reward.
+
+## 2026-12-27 - CAM-07 named Red Sash report / SAVE-01 schema 23
+
+Rust, the existing first Sash fighter, is the provisional named target. Victory retains the single 35-crown patrol fee. Accepted jobs record fallen, escaped or explicitly released without inferring captivity. The v22 paid fixture migrates with an unknown outcome. Verified repeated load and replay, invalid target event rejection and two journal render sizes. 147 focused tests passed in each copy including desktop and staged web entry, Ruff and pip check passed. Live prisoner and employer information still need an actual custody source. No permanent death rule introduced.

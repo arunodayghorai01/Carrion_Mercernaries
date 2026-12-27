@@ -35,7 +35,7 @@ from carrion.campaign.company import (
     item_name,
     market_id,
 )
-from carrion.campaign.contracts import ROLL, SASH, WAGON
+from carrion.campaign.contracts import ROLL, SASH, SASH_LEADER, WAGON
 from carrion.campaign.snapshot import GANG_IDS
 from carrion.campaign.supply import ORIGINS
 from carrion.campaign.travel import TOWNS, Journey
@@ -1065,7 +1065,7 @@ class Visit:
                 text(s, line, 804, 355 + i * 35, 18, GOLD if not i else PAPER)
         if p in ("ledger", "bounty"):
             details = [
-                f"Defeat the {gang.name} on the road",
+                f"Find {SASH_LEADER} with the {gang.name} on the road",
                 f"between {TOWNS[gang.a]} and {TOWNS[gang.b]}.",
                 "Victory pays the patrol fee once.",
                 {
@@ -1075,6 +1075,12 @@ class Visit:
                     "unavailable": "The patrol was already defeated.",
                 }.get(c.bounty.stage(t.hour), "Contract closed without payment."),
             ]
+            if c.bounty.branch:
+                details[0] = f"{gang.name}   /   {SASH_LEADER}"
+                details[1] = f"{TOWNS[gang.a]} to {TOWNS[gang.b]}"
+                details[2] = "Patrol fee settled." if c.bounty.receipt else "Contract closed."
+            if c.bounty.target_report:
+                details.append(f"{SASH_LEADER}   /   {c.bounty.target_report}")
             for i, line in enumerate(details):
                 text(s, line, 804, 364 + i * 36, 18, PAPER)
         if p in ("journal", "job"):

@@ -51,3 +51,7 @@ Store the last visible simulation tick per patrol ID during road and free travel
 ## Schema 22 - travelled ground
 
 Keep a sorted set of travelled grid cells (20 columns and 12 rows, 48 map units per side). Older saves retain any sightings and start without a reconstructed route history. Reject duplicate, noninteger or out-of-bounds cells. This overview shading never changes live vision or patrol contact. See tests/fixtures/blackwater-v21.json.
+
+## Schema 23 - Red Sash report
+
+For accepted contracts record Rust's battle outcome immediately before the one-time patrol receipt. Distinguish fallen, routed off the field and explicitly allowed to flee. None grants custody or a second reward. Older paid jobs migrate to an unknown target outcome without changing the ledger. Test fixture tests/fixtures/blackwater-v22.json contains an actual prior receipt.

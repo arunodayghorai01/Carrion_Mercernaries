@@ -15,6 +15,13 @@ class Template:
 
 
 ROLL = Template("sealed-roll", "The Sealed Roll", "dunmere", "dunmere", "greyford", 24, 8)
+SASH_LEADER = "Rust"
+SASH_RESULTS = {
+    "fallen": "Fell in battle",
+    "released": "Allowed to flee",
+    "escaped": "Routed off the field",
+    "unknown": "Earlier report unavailable",
+}
 SASH = Template("red-sash", "The Red Sash", "eastbank", "eastbank", "sashes", 35)
 WAGON = Template("charcoal", "Charcoal for the Wall", "greyford", "greyford", "highwatch", 30)
 JOBS = {job.key: job for job in (ROLL, SASH, WAGON)}
@@ -59,6 +66,12 @@ class Contract:
             self.progress = 1
             self.receipt = self.id + ":paid"
         return True
+
+    @property
+    def target_report(self) -> str:
+        if self.template != SASH.key or self.branch != "paid":
+            return ""
+        return SASH_RESULTS[self.events[-2].removeprefix("target:")]
 
     def escort_event(self, action: str) -> bool:
         if self.template != WAGON.key or self.branch or self.accepted is None:
@@ -149,8 +162,16 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
                 if obj.branch not in ("refused", "abandoned", "paid", "unavailable"):
                     raise ValueError("Invalid bounty")
                 if obj.branch == "paid":
+                    target = obj.events[-2]
+                    if target not in {f"target:{result}" for result in SASH_RESULTS}:
+                        raise ValueError("Invalid target report")
+                    expected.events.append(target)
                     event = obj.events[-1]
-                    if not event.startswith("battle:") or not 1 <= int(event[7:]) <= battles:
+                    if (
+                        not event.startswith("battle:")
+                        or not 1 <= int(event[7:]) <= battles
+                        or event != f"battle:{int(event[7:])}"
+                    ):
                         raise ValueError("Invalid battle receipt")
                 elif obj.branch == "unavailable":
                     if obj.accepted is not None:

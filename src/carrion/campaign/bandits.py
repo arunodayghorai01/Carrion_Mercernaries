@@ -7,6 +7,7 @@ from carrion.combat.duel import Fighter
 from carrion.combat.skirmish import Battle
 
 from .company import CANDIDATES, FOUNDERS, Company
+from .contracts import SASH_LEADER
 from .overland import TICKS, XY, Point, bank, clear_view, road_point, sight
 from .travel import Journey, route
 
@@ -209,7 +210,7 @@ def field_party(
                 ("Hook", "Flint", "Thorn"),
                 ("Moss", "Soot", "Pike"),
                 ("Rook", "Talon", "Gale"),
-                ("Rust", "Ember", "Brand"),
+                (SASH_LEADER, "Ember", "Brand"),
                 ("Briar", "Smoke", "Wolf"),
             )[GANGS.index(gang)],
             strict=True,

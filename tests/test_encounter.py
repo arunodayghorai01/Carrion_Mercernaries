@@ -46,7 +46,7 @@ def test_recruit_rest_and_idempotent_reward(lost):
     assert state.encode() == before
     encounter.apply(state, report)
     saved = state.encode()
-    assert json.loads(saved)["schema"] == 22
+    assert json.loads(saved)["schema"] == 23
     loaded = decode(saved)
     assert not encounter.apply(loaded, report)
     assert loaded.encode() == saved
@@ -299,3 +299,49 @@ def test_round_cap_draw_can_settle_once():
     saved = state.encode()
     assert not encounter.apply(state, report)
     assert saved == state.encode()
+
+
+@pytest.mark.parametrize(
+    "result, description",
+    [("fallen", "Fell in battle"), ("escaped", "Routed off the field"), ("released", "Allowed to flee")],
+)
+def test_named_target_outcome_and_single_receipt(result, description):
+    from carrion.campaign.contracts import SASH, SASH_LEADER
+    from carrion.campaign.snapshot import GANG_IDS
+
+    atlas = Atlas()
+    atlas.trip.town = 3
+    atlas.company.bounty_action(atlas.trip, "accept")
+    atlas.patrols.contact = GANG_IDS[SASH.target]
+    state = decode(atlas.snapshot().encode())
+    encounter, battle = deploy(state)
+    for fighter, side in zip(battle.units, battle.side, strict=True):
+        if not side:
+            continue
+        if fighter.callsign == SASH_LEADER and result != "fallen":
+            fighter.lost = True
+            fighter.allowed_to_flee = result == "released"
+        else:
+            fighter.hp = 0
+    report = battle.results()
+    encounter.apply(state, report)
+    saved = state.encode()
+    for _ in range(3):
+        state = decode(state.encode())
+        assert state.company.bounty.target_report == description
+        assert state.trip.gold == 120 + SASH.reward
+        assert not encounter.apply(state, report) and state.encode() == saved
+    for event in ("target:captive", "battle:2", "target:missing"):
+        data = json.loads(saved)
+        data["company"]["contracts"][SASH.key]["events"][-2] = event
+        with pytest.raises(ValueError):
+            decode(json.dumps(data))
+
+
+def test_old_bounty_preserves_payment_without_inventing_target_fate():
+    source = V1.with_name("blackwater-v22.json").read_text(encoding="utf8")
+    assert json.loads(source)["schema"] == 22
+    loaded = decode(source)
+    assert loaded.company.bounty.target_report == "Earlier report unavailable"
+    assert loaded.trip.gold == 155 and loaded.company.bounty.receipt
+    assert decode(loaded.encode()) == loaded

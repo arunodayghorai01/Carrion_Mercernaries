@@ -6,6 +6,7 @@ from carrion.combat.results import Report
 from carrion.combat.skirmish import Battle
 
 from .bandits import Gang, field_party
+from .contracts import SASH_LEADER
 from .snapshot import GANG_IDS, Snapshot
 
 
@@ -33,6 +34,7 @@ class Encounter:
             raise ValueError("Stale encounter")
         outcome = "Withdrawal"
         absent = []
+        target_event = None
         if report is not None:
             if (
                 type(report.seed) is not int
@@ -68,15 +70,24 @@ class Encounter:
                 if rows[slot].outcome != "Survived":
                     absent.append(key)
             outcome = report.outcome
+            if outcome == "Victory" and self.gang == GANG_IDS["sashes"]:
+                leader = next(r for r in rows.values() if r.side == 1 and r.name == SASH_LEADER)
+                result = (
+                    "fallen" if leader.outcome == "Fallen"
+                    else "released" if leader.condition == "Allowed to flee"
+                    else "escaped"
+                )
+                target_event = "target:" + result
         if outcome != "Victory" and company.guarding(state.trip):
             company.escort.escort_event("raided")
         note = state.patrols.resolve(state.trip, outcome)
-        if outcome == "Victory" and self.gang == GANG_IDS["sashes"]:
+        if target_event:
             # Patrols.resolve already credited the fee. Record the same event only.
             job = company.bounty
             if job.accepted is None:
                 job.close("unavailable", "sashes:cleared")
-            else:
+            elif not job.branch:
+                job.events.append(target_event)
                 job.close("paid", f"battle:{self.battle_id}")
         company.battles = self.battle_id
         if outcome == "Victory":
