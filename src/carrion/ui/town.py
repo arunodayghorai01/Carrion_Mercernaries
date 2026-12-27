@@ -1067,11 +1067,11 @@ class Visit:
             details = [
                 f"Defeat the {gang.name} on the road",
                 f"between {TOWNS[gang.a]} and {TOWNS[gang.b]}.",
-                "The patrol fee is the bounty. Paid once.",
+                "Victory pays the patrol fee once.",
                 {
                     "paid": f"Receipt   /   {gang.reward} crowns",
                     "offered": "Visit Eastbank for the contract.",
-                    "active": "Victory settles the bounty automatically.",
+                    "active": "Search the dashed road on the overview.",
                     "unavailable": "The patrol was already defeated.",
                 }.get(c.bounty.stage(t.hour), "Contract closed without payment."),
             ]

@@ -214,3 +214,47 @@ def test_free_march_speed_parity_through_woods():
         raise AssertionError("Expected patrol interception")
 
     assert run(1) == run(4)
+
+
+def test_bounty_search_road_never_tracks_hidden_patrol(monkeypatch):
+    from unittest.mock import Mock
+
+    from carrion.campaign.bandits import Gang
+    from carrion.campaign.snapshot import GANG_IDS, decode
+    from carrion.ui import atlas
+
+    pg.font.init()
+    a = Atlas()
+    a.trip.town = 3
+    for key in (pg.K_t, pg.K_1, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE):
+        a.handle(pg.event.Event(pg.KEYDOWN, key=key), (0, 0))
+    assert a.company.bounty.accepted == 8 and a.visit is None
+    a.trip.town = 0
+    a.restore(decode(a.snapshot().encode()), False)
+    before = a.snapshot().encode()
+    label = Mock(wraps=atlas.label)
+    monkeypatch.setattr(atlas, "label", label)
+    screen = pg.Surface((1280, 720))
+
+    def frame(active):
+        label.reset_mock()
+        a.draw(screen)
+        names = [call.args[1] for call in label.call_args_list]
+        assert ("Red Sash search area" in names) == active
+        assert "Red Sashes" not in names
+        return pg.image.tobytes(screen, "RGB")
+
+    original = Gang.location
+    target = GANG_IDS["sashes"]
+
+    def displaced(gang, hour):
+        return (910, 556) if gang == target else original(gang, hour)
+
+    expected = frame(True)
+    monkeypatch.setattr(Gang, "location", displaced)
+    assert frame(True) == expected
+    assert a.snapshot().encode() == before
+    a.trip.town = 3
+    a.company.bounty_action(a.trip, "abandon")
+    a.trip.town = 0
+    assert frame(False) != expected

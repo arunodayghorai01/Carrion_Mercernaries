@@ -349,3 +349,7 @@ The fresh archive of 9d8a5717d passed 281 distinct focused tests and Ruff under 
 ## 2026-12-27 - CAM-06 departed merchant recovery
 
 Forced a clock change during road trade and reproduced a Market unavailable exception on confirmation. An expired visit now exits safely to the paused map. Ration previews use the selected quote. Tested single goods, basket and ration screens with unchanged campaign bytes after rejection. Normal visits still pause travel. Inspected 800x450 and 1280x720. 140 focused tests passed per working and isolated copy, Ruff and pip check passed. Next audit remaining campaign content against current contract conditions.
+
+## 2026-12-27 - CAM-07 bounty search road
+
+Accept The Red Sash in Eastbank to mark its public patrol road with dashes on the regional map. The journal explains the search and fee. Verified the active marker survives restore, disappears on abandonment and produces identical frames when a hidden patrol moves elsewhere. Adjusted the visible patrol badge to preserve town labels. Inspected both play sizes. 141 focused tests passed per copy including the desktop and browser entry loops. Ruff and pip check passed. Remaining dependencies include custody outcomes and the rescue contract.

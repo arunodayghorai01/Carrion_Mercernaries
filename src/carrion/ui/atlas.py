@@ -9,7 +9,7 @@ import pygame as pg
 from carrion.campaign.bandits import MAP_COLUMNS, MAP_ROWS, Patrols
 from carrion.campaign.company import Company, trader_here
 from carrion.campaign.overland import STEP, TICKS, XY, March, road_point, sight, vertex
-from carrion.campaign.snapshot import Incompatible, Snapshot
+from carrion.campaign.snapshot import GANG_IDS, Incompatible, Snapshot
 from carrion.campaign.travel import ROADS, TOWNS, Journey, route
 from carrion.rendering.vale import landscape, model
 from carrion.ui.controls import settings_path
@@ -636,6 +636,16 @@ class Atlas:
             pg.draw.circle(fog, (15, 23, 30, extra * 6), center - VIEW.topleft, radius + extra)
         s.blit(fog, VIEW)
         pg.draw.circle(s, "#e2cc96", center, radius, 1)
+        search = None
+        if self.zoom == 1.0 and self.company.bounty.stage(t.hour) == "active":
+            # Only mark the public route. Its geometry must not depend on the patrol.
+            target = GANG_IDS[self.company.bounty.target]
+            points = [self.screen_point(q) for q in road(target.a, target.b)]
+            for index in range(4, 44, 5):
+                segment = points[index:index + 4]
+                pg.draw.lines(s, INK, False, segment, 7)
+                pg.draw.lines(s, "#f79a72", False, segment, 4)
+            search = points[24]
         if m and m.path:
             for dot in m.path[::2]:
                 pg.draw.circle(s, GOLD, self.screen_point(dot), 3)
@@ -695,6 +705,12 @@ class Atlas:
             if not VIEW.collidepoint(u, v):
                 continue
             offset = 0
+            for rect in occupied:
+                if rect.collidepoint(u, v):
+                    anchor = rect.bottom + 15 if rect.bottom + 28 < VIEW.bottom else rect.top - 15
+                    pg.draw.line(s, INK, (u, v), (u, anchor), 2)
+                    v = anchor
+                    break
             for shift in (0, -30, 90, -60, -90, 120, -120, 150):
                 tag = pg.Rect(u - 65, v + shift - 41, 130, 55)
                 if tag.collidelist(occupied) == -1 and VIEW.contains(tag):
@@ -709,6 +725,17 @@ class Atlas:
             plate = pg.Rect(u - 65, v + offset - 41, 130, 25)
             pg.draw.rect(s, "#501e18", plate, 0, 5)
             label(s, gang.name, *plate.center, 15)
+        if search is not None:
+            for dx in (-183, 16, -252, -308):
+                plate = pg.Rect(search.x + dx, search.y - 14, 167, 28)
+                if VIEW.contains(plate) and plate.collidelist(occupied) == -1:
+                    occupied.append(plate)
+                    if dx < -183:
+                        pg.draw.line(s, "#f79a72", plate.midright, (search.x - 72, search.y), 2)
+                    pg.draw.rect(s, INK, plate, 0, 5)
+                    pg.draw.rect(s, "#f79a72", plate, 1, 5)
+                    label(s, "Red Sash search area", *plate.center, 16)
+                    break
         if self.zoom == 1.0:
             for gang, tick in sorted(self.patrols.sightings.items(), key=lambda pair: pair[0].name):
                 age = now - tick / TICKS
