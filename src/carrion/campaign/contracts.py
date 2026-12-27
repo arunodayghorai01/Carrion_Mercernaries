@@ -32,7 +32,9 @@ RUMOUR_HOUR = 24  # Provisional day-two alternative to a delivery receipt.
 FORD = Template("ford", "Two Banks, One Ford", "greyford", "greyford", "eastbank", 6)
 SILK = Template("silk", "Silk Under Salt", "greyford", "greyford", "eastbank", 22)
 TRUCE_COST, TRUCE_HOURS = 6, 24  # Provisional bridge terms.
-JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK)}
+PINES = Template("pines", "Ash Beneath the Pines", "ashmill", "ashmill", "tower", 18)
+TOWER = (466, 445)
+JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK, PINES)}
 
 
 def lead(roll: "Contract", hour: int) -> str:
@@ -155,6 +157,19 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key == PINES.key:
+            if obj.accepted is not None:
+                if "surveyed" in obj.events:
+                    expected.events.append("surveyed")
+                if obj.branch:
+                    if obj.branch not in ("sell", "share", "abandon"):
+                        raise ValueError("Unknown tower settlement")
+                    if obj.branch != "abandon" and "surveyed" not in expected.events:
+                        raise ValueError("Missing tower survey")
+                    expected.close(obj.branch, expected.id + ":" + obj.branch)
+            if expected != obj:
+                raise ValueError("Invalid survey history")
+            continue
         if key in (FORD.key, SILK.key):
             case = records[WEIGHTS.key]
             source = "expose" if key == FORD.key else "bribe"

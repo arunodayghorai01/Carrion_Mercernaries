@@ -219,3 +219,7 @@ At Greyford use town slot 2, then the contact shown on the completed case. Expos
 Taking hush money instead opens Silk Under Salt. Reserve one pack space and bring the cargo to Eastbank. Choose Customs in town. Confessing surrenders the silk with existing warrants unchanged. Smuggling pays 22 crowns, adds one local heat and costs one local standing. All terms are provisional.
 
 Open J to check the active Greyford objective. Neither follow-up has a deadline. Before settlement, return to the issuer in Greyford to abandon without pay or penalty. Confirming this closes the job permanently and returns any hidden silk. The original False Weights decision stands.
+
+## Ash Beneath the Pines
+
+Accept the survey in Ashmill and travel off-road to the pines inside the gold ring northeast of town. Check the journal under Greyford road report. After locating the tower, return to Ashmill to sell the route for 18 crowns or share it with travellers for one local standing. The placement and rewards are provisional.

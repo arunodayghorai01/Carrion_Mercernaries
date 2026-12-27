@@ -8,6 +8,7 @@ import pygame as pg
 
 from carrion.campaign.bandits import MAP_COLUMNS, MAP_ROWS, Patrols
 from carrion.campaign.company import Company, trader_here
+from carrion.campaign.contracts import TOWER
 from carrion.campaign.overland import STEP, TICKS, XY, March, road_point, sight, vertex
 from carrion.campaign.snapshot import GANG_IDS, Incompatible, Snapshot
 from carrion.campaign.travel import ROADS, TOWNS, Journey, route
@@ -534,6 +535,13 @@ class Atlas:
                 self.notice = self.company.pursue(t) if m.pos == XY[t.town] else ""
                 self.patrols.observe(m.pos, t.hour * TICKS + m.ticks)
                 m.tick(t)
+                job = self.company.survey
+                near_tower = job.accepted is not None and not job.branch and dist(m.pos, TOWER) <= 15
+                found = near_tower and "surveyed" not in job.events
+                if found:
+                    job.events.append("surveyed")
+                if near_tower:
+                    self.notice = "Ruined tower found   /   Return to Ashmill"
                 self.patrols.observe(m.pos, t.hour * TICKS + m.ticks)
                 if not m.path and m.town is not None:
                     t.town = m.town
@@ -543,6 +551,8 @@ class Atlas:
                     self.checkpoint()
                 else:
                     self.patrols.scout(m.pos, t.hour + m.ticks / TICKS)
+                    if found:
+                        self.checkpoint()
                 if not m.path or self.patrols.contact:
                     self.elapsed = 0
                     self.speed = 0
@@ -650,6 +660,13 @@ class Atlas:
                 pg.draw.lines(s, INK, False, segment, 7)
                 pg.draw.lines(s, "#f79a72", False, segment, 4)
             search = points[24]
+        survey = self.company.survey
+        if survey.accepted is not None and not survey.branch:
+            found = "surveyed" in survey.events
+            centre = self.screen_point(TOWER if found else (455, 452))
+            radius = round((9 if found else 40) * self.zoom)
+            pg.draw.circle(s, INK, centre, radius, 4)
+            pg.draw.circle(s, GOLD, centre, radius, 2)
         if m and m.path:
             for dot in m.path[::2]:
                 pg.draw.circle(s, GOLD, self.screen_point(dot), 3)

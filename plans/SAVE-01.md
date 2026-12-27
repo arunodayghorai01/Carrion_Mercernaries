@@ -71,3 +71,7 @@ The v25 fixture stops before deciding False Weights. Earlier saves gain two empt
 ## Schema 27 - Closing a Greyford commission
 
 Migrate active jobs unchanged (v26 fixture carries hidden silk). Only schema 27 supports the abandoned outcome. Keep its closing hour and one event. The earlier investigation decision, money and standing remain intact. Derive pack occupancy from the open job.
+
+## Schema 28 - Tower survey
+
+Migrate older campaigns with an unopened survey. Persist the first off-road discovery as a single surveyed event. A sale or public disclosure requires that event. The v27 fixture starts at Ashmill. Desktop recovery tests resume a partial march from the discovery autosave.

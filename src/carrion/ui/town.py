@@ -40,6 +40,7 @@ from carrion.campaign.contracts import (
     FERRY_FARE,
     FERRY_HOURS,
     FORD,
+    PINES,
     RANSOM,
     ROLL,
     SASH,
@@ -325,10 +326,24 @@ class Visit:
                 items.append(("theft", "Merchant's herbs   /   Inspect"))
             if t.town in (3, 4):
                 items.append(("ferry", "Ferry   /   " + FERRY.title))
+            if t.town == 5:
+                items.append(("pines", "Survey   /   " + PINES.title))
             silk = c.contracts[SILK.key]
             if t.town == 3 and silk.accepted is not None and not silk.branch:
                 items.append(("contact", "Customs   /   Inspect salt cargo"))
             return items
+        if p == "pines":
+            if c.survey.branch:
+                return []
+            if c.survey.accepted is None:
+                return [("survey:accept", "Accept survey")]
+            choices = [("quit_survey", "Abandon without pay")]
+            if "surveyed" in c.survey.events:
+                return [("sell_map", "Sell the route"), ("share_map", "Tell travellers")] + choices
+            return choices
+        if p in ("quit_survey", "sell_map", "share_map"):
+            action = {"quit_survey": "abandon", "sell_map": "sell", "share_map": "share"}[p]
+            return [("survey:" + action, "Confirm   /   " + action)]
         if p == "contact":
             job = c.contact_job
             if not job or job.branch:
@@ -516,7 +531,11 @@ class Visit:
         if p == "ledger":
             return [("journal", "View " + ROLL.title), ("region", "Greyford road report")]
         if p == "region":
-            return [("journal", "View " + ROLL.title), ("ledger", "View " + SASH.title)]
+            return [
+                ("journal", "View " + ROLL.title),
+                ("ledger", "View " + SASH.title),
+                ("survey_log", "View " + PINES.title),
+            ]
         if p == "bounty" and not c.bounty.branch:
             if c.bounty.accepted is None:
                 return [("accept", "Accept bounty"), ("close_bounty", "Refuse bounty")]
@@ -573,7 +592,7 @@ class Visit:
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "region", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale", "food"):
@@ -595,6 +614,8 @@ class Visit:
                 self.page = "escort"
             if p == "close_bounty":
                 self.page = "bounty"
+            if p in ("sell_map", "share_map", "quit_survey"):
+                self.page = "pines"
             if p == "contact" and t.town == 1:
                 self.page = "weights"
             if p in ("guild", "truce", "smuggle", "confess", "abandon"):
@@ -667,6 +688,9 @@ class Visit:
                 self.quote = c.quote(t)
             else:
                 self.notice = "Choose goods first"
+        elif action.startswith("survey:"):
+            c.survey_action(t, action[7:])
+            self.page, self.index = "pines", 0
         elif action.startswith("follow:"):
             if not c.contact_action(t, action[7:]):
                 self.notice = "Check pack space, funds and location."
@@ -923,6 +947,22 @@ class Visit:
             if p == "close_escort":
                 status = "Close permanently? Esc cancels."
             lines = ["Greyford to Highwatch   /   Wagon escort", status]
+        elif p in ("pines", "survey_log", "sell_map", "share_map", "quit_survey"):
+            title, scene = PINES.title, "road"
+            status = "Accept the survey in Ashmill."
+            if c.survey.accepted is not None:
+                status = "Walk to the pines northeast of Ashmill."
+            if "surveyed" in c.survey.events:
+                status = "Tower found. Return to Ashmill." if p == "survey_log" else "Choose who receives the route."
+            if c.survey.branch:
+                status = {
+                    "sell": f"Route sold   /   Received {PINES.reward} crowns",
+                    "share": "Route shared   /   Ashmill standing +1",
+                    "abandon": "Abandoned without payment.",
+                }[c.survey.branch]
+            if p == "quit_survey":
+                status = "Close permanently without pay?"
+            lines = ["Ashmill   /   No deadline", status]
         elif p == "region":
             title, scene = "Greyford road report", "road"
             lines = [
@@ -1054,7 +1094,7 @@ class Visit:
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -1251,9 +1291,23 @@ class Visit:
             ]
             for i, line in enumerate(details):
                 text(s, line, 804, 361 + i * 37, 18, GOLD if not i else PAPER)
+        if p in ("pines", "survey_log", "sell_map", "share_map", "quit_survey"):
+            details = [
+                "Search the gold ring off the road.",
+                "Reach the ruins and return to Ashmill.",
+                f"Sell the route   /   {PINES.reward} crowns",
+                "Tell travellers   /   +1 local standing",
+                "Abandon in Ashmill without pay or fine.",
+            ]
+            if "surveyed" in c.survey.events:
+                details[0:2] = ["Survey complete   /   Choose one outcome."]
+            if c.survey.branch:
+                details = ["Survey closed."]
+            for i, line in enumerate(details):
+                text(s, line, 804, 401 + i * 33, 18, GOLD if not i else PAPER)
         if p == "region":
             for i, line in enumerate(regional_report(c)):
-                text(s, line, 804, 355 + i * 35, 18, GOLD if not i else PAPER)
+                text(s, line, 804, 401 + i * 29, 18, GOLD if not i else PAPER)
         if p in ("ledger", "bounty"):
             details = [
                 f"Find {SASH_LEADER} with the {gang.name} on the road",
@@ -1350,7 +1404,7 @@ class Visit:
             self.notice
             or (
                 "Enter   /   View report     Travel paused"
-                if p in ("journal", "ledger", "region", "ferry_log", "wagon_log")
+                if p in ("journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log")
                 else "Number   Open service     /     Esc   Leave"
                 if p == "town"
                 else "Up / Down   Choose      Enter   Select"
@@ -1361,7 +1415,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger", "region", "ferry_log", "wagon_log"):
+        if p in ("journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

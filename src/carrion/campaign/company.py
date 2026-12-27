@@ -8,6 +8,7 @@ from carrion.campaign.contracts import (
     FERRY_FARE,
     FERRY_HOURS,
     FORD,
+    PINES,
     RANSOM,
     ROLL,
     SASH,
@@ -763,6 +764,28 @@ class Company:
         if job.branch == "truce" and trip.hour < job.progress + TRUCE_HOURS:
             return route(1, 3)[1]
         return 0
+
+    @property
+    def survey(self) -> Contract:
+        return self.contracts[PINES.key]
+
+    def survey_action(self, trip: Journey, action: str) -> bool:
+        job = self.survey
+        if trip.town != 5 or trip.stops or self.camp or job.branch:
+            return False
+        if action == "accept":
+            return job.accept(trip.hour)
+        if job.accepted is None:
+            return False
+        if action != "abandon" and ("surveyed" not in job.events or action not in ("sell", "share")):
+            return False
+        if not job.close(action, job.id + ":" + action):
+            return False
+        if action == "sell":
+            trip.gold += PINES.reward
+        elif action == "share":
+            self.standing[5] += 1
+        return True
 
     def journal(self, trip: Journey) -> str:
         if self.parcel_end:

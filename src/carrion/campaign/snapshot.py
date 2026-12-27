@@ -18,13 +18,13 @@ from .company import (
     Company,
     issue,
 )
-from .contracts import FERRY, FORD, SASH, SILK, WAGON, WEIGHTS, Contract, legacy, restore
+from .contracts import FERRY, FORD, PINES, SASH, SILK, WAGON, WEIGHTS, Contract, legacy, restore
 from .overland import TICKS, XY, March, Point
 from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 27, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 28, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -346,6 +346,12 @@ def decode(raw: str) -> Snapshot:
             for template in (FORD, SILK):
                 check(jobs[template.key]["branch"] != "abandoned")
             data["schema"] = 27
+        if type(data["schema"]) is int and data["schema"] == 27:
+            jobs = data["company"]["contracts"]
+            offer = asdict(Contract.offer(PINES))
+            check(jobs.get(PINES.key, offer) == offer)
+            jobs[PINES.key] = offer
+            data["schema"] = 28
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

@@ -2131,3 +2131,57 @@ def test_leave_greyford_job_without_replaying_case(silk):
     downgraded["schema"] = 26
     with pytest.raises(ValueError):
         decode(json.dumps(downgraded))
+
+
+@pytest.mark.parametrize("share", [False, True])
+@pytest.mark.parametrize("speed", [1, 4])
+def test_pine_survey_cross_country_and_return(tmp_path, monkeypatch, share, speed):
+    from pathlib import Path
+
+    from carrion.campaign.contracts import PINES, TOWER
+    from carrion.campaign.desktop_save import latest
+    from carrion.ui.controls import settings_path
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    path = settings_path().with_name("blackwater.sqlite3")
+    assert path.is_relative_to(tmp_path)
+    a = Atlas(persist=True)
+    fixture = Path(__file__).with_name("fixtures") / "blackwater-v27.json"
+    a.restore(decode(fixture.read_text(encoding="utf8")), False)
+    press(a, pg.K_t, pg.K_3, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE)
+    assert not a.company.survey_action(a.trip, "sell")
+    a.steer(tuple(a.screen_point(TOWER)))
+    a.speed = speed
+    a.update(8 / speed)
+    assert a.patrols.contact == GANGS[5]
+    press(a, pg.K_e, pg.K_SPACE)
+    a.speed = speed
+    a.update(8 / speed)
+    assert a.march.pos == TOWER
+    assert a.company.survey.events.count("surveyed") == 1
+    expected = a.snapshot().encode()
+    state, recovered = latest(path)
+    assert state.march.path and not recovered
+    a.restore(state, False)
+    a.speed = speed
+    a.update(8 / speed)
+    assert a.snapshot().encode() == expected
+    a.steer(tuple(a.screen_point(XY[5])))
+    a.update(8)
+    assert not a.march and (a.trip.town, a.trip.hour, a.trip.food) == (5, 19, 28)
+    press(a, pg.K_t, pg.K_3)
+    if share:
+        press(a, pg.K_DOWN)
+    press(a, pg.K_RETURN, pg.K_ESCAPE, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
+    assert a.trip.gold == 120 + (0 if share else PINES.reward)
+    assert a.company.standing[5] == int(share)
+    for _ in range(2):
+        state = latest(path)[0]
+        assert not state.company.survey_action(state.trip, "sell")
+        assert not state.company.survey_action(state.trip, "share")
+        assert state.encode() == a.snapshot().encode()
+    bad = json.loads(state.encode())
+    bad["company"]["contracts"][PINES.key]["events"].remove("surveyed")
+    with pytest.raises(ValueError):
+        decode(json.dumps(bad))
