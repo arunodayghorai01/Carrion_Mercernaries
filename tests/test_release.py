@@ -23,7 +23,7 @@ def test_windows_launchers():
 
 
 @pytest.mark.parametrize("size", [(800, 450), (1280, 720)])
-@pytest.mark.parametrize("scenario", ["battle", "escort", "cart"])
+@pytest.mark.parametrize("scenario", ["battle", "escort", "cart", "ferry"])
 def test_desktop_game_loop(size, scenario, tmp_path):
     root = Path(__file__).resolve().parents[1]
     subprocess.run(
@@ -54,6 +54,9 @@ def run_fixture(size, tmp_path, monkeypatch):
     if sys.argv[4] == "cart":
         monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
         run_cart(monkeypatch, size, tmp_path)
+        return
+    if sys.argv[4] == "ferry":
+        run_ferry(monkeypatch)
         return
     if sys.argv[4] == "escort":
         run_escort(monkeypatch)
@@ -193,6 +196,59 @@ def run_cart(monkeypatch, size, tmp_path):
     monkeypatch.setattr(pg.display, "flip", advance)
     main.run()
     assert phases == ["seed", "watch", "hit"]
+
+
+def run_ferry(monkeypatch):
+    """Stage a return, then use only title Continue and town controls."""
+    from carrion.campaign.desktop_save import latest, save
+    from carrion.ui.controls import settings_path
+
+    path = settings_path().with_name("blackwater.sqlite3")
+    initial = main.Atlas()
+    initial.trip.town = 3
+    initial.company.rescue_action(initial.trip, "accept", cleared=False)
+    initial.trip.town = 4
+    initial.company.rescue_action(initial.trip, "ransom", cleared=False)
+    initial.trip.town = 3
+    save(path, initial.snapshot())
+    frames = iter([
+        (pg.K_r,),
+        (pg.K_t, pg.K_4, pg.K_RETURN),
+        (pg.K_ESCAPE, pg.K_ESCAPE, pg.K_ESCAPE),
+        (pg.K_r,),
+        (pg.K_y,),
+        (pg.K_t, pg.K_4, pg.K_RETURN, pg.K_RETURN),
+        (pg.K_ESCAPE,),
+        (pg.K_r,),
+        (pg.K_y,),
+    ])
+    states = []
+    draw = main.Atlas.draw
+
+    def inspect(atlas, screen):
+        draw(atlas, screen)
+        assert latest(path)[0].encode() == atlas.snapshot().encode()
+        t = atlas.trip
+        states.append((t.town, t.hour, t.food, t.gold, atlas.company.ferry.branch))
+
+    def advance():
+        keys = next(frames, None)
+        if keys is None:
+            pg.event.post(pg.event.Event(pg.QUIT))
+            return
+        for key in keys:
+            pg.event.post(pg.event.Event(pg.KEYDOWN, key=key))
+
+    monkeypatch.setattr(main.Atlas, "draw", inspect)
+    monkeypatch.setattr(pg.display, "flip", advance)
+    main.run()
+    assert states == [
+        (3, 8, 36, 108, ""),
+        (3, 8, 36, 128, "paid"),
+        (3, 8, 36, 128, "paid"),
+        (1, 14, 30, 114, "paid"),
+        (1, 14, 30, 114, "paid"),
+    ]
 
 
 def run_escort(monkeypatch):
