@@ -4,6 +4,8 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 
 from carrion.campaign.contracts import (
+    BELL,
+    EVAC_FOOD,
     FERRY,
     FERRY_FARE,
     FERRY_HOURS,
@@ -483,8 +485,57 @@ class Company:
                 lane.advance(hour - 1, self.stalls, item)
                 lane.closed_until = max(lane.closed_until, hour + PATROL_DELAY_HOURS)
 
+    @property
+    def bell(self) -> Contract:
+        return self.contracts[BELL.key]
+
+    def _close_bell(self, trip: Journey, outcome: str) -> None:
+        self.bell.progress = self.bell.deadline + 1 if outcome == 'expired' else trip.hour
+        self.bell.close(outcome, self.bell.id + ":" + outcome)
+        if outcome in ("held", "escorted"):
+            trip.gold += BELL.reward
+            self.standing[4] += 1
+
+    def bell_action(self, trip: Journey, action: str) -> str:
+        job = self.bell
+        if self.camp or trip.stops or job.branch:
+            return "Unavailable"
+        if job.accepted is not None:
+            if trip.hour > job.deadline:
+                self._close_bell(trip, "expired")
+                return "Missed dawn. No payment."
+            if action == "arrive" and trip.town == 5 and "evacuate" in job.events:
+                self._close_bell(trip, "escorted")
+                return "Residents escorted to Ashmill."
+            if action == "abandon" and trip.town == 4:
+                self._close_bell(trip, "abandoned")
+                return "Escort closed without payment."
+            return "Unavailable"
+        if trip.town != 4 or action not in ("guard", "evacuate"):
+            return "Unavailable"
+        start = trip.hour
+        if action == "guard":
+            if not all("Watch" in row for row in self.duties):
+                return "Assign a guard on both camp watches."
+            message = self.start_watch(trip)
+            if self.camp is None:
+                return message
+        else:
+            duration = route(4, 5)[0]
+            if ((6 - trip.hour) % 24 or 24) < duration:
+                return "Too late to reach Ashmill by dawn."
+            if trip.food < duration + EVAC_FOOD:
+                return "Need journey and resident supplies."
+            trip.food -= EVAC_FOOD
+            message = "Take residents to Ashmill by dawn."
+        job.accept(start)
+        job.events.append(action)
+        return message
+
     def settle(self, trip: Journey) -> None:
         """Dawn payroll never consumes money already committed to a road toll."""
+        if self.bell.deadline is not None and not self.bell.branch and trip.hour > self.bell.deadline:
+            self._close_bell(trip, "expired")
         self.advance_rivals(trip.hour)
         for item, lane in self.supply.items():
             lane.advance(trip.hour, self.stalls, item)
@@ -962,7 +1013,10 @@ class Company:
     def end_watch(self, trip: Journey, *, leave: bool) -> str:
         if self.camp is None or trip.stops or trip.town != self.camp["town"]:
             return "No watch to resume"
+        defending = "guard" in self.bell.events and not self.bell.branch
         if leave:
+            if defending:
+                self._close_bell(trip, "abandoned")
             self.camp = None
             self.duties = [{}, {}]
             return "Camp closed. No further rations used."
@@ -973,6 +1027,8 @@ class Company:
         self.camp = None
         self._complete_watch(trip, 1, trip.hour)
         self.duties = [{}, {}]
+        if defending:
+            self._close_bell(trip, "held")
         return self.finish_rest(trip)
 
     def rest(self, trip: Journey) -> str:

@@ -18,13 +18,25 @@ from .company import (
     Company,
     issue,
 )
-from .contracts import FERRY, FORD, PINES, SASH, SILK, WAGON, WEIGHTS, Contract, legacy, restore
+from .contracts import (
+    BELL,
+    FERRY,
+    FORD,
+    PINES,
+    SASH,
+    SILK,
+    WAGON,
+    WEIGHTS,
+    Contract,
+    legacy,
+    restore,
+)
 from .overland import TICKS, XY, March, Point
 from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 28, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 29, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -352,6 +364,12 @@ def decode(raw: str) -> Snapshot:
             check(jobs.get(PINES.key, offer) == offer)
             jobs[PINES.key] = offer
             data["schema"] = 28
+        if type(data["schema"]) is int and data["schema"] == 28:
+            jobs = data["company"]["contracts"]
+            offer = asdict(Contract.offer(BELL))
+            check(jobs.get(BELL.key, offer) == offer)
+            jobs[BELL.key] = offer
+            data["schema"] = 29
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
@@ -407,6 +425,9 @@ def decode(raw: str) -> Snapshot:
             check(gang not in patrols.defeated)
             patrols.sightings[gang] = number(tick, now)
         party = company(data["company"], trip.hour, GANG_IDS["sashes"] in patrols.defeated)
+        if "guard" in party.bell.events and not party.bell.branch:
+            check(party.camp is not None and trip.town == 4)
+            check(party.camp["start"] == party.bell.accepted and all("Watch" in row for row in party.duties))
         if party.camp is not None:
             camp = party.camp
             check(camp.keys() == {"town", "start", "dawn"})

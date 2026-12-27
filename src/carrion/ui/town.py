@@ -36,6 +36,8 @@ from carrion.campaign.company import (
     market_id,
 )
 from carrion.campaign.contracts import (
+    BELL,
+    EVAC_FOOD,
     FERRY,
     FERRY_FARE,
     FERRY_HOURS,
@@ -328,10 +330,25 @@ class Visit:
                 items.append(("ferry", "Ferry   /   " + FERRY.title))
             if t.town == 5:
                 items.append(("pines", "Survey   /   " + PINES.title))
+            if t.town == 4 or (t.town == 5 and "evacuate" in c.bell.events):
+                items.append(("bell", "Defence   /   " + BELL.title))
             silk = c.contracts[SILK.key]
             if t.town == 3 and silk.accepted is not None and not silk.branch:
                 items.append(("contact", "Customs   /   Inspect salt cargo"))
             return items
+        if p == "survey_log":
+            return [("bell_log", "View The Third Bell")]
+        if p == "bell":
+            if c.bell.branch:
+                return []
+            if c.bell.accepted is None:
+                return [("hold_gate", "Hold Saltwick until dawn"), ("evac", "Escort residents to Ashmill")]
+            if t.town == 5:
+                return [("bell:arrive", "Report arrival and collect payment")]
+            return [("leave_bell", "Abandon escort without pay")]
+        if p in ("hold_gate", "evac", "leave_bell"):
+            action = {"hold_gate": "guard", "evac": "evacuate", "leave_bell": "abandon"}[p]
+            return [("bell:" + action, "Confirm   /   " + action)]
         if p == "pines":
             if c.survey.branch:
                 return []
@@ -592,7 +609,7 @@ class Visit:
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale", "food"):
@@ -614,6 +631,8 @@ class Visit:
                 self.page = "escort"
             if p == "close_bounty":
                 self.page = "bounty"
+            if p in ("hold_gate", "evac", "leave_bell"):
+                self.page = "bell"
             if p in ("sell_map", "share_map", "quit_survey"):
                 self.page = "pines"
             if p == "contact" and t.town == 1:
@@ -688,6 +707,11 @@ class Visit:
                 self.quote = c.quote(t)
             else:
                 self.notice = "Choose goods first"
+        elif action.startswith("bell:"):
+            self.notice = c.bell_action(t, action[5:])
+            self.page, self.index = "bell", 0
+            self.checkpoint_on_exit = c.camp is not None
+            return self.checkpoint_on_exit
         elif action.startswith("survey:"):
             c.survey_action(t, action[7:])
             self.page, self.index = "pines", 0
@@ -947,6 +971,20 @@ class Visit:
             if p == "close_escort":
                 status = "Close permanently? Esc cancels."
             lines = ["Greyford to Highwatch   /   Wagon escort", status]
+        elif p in ("bell", "bell_log", "hold_gate", "evac", "leave_bell"):
+            title, scene = BELL.title, "road"
+            dawn = c.bell.deadline or t.hour + ((6 - t.hour) % 24 or 24)
+            status = "Choose a defence plan."
+            if c.bell.accepted is not None:
+                status = "Hold both watches." if "guard" in c.bell.events else "Report at Ashmill by dawn."
+            if c.bell.branch:
+                status = {
+                    "held": "Gate held. Payment received.",
+                    "escorted": "Escorted. Payment received.",
+                    "expired": "Missed dawn. No payment.",
+                    "abandoned": "Closed without payment.",
+                }[c.bell.branch]
+            lines = [f"Saltwick   /   Day {1 + dawn // 24} at 06:00", status]
         elif p in ("pines", "survey_log", "sell_map", "share_map", "quit_survey"):
             title, scene = PINES.title, "road"
             status = "Accept the survey in Ashmill."
@@ -1025,6 +1063,8 @@ class Visit:
             ]
         elif p == "watch":
             title = "Wage dispute" if c.shortfall(t) else "Second watch"
+            if "guard" in c.bell.events and not c.bell.branch:
+                title = "The Third Bell   /   Leave forfeits pay"
             hours = c.camp["dawn"] - t.hour
             lines = [
                 f"{hours}h to dawn   /   Wages due {c.dawn_payroll(t)}",
@@ -1094,7 +1134,7 @@ class Visit:
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -1291,6 +1331,25 @@ class Visit:
             ]
             for i, line in enumerate(details):
                 text(s, line, 804, 361 + i * 37, 18, GOLD if not i else PAPER)
+        if p in ("bell", "bell_log", "hold_gate", "evac", "leave_bell"):
+            details = [
+                f"Reward   /   {BELL.reward} crowns, +1 Saltwick standing",
+                "Hold   /   Set a guard on both camp watches.",
+                f"Escort   /   Spend {EVAC_FOOD} rations plus 7h travel.",
+                "Delays can cost the fee. Report by dawn.",
+                "Leaving early forfeits pay and spent food.",
+            ]
+            if p == "hold_gate":
+                food, herbs = c.meals()
+                details[1:4] = [
+                    "Set both guards in Camp. Allow at least 3h.",
+                    f"Meals   /   {food} rations and {herbs} herbs",
+                    f"Payroll {c.dawn_payroll(t)}   /   Pause in watch two.",
+                ]
+            if c.bell.branch:
+                details = [details[0]] if c.bell.branch in ("held", "escorted") else ["Spent supplies are not returned."]
+            for i, line in enumerate(details):
+                text(s, line, 804, 401 + i * 33, 18, GOLD if not i else PAPER)
         if p in ("pines", "survey_log", "sell_map", "share_map", "quit_survey"):
             details = [
                 "Search the gold ring off the road.",
@@ -1404,7 +1463,7 @@ class Visit:
             self.notice
             or (
                 "Enter   /   View report     Travel paused"
-                if p in ("journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log")
+                if p in ("journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log")
                 else "Number   Open service     /     Esc   Leave"
                 if p == "town"
                 else "Up / Down   Choose      Enter   Select"
@@ -1415,7 +1474,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger", "region", "survey_log", "ferry_log", "wagon_log"):
+        if p in ("journal", "ledger", "region", "bell_log", "survey_log", "ferry_log", "wagon_log"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

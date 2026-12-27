@@ -34,7 +34,9 @@ SILK = Template("silk", "Silk Under Salt", "greyford", "greyford", "eastbank", 2
 TRUCE_COST, TRUCE_HOURS = 6, 24  # Provisional bridge terms.
 PINES = Template("pines", "Ash Beneath the Pines", "ashmill", "ashmill", "tower", 18)
 TOWER = (466, 445)
-JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK, PINES)}
+BELL = Template("third-bell", "The Third Bell", "saltwick", "saltwick", "ashmill", 26)
+EVAC_FOOD = 4  # Provisional extra resident supplies, separate from travel.
+JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK, PINES, BELL)}
 
 
 def lead(roll: "Contract", hour: int) -> str:
@@ -69,6 +71,8 @@ class Contract:
             return False
         self.accepted = hour
         duration = JOBS[self.template].hours
+        if self.template == BELL.key:
+            duration = (6 - hour) % 24 or 24
         self.deadline = hour + duration if duration else None
         self.events.append(self.id + ":accepted")
         return True
@@ -157,6 +161,30 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key == BELL.key:
+            if obj.accepted is not None:
+                if "guard" in obj.events:
+                    expected.events.append("guard")
+                    allowed = ("held", "abandoned")
+                elif "evacuate" in obj.events:
+                    expected.events.append("evacuate")
+                    allowed = ("escorted", "abandoned", "expired")
+                else:
+                    raise ValueError("Missing defence plan")
+                if obj.branch:
+                    if obj.branch not in allowed or not obj.accepted <= obj.progress <= hour:
+                        raise ValueError("Invalid defence settlement")
+                    if obj.branch == "held" and obj.progress != expected.deadline:
+                        raise ValueError("Incomplete watch")
+                    if obj.branch == "expired" and obj.progress != expected.deadline + 1:
+                        raise ValueError("Invalid expiry hour")
+                    if (obj.branch == "expired") != (obj.progress > expected.deadline):
+                        raise ValueError("Invalid defence deadline")
+                    expected.progress = obj.progress
+                    expected.close(obj.branch, expected.id + ":" + obj.branch)
+            if obj != expected or (obj.accepted is not None and not obj.branch and hour > obj.deadline):
+                raise ValueError("Invalid defence history")
+            continue
         if key == PINES.key:
             if obj.accepted is not None:
                 if "surveyed" in obj.events:

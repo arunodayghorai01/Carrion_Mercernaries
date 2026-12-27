@@ -75,3 +75,7 @@ Migrate active jobs unchanged (v26 fixture carries hidden silk). Only schema 27 
 ## Schema 28 - Tower survey
 
 Migrate older campaigns with an unopened survey. Persist the first off-road discovery as a single surveyed event. A sale or public disclosure requires that event. The v27 fixture starts at Ashmill. Desktop recovery tests resume a partial march from the discovery autosave.
+
+## Schema 29 - The Third Bell
+
+Migrate the v28 Saltwick fixture with an unaccepted job. An open gate defence requires the corresponding interrupted Saltwick camp and a guard on each shift. Arrival at dawn qualifies for payment. Record escort expiry at dawn plus one hour even across larger updates. Never reapply the resident provisions, meals, wages or final payment on load.

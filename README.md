@@ -223,3 +223,7 @@ Open J to check the active Greyford objective. Neither follow-up has a deadline.
 ## Ash Beneath the Pines
 
 Accept the survey in Ashmill and travel off-road to the pines inside the gold ring northeast of town. Check the journal under Greyford road report. After locating the tower, return to Ashmill to sell the route for 18 crowns or share it with travellers for one local standing. The placement and rewards are provisional.
+
+## The Third Bell
+
+Saltwick offers a voluntary defence until the next 06:00. Assign Watch on both camp shifts before choosing to hold. Press T during the second watch to finish or leave. Alternatively spend four extra rations and escort residents to Ashmill. Report there by dawn, allowing seven road hours plus any delays. Success pays 26 crowns and one Saltwick standing. Leaving early or missing dawn forfeits the fee. Ordinary town rest remains peaceful. Terms are provisional.

@@ -2185,3 +2185,94 @@ def test_pine_survey_cross_country_and_return(tmp_path, monkeypatch, share, spee
     bad["company"]["contracts"][PINES.key]["events"].remove("surveyed")
     with pytest.raises(ValueError):
         decode(json.dumps(bad))
+
+
+def saltwick_start():
+    from pathlib import Path
+
+    a = Atlas()
+    fixture = Path(__file__).with_name("fixtures") / "blackwater-v28.json"
+    a.restore(decode(fixture.read_text(encoding="utf8")), False)
+    return a
+
+
+@pytest.mark.parametrize("leave", [False, True])
+def test_third_bell_second_watch(leave):
+    a = saltwick_start()
+    a.company.plan_watch(0, "Watch", "founder-1")
+    before = a.snapshot().encode()
+    a.company.bell_action(a.trip, "guard")
+    assert a.snapshot().encode() == before
+    a.company.plan_watch(1, "Watch", "founder-2")
+    press(a, pg.K_t, pg.K_4, pg.K_RETURN, pg.K_RETURN)
+    assert (a.trip.hour, a.trip.food, a.trip.gold) == (25, 35, 90)
+    saved = a.snapshot().encode()
+    corrupt = json.loads(saved)
+    corrupt["company"]["camp"] = None
+    with pytest.raises(ValueError):
+        decode(json.dumps(corrupt))
+    for _ in range(2):
+        a.restore(decode(saved), False)
+        press(a, pg.K_t)
+        if leave:
+            press(a, pg.K_DOWN)
+        press(a, pg.K_RETURN)
+        assert a.company.bell.branch == ("abandoned" if leave else "held")
+        assert (a.trip.hour, a.trip.food, a.trip.gold) == ((25, 35, 90) if leave else (30, 34, 112))
+        assert a.company.standing[4] == int(not leave)
+        final = a.snapshot().encode()
+        state = decode(final)
+        state.company.end_watch(state.trip, leave=False)
+        state.company.bell_action(state.trip, "guard")
+        state.company.settle(state.trip)
+        assert state.encode() == final
+
+
+@pytest.mark.parametrize("start", [18, 20, 21])
+def test_third_bell_escort_and_deadline(start):
+    a = saltwick_start()
+    a.trip.hour = start
+    press(a, pg.K_t, pg.K_4, pg.K_DOWN, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.bell.deadline == 30 and a.trip.food == 32
+    a.restore(decode(a.snapshot().encode()), False)
+    a.company.bell_action(a.trip, "evacuate")
+    assert a.trip.food == 32
+    press(a, pg.K_x, pg.K_RIGHT, pg.K_RETURN)
+    a.update(8)
+    assert a.patrols.contact == GANGS[1]
+    press(a, pg.K_e, pg.K_SPACE)
+    a.update(8)
+    assert (a.trip.town, a.trip.hour, a.trip.food) == (5, start + 10, 25)
+    press(a, pg.K_t, pg.K_4, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.bell.branch == ("expired" if start == 21 else "escorted")
+    assert a.trip.gold == {18: 116, 20: 112, 21: 86}[start]
+    final = a.snapshot().encode()
+    for _ in range(2):
+        state = decode(final)
+        state.company.bell_action(state.trip, "arrive")
+        state.company.settle(state.trip)
+        assert state.encode() == final
+
+
+def test_third_bell_supplies_and_peaceful_rest():
+    a = saltwick_start()
+    a.trip.food = 10
+    before = a.snapshot().encode()
+    a.company.bell_action(a.trip, "evacuate")
+    assert a.snapshot().encode() == before
+    a.company.rest(a.trip)
+    assert a.company.bell.accepted is None and a.trip.gold == 86
+    assert a.trip.food == 8
+
+
+def test_third_bell_expiry_is_independent_of_update_size():
+    a = saltwick_start()
+    a.company.bell_action(a.trip, "evacuate")
+    saved = a.snapshot().encode()
+    for hours in ([31, 42], [42]):
+        state = decode(saved)
+        for hour in hours:
+            state.trip.hour = hour
+            state.company.settle(state.trip)
+        assert state.company.bell.progress == 31
+        assert decode(state.encode()).company.bell.branch == "expired"
