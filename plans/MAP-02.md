@@ -51,7 +51,11 @@ Evidence from [cover tests](../tests/test_cover.py), [battlefield tests](../test
 
 ## Reproducible spectator demo
 
-Deploy four default Archers on each side on Crow's End Village with seed 3. Enable spectator mode (V) before issuing any orders. In round 4, a broken cart intercepts Varro's Long Shot at Aldric. Verified at 1×, 2× and 4× in v0.0.5.
+**Current replay, 2026-12-27.** The historical interception below no longer reproduces. With four default Archers per side, seed 3 and spectator control in the test harness, Varro fires twice at Hilda in round four. The rolls are 81 and 18 against 40%. Commands and logs agree at 1x, 2x and 4x. The controlled wreck test in tests/test_cover.py separately verifies interception. Normal play remains manual.
+
+**Crowded preview.** The separate mixed 6v8 tactics replay reaches round six after 119 commands. Edda can target Varro at 45% while adjacent Kest is blocked. The scaled test checks both hover previews, right-click cancellation, terrain and one committed shot on copies of the same state.
+
+**Historical v0.0.5 replay.** Deploy four default Archers on each side on Crow's End Village with seed 3. Enable spectator mode (V) before issuing any orders. In round 4, a broken cart intercepts Varro's Long Shot at Aldric. Verified at 1×, 2× and 4× in v0.0.5.
 
 ## Revision history
 

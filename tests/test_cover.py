@@ -183,3 +183,30 @@ def test_interception_replay_across_speeds():
             v.update(0.05)
         traces.append((b.units, b.commands, b.ap, b.log))
     assert traces[0] == traces[1] == traces[2]
+
+
+def test_village_four_archers_current_round_four_trace(monkeypatch):
+    """Historical v0.0.5 cart shot has diverged. Track current replay independently."""
+    pg.init()
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
+    traces = []
+    for speed in (1, 2, 4):
+        teams = tuple([Fighter((0, 0), "Archer") for _ in range(4)] for _ in range(2))
+        b = Battle(3, rosters=teams, preset="Crow's End Village")
+        v = View(b)
+        v.speed = speed
+        v.muted = True
+        v.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_v), (0, 0))
+        assert v.spectator and not b.commands
+        for _ in range(2000):
+            if b.round > 4 or b.over:
+                break
+            v.update(0.2)
+        assert b.round == 5
+        assert b.log.count("Varro / strike / Hilda") == 2
+        shots = [line for line in b.log if line.startswith("R4  Varro")]
+        assert len(shots) == 2 and all("Bow" in line for line in shots)
+        assert "81 vs 40%" in shots[0] and "18 vs 40%" in shots[1]
+        assert not any("intercepted" in line for line in b.log)
+        traces.append((b.commands, b.log, b.rng.getstate()))
+    assert traces[0] == traces[1] == traces[2]

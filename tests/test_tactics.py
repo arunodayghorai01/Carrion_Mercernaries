@@ -165,6 +165,52 @@ def test_controls_and_fog():
     assert v.shade is None
 
 
+def check_village_targets(b, size):
+    from unittest.mock import Mock
+
+    view = View(deepcopy(b))
+    view.muted = True
+    view.label = Mock(wraps=view.label)
+    battle = view.b
+    history = list(battle.commands)
+    rng = battle.rng.getstate()
+    actor = battle.actor
+    resources = battle.ap[actor], battle.active.stamina
+
+    def scaled(point):
+        physical = round(point[0] * size[0] / 1280), round(point[1] * size[1] / 720)
+        pos = physical[0] * 1280 // size[0], physical[1] * 720 // size[1]
+        return physical, pos
+
+    def mouse(point, button=1):
+        physical, pos = scaled(point)
+        for event in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
+            view.input_event(pg.event.Event(event, button=button, pos=physical), pos)
+
+    assert (5, 12) in battle.tiles.objects
+    for target, expected in ((1, "45% hit"), (5, "Line blocked")):
+        mouse((590, 650))
+        assert view.mode == "strike"
+        x, y = view.point(battle.units[target].pos)
+        _, pos = scaled((x, y))
+        assert view.target(pos) == target
+        view.label.reset_mock()
+        view.draw(pos)
+        assert any(
+            battle.units[target].callsign in str(call.args[0]) and expected in str(call.args[0])
+            for call in view.label.call_args_list
+        )
+        mouse((x, y), 3)
+        assert not view.mode and battle.commands == history
+        assert (battle.ap[actor], battle.active.stamina) == resources
+        assert battle.rng.getstate() == rng
+    mouse((590, 650))
+    mouse(view.point((5, 12)))
+    assert battle.commands == history and view.mode == "strike"
+    mouse(view.point(battle.units[1].pos))
+    assert battle.commands == history + [Command(actor, "strike", 1)]
+
+
 def test_mixed_tactics_6v8_speed_replay():
     pg.init()
 
@@ -188,7 +234,13 @@ def test_mixed_tactics_6v8_speed_replay():
             else:
                 v.assign("advance")
         manual = False
+        reviewed = False
         for _ in range(6000):
+            if speed == 1 and not reviewed and not v.delay and len(b.commands) == 119:
+                assert b.round == 6 and b.actor == 2
+                for size in ((800, 450), (1280, 720)):
+                    check_village_targets(b, size)
+                reviewed = True
             if b.over:
                 break
             if v.offer_end:
@@ -202,6 +254,7 @@ def test_mixed_tactics_6v8_speed_replay():
                     v.inspect = 0
                     v.assign("advance")
             v.update(0.2)
+        assert speed != 1 or reviewed
         assert manual and b.over and b.round <= 100
         return b.commands, b.units, b.damage, b.kills, b.log, b.rng.getstate()
 

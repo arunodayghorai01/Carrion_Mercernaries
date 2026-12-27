@@ -293,3 +293,7 @@ The picker now lists the Blackwater quicksave even when it is the only slot. A d
 ## 2026-12-27 - MAP-02 fence projection recovery
 
 Recovered the interrupted renderer change. Flat-board fence endpoints match the two shared corners for all six directions on odd and even rows, including reversed endpoints. Inspected synthetic Merchant's Road seed 3 manual 6v8 frames at 800x450 and 1280x720. 139 focused tests passed in both working and isolated copies, including the desktop loop. Ruff and pip check passed. Next verify the separate village crowd and four-Archer interception fixtures. Physical input and audio remain open.
+
+## 2026-12-27 - UX-01 and MAP-02 village replay checks
+
+Seed 3 mixed tactics 6v8 at round six, command count 119. Synthetic scaled input at 800x450 and 1280x720 distinguished Varro (45%) from blocked Kest. Right-click preserved AP, stamina, RNG and commands. Terrain issued nothing and an aimed click fired once. Inspected both sizes. Separately the historical 4v4 default Archer interception did not reproduce. Spectator harness at 1x, 2x and 4x gave identical logs and commands with Varro firing twice at Hilda in round four. Controlled wreck coverage still passes. No combat tuning. 140 focused checks passed per working and isolated copy including desktop launch loop, Ruff and pip check passed. Next check the remaining live fixture and release gaps. No physical input, live audio, visible 1080p or clean installed build claimed.
