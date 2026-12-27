@@ -235,3 +235,5 @@ Accept the request at Highwatch, then search the Eastbank quay with one pack spa
 ## Grain Through the Lines
 
 During the Greyford siege or occupation, accept the request in Dunmere. Deliver six rations as one grain bundle in Greyford before relief. Giving it to residents adds one town bundle and one standing. Selling to occupiers instead draws 12 crowns from local funds and costs one standing. These provisional terms do not change the linen objective.
+
+While travelling press J, then 1-9 or click an entry to read a report. The Sealed Roll also tracks the linked Greyford case. Esc closes the journal with travel paused.

@@ -66,6 +66,49 @@ ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater
 GOLD, PAPER, INK = "#e6bb75", "#f2e5cd", "#191b1b"
 ENTER = pg.Rect(977, 660, 267, 44)
 BACK = pg.Rect(804, 633, 425, 48)
+REPORT_PAGES = {
+    "journal": ROLL,
+    "ledger": SASH,
+    "region": None,
+    "ferry_log": FERRY,
+    "wagon_log": WAGON,
+    "survey_log": PINES,
+    "bell_log": BELL,
+    "ring_log": RING,
+    "grain_log": GRAIN,
+}
+
+
+def report_row(index: int) -> pg.Rect:
+    return pg.Rect(56, 167 + index * 54, 515, 46)
+
+
+def draw_index(surface: pg.Surface, page: str, company: Company, hour: int) -> None:
+    panel = pg.Rect(34, 99, 559, 589)
+    pg.draw.rect(surface, INK, panel, 0, 8)
+    pg.draw.rect(surface, GOLD, panel, 1, 8)
+    text(surface, "Campaign reports", 56, 116, 28, GOLD)
+    text(surface, "Keys 1-9", 460, 123, 18)
+    for i, (key, template) in enumerate(REPORT_PAGES.items()):
+        rect = report_row(i)
+        active = key == page
+        title = template.title if template else "Greyford road report"
+        button(surface, rect, f"{i + 1}.   {title}", active)
+        status = "Region"
+        if template:
+            job = company.contracts[template.key]
+            if key == "journal":
+                if company.contact_job:
+                    job = company.contact_job
+                elif company.investigation.accepted is not None:
+                    job = company.investigation
+            status = "Closed" if job.branch else "Active" if job.accepted is not None else ""
+            if job.stage(hour) == "expired":
+                status = "Expired"
+            elif key == "journal" and not job.branch and job.accepted is None and lead(company.roll, hour):
+                status = "Lead"
+        text(surface, status, rect.right - 88, rect.y + 12, 17, INK if active else GOLD)
+
 
 
 @lru_cache(5)
@@ -648,10 +691,15 @@ class Visit:
         if self.market_closed:
             self.notice = "Quote expired. Market no longer available."
             return key is not None or click
+        if p in REPORT_PAGES:
+            for i, page in enumerate(REPORT_PAGES):
+                if key == pg.K_1 + i or (click and report_row(i).collidepoint(pos)):
+                    self.page, self.index = page, 0
+                    return False
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
+            if p in REPORT_PAGES or p in ("town", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale", "food"):
@@ -1213,12 +1261,14 @@ class Visit:
         s.fill(INK)
         art = backdrop("road" if self.field else scene)
         s.blit(art if art is not None else pg.transform.smoothscale(world, (754, 648)), (0, 72))
+        if p in REPORT_PAGES:
+            draw_index(s, p, c, t.hour)
         pg.draw.line(s, GOLD, (754, 72), (754, 720))
         pg.draw.line(s, GOLD, (0, 71), (1280, 71))
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in REPORT_PAGES else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -1582,8 +1632,8 @@ class Visit:
             s,
             self.notice
             or (
-                "Enter   /   View report     Travel paused"
-                if p in ("journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log")
+                "1-9   /   View report     Travel paused"
+                if p in REPORT_PAGES
                 else "Number   Open service     /     Esc   Leave"
                 if p == "town"
                 else "Up / Down   Choose      Enter   Select"
@@ -1594,7 +1644,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger", "region", "grain_log", "ring_log", "bell_log", "survey_log", "ferry_log", "wagon_log"):
+        if p in REPORT_PAGES:
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"

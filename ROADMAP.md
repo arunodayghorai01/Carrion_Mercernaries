@@ -405,3 +405,7 @@ Campaign company/contracts/snapshot and town UI now support a provisional Highwa
 ## 2026-12-28 - CAM-07 / CAM-09 Grain Through the Lines, SAVE-01 schema 31
 
 Campaign contracts, company, snapshot and town UI support Dunmere relief during the Greyford siege. Provisional one grain bundle uses six company rations. Giving adds one local bundle and standing. Occupiers can instead pay 12 from local cash for a separate reserved bundle, costing one standing. v30 migration, six hourly reloads through capture, stale terms, full stock, insufficient funds, cancellation, normal and early relief expiry, repeat settlement and corrupted bundle count tested. Cash and food conserved, no linen credit. Inspected synthetic 800x450 sale preview. Both trees passed 326 focused tests. Ruff and pip check clean. Next direct journal navigation for newer reports.
+
+## 2026-12-28 - CAM-07 / UX-01 direct campaign reports
+
+src/carrion/ui/town.py adds a nine-entry journal index with numbered shortcuts and pointer targets. Existing arrow and Enter paths remain. tests/test_town.py exercises both paths for all entries during active travel and checks unchanged encoded state and paused exit. Inspected 800x450 grain and siege reports. 185 focused checks passed in each tree, Ruff and pip check clean. Next packaged browser migration and end-to-end relief check on schema 31.

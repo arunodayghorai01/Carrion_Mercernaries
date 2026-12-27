@@ -456,3 +456,31 @@ def test_departed_road_trader_rejects_open_quote_without_repricing():
         assert a.visit is None and not a.speed
         assert "expired" in a.notice
         assert a.snapshot().encode() == before
+
+
+def test_journal_index_is_read_only_and_pauses_active_travel():
+    from carrion.ui.town import REPORT_PAGES, report_row
+
+    pg.font.init()
+    a = Atlas()
+    screen = pg.Surface((1280, 720))
+
+    def key(code):
+        a.handle(pg.event.Event(pg.KEYDOWN, key=code), (0, 0))
+
+    key(pg.K_RETURN)
+    a.update(1)
+    assert a.speed and a.trip.progress == 1
+    before = a.snapshot().encode()
+    key(pg.K_j)
+    for i, page in enumerate(REPORT_PAGES):
+        key(pg.K_1 + i)
+        assert a.visit.page == page
+        a.visit.draw(screen, a.world)
+        key(pg.K_1 if i else pg.K_2)
+        a.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), report_row(i).center)
+        assert a.visit.page == page
+        a.update(30)
+        assert not a.speed and a.snapshot().encode() == before
+    key(pg.K_ESCAPE)
+    assert a.visit is None and not a.speed
