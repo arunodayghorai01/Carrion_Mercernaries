@@ -353,3 +353,7 @@ Eastbank rescue, Saltwick extraction after clearing the Sashes or confirmed rans
 ## 2026-12-27 - SAVE-01 desktop ferry recovery
 
 From a staged Eastbank return after ransom, synthetic SDL keys in main.run collected the fee and crossed to Greyford. Title Continue restored 128 crowns at Eastbank and then 114 crowns, hour 14 and 30 rations at Greyford. Compared each displayed campaign snapshot to the latest SQLite record without manual saves. Both 800x450 and 1280x720 passed. All nine release tests passed separately in checkout and review copy, Ruff and pip check clean. Road journey to Saltwick and hardware input were outside this fixture. Next CAM-07 investigation leads.
+
+## 2026-12-27 - CAM-07 False Weights / SAVE-01 schema 25
+
+Greyford slot 2 offers the two-ledger investigation after delivery or via a delayed rumour after closing unpaid. Provisional day two minimum and 24 hours from acceptance. Exposure records a town hall lead. A confirmed bribe gives 16 crowns and costs one local standing with a fence lead. Tested four paths, migration from v24, interrupted reading, missing evidence, cancellation, duplicate confirmation and repeat SQLite loads. Fixed a regression where a second delivery click intercepted the first journey market sequence. Original journey test unchanged. Synthetic UI reviewed at 800x450 and 1280x720. 156 focused checks passed per checkout and review copy, including desktop loops. Ruff and pip check clean. Next implement Two Banks, One Ford and Silk Under Salt. Neither lead yet starts its follow-up quest.

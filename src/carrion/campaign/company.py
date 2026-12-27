@@ -11,7 +11,9 @@ from carrion.campaign.contracts import (
     ROLL,
     SASH,
     WAGON,
+    WEIGHTS,
     Contract,
+    lead,
     offers,
 )
 from carrion.campaign.supply import ORIGINS, TARGET, Lane, lanes
@@ -679,6 +681,34 @@ class Company:
         return self.checkout(
             trip, {item: quantity}, buy=buy, quote=self.quote(trip) if quote is None else quote
         )
+
+    @property
+    def investigation(self) -> Contract:
+        return self.contracts[WEIGHTS.key]
+
+    def investigate(self, trip: Journey, action: str) -> bool:
+        job = self.investigation
+        source = lead(self.roll, trip.hour)
+        if not source or trip.town != 1 or trip.stops or self.camp or job.branch:
+            return False
+        if action == "start" and job.accept(trip.hour):
+            job.events.append(source)
+            return True
+        if job.accepted is None:
+            return False
+        last = job.events[-1]
+        if (last, action) in ((source, "supplier"), ("supplier", "buyer")):
+            job.events.append(action)
+            return True
+        if last != "buyer" or action not in ("expose", "bribe"):
+            return False
+        job.events.append(action)
+        job.close("resolved", job.id + ":resolved")
+        if action == "bribe":
+            trip.gold += WEIGHTS.reward
+            self.standing[1] -= 1
+            self.trade_revision += 1
+        return True
 
     def journal(self, trip: Journey) -> str:
         if self.parcel_end:

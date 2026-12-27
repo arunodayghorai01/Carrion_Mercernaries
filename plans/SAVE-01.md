@@ -59,3 +59,7 @@ For accepted contracts record Rust's battle outcome immediately before the one-t
 ## Schema 24 - The Empty Ferry
 
 Older saves start with an unaccepted Eastbank rescue (fixture tests/fixtures/blackwater-v23.json). Save extraction or ransom separately from the return receipt. Only a paid return unlocks the crossing. Restore time, supplies and payroll from the arrival checkpoint without replaying the trip.
+
+## Schema 25 - False Weights
+
+Migrate earlier campaigns with the investigation unopened. The v24 fixture contains a delivery receipt. Validate the receipt or delayed rumour at acceptance, both ledger entries in order and a single confirmed resolution. The saved purse and local standing already include any bribe.

@@ -44,6 +44,8 @@ from carrion.campaign.contracts import (
     SASH,
     SASH_LEADER,
     WAGON,
+    WEIGHTS,
+    lead,
 )
 from carrion.campaign.snapshot import GANG_IDS
 from carrion.campaign.supply import ORIGINS
@@ -280,7 +282,9 @@ class Visit:
                 items.extend(
                     [
                         ("market", "Market   /   Trade goods"),
-                        ("job", "Contract   /   The Sealed Roll"),
+                        ("weights", "Investigation   /   False Weights")
+                        if t.town == 1 and lead(c.roll, t.hour)
+                        else ("job", "Contract   /   The Sealed Roll"),
                     ]
                 )
             if due := c.restitution(t):
@@ -478,6 +482,19 @@ class Visit:
             return [("end_bounty", "Confirm / Close contract permanently")]
         if p == "decline":
             return [("confirm_decline", "Confirm / Close this contract permanently")]
+        if p == "weights":
+            job = c.investigation
+            if job.branch:
+                return []
+            if job.accepted is None:
+                return [("case:start", "Investigate the guild")]
+            if "supplier" not in job.events:
+                return [("case:supplier", "Read supplier ledger")]
+            if "buyer" not in job.events:
+                return [("case:buyer", "Read buyer ledger")]
+            return [("expose", "Expose the guild"), ("bribe", "Take hush money")]
+        if p in ("expose", "bribe"):
+            return [("case:" + p, "Confirm decision")]
         if p == "job" and not c.parcel_end:
             if c.deadline is None:
                 return (
@@ -534,6 +551,8 @@ class Visit:
                 self.page = "escort"
             if p == "close_bounty":
                 self.page = "bounty"
+            if p in ("expose", "bribe"):
+                self.page = "weights"
             if p == "decline":
                 self.page = "job"
             previous = {
@@ -600,6 +619,9 @@ class Visit:
                 self.quote = c.quote(t)
             else:
                 self.notice = "Choose goods first"
+        elif action.startswith("case:"):
+            c.investigate(t, action[5:])
+            self.page, self.index = "weights", 0
         elif action == "rescue":
             self.notice = "Rescue remembered. Loyalty already counted."
         elif action.startswith("undo:"):
@@ -855,6 +877,16 @@ class Visit:
                 f"Greyford   /   {RULERS[c.ruler(1)]}",
                 f"Linen in stock {c.stalls[1]['Linen']}   /   Shortage {c.shortage('Linen', 1)}",
             ]
+        elif p in ("weights", "expose", "bribe"):
+            title, scene = WEIGHTS.title, "road"
+            source = "Delivery receipt" if c.paid else "Market rumour"
+            status = {
+                "expose": "Confirm exposure   /   No payment",
+                "bribe": "Confirm bribe   /   Lose local trust",
+            }.get(p, "Compare both ledgers.")
+            if c.investigation.branch:
+                status = "Fraud exposed" if "expose" in c.investigation.events else "Hush money received"
+            lines = ["Greyford   /   " + source, status]
         elif p in ("job", "journal", "decline"):
             title = ROLL.title
             lines = [f"Dunmere to Greyford   /   {ROLL.reward} crowns", c.journal(t)]
@@ -1176,6 +1208,21 @@ class Visit:
                 details.append(f"{SASH_LEADER}   /   {c.bounty.target_report}")
             for i, line in enumerate(details):
                 text(s, line, 804, 364 + i * 36, 18, PAPER)
+        if p in ("weights", "expose", "bribe"):
+            events = c.investigation.events
+            details = [
+                "Lot 7   /   Salt sold through the guild",
+                "Supplier shipped 8 sacks." if "supplier" in events else "Supplier ledger unread.",
+                "Buyer billed for 10 sacks." if "buyer" in events else "Buyer ledger unread.",
+                "Expose   /   Report fraud to the town hall.",
+                f"Bribe   /   +{WEIGHTS.reward} crowns, -1 Greyford standing.",
+            ]
+            if c.investigation.branch:
+                details[3:] = ["Lead   /   Town hall"] if "expose" in events else [
+                    f"Received {WEIGHTS.reward} crowns. Greyford standing -1.", "Lead   /   Fence",
+                ]
+            for i, line in enumerate(details):
+                text(s, line, 804, 402 + i * 33, 18, GOLD if not i else PAPER)
         if p in ("journal", "job"):
             due = f"Within {ROLL.hours} hours of acceptance"
             if c.paid:
@@ -1189,6 +1236,18 @@ class Visit:
                 "Late or leaving early? Return it to Dunmere.",
                 "No fee for refusal, abandonment or late return.",
             ]
+            if c.parcel_end:
+                details[1:] = [
+                    due if c.paid else "Closed without payment.",
+                    "False Weights   /   Greyford contract desk",
+                    "Receipt leads to the guild." if c.paid else "A market rumour takes time to spread.",
+                    "Compare two ledgers." if lead(c.roll, t.hour) else "Check again later.",
+                ]
+                if c.investigation.branch:
+                    details[-1] = (
+                        "Fraud exposed   /   Town hall lead"
+                        if "expose" in c.investigation.events else "Bribe taken   /   Fence lead"
+                    )
             for i, line in enumerate(details):
                 y = 450 + i * 24 if p == "journal" else 402 + i * 33
                 text(s, line, 804, y, 18, GOLD if not i else PAPER)

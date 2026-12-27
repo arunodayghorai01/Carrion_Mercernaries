@@ -27,7 +27,17 @@ WAGON = Template("charcoal", "Charcoal for the Wall", "greyford", "greyford", "h
 FERRY = Template("empty-ferry", "The Empty Ferry", "eastbank", "eastbank", "saltwick", 20)
 RANSOM = 12  # Provisional rescue terms.
 FERRY_FARE, FERRY_HOURS = 14, 6
-JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY)}
+WEIGHTS = Template("false-weights", "False Weights", "greyford", "greyford", "greyford", 16)
+RUMOUR_HOUR = 24  # Provisional day-two alternative to a delivery receipt.
+JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS)}
+
+
+def lead(roll: "Contract", hour: int) -> str:
+    if roll.branch == "paid":
+        return "receipt"
+    if roll.branch and hour >= max(RUMOUR_HOUR, (roll.accepted or 0) + 24):
+        return "rumour"
+    return ""
 
 
 @dataclass
@@ -142,6 +152,27 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key == WEIGHTS.key:
+            if obj.accepted is not None:
+                source = lead(records[ROLL.key], obj.accepted)
+                if not source or obj.accepted < (records[ROLL.key].accepted or 0):
+                    raise ValueError("Invalid investigation lead")
+                expected.events.append(source)
+                for event in ("supplier", "buyer"):
+                    if event in obj.events:
+                        expected.events.append(event)
+                    else:
+                        break
+                if obj.branch:
+                    if obj.branch != "resolved" or expected.events[-1] != "buyer":
+                        raise ValueError("Missing ledger")
+                    if obj.events[-2] not in ("expose", "bribe"):
+                        raise ValueError("Invalid investigation outcome")
+                    expected.events.append(obj.events[-2])
+                    expected.close("resolved", expected.id + ":resolved")
+            if expected != obj:
+                raise ValueError("Invalid investigation history")
+            continue
         if key == FERRY.key:
             if obj.rescue:
                 if obj.accepted is None or (obj.rescue == "extracted" and not cleared):

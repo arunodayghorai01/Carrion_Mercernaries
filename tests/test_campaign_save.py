@@ -1943,3 +1943,52 @@ def test_empty_ferry_closed_branches_and_insufficient_ransom():
     for action in ("ransom", "extract", "return"):
         a.company.rescue_action(a.trip, action, cleared=False)
         assert a.snapshot().encode() == before
+
+
+@pytest.mark.parametrize("bribe", [False, True])
+@pytest.mark.parametrize("receipt", [False, True])
+def test_false_weights_ledgers_and_outcome(tmp_path, receipt, bribe):
+    from pathlib import Path
+
+    from carrion.campaign.contracts import WEIGHTS
+
+    a = Atlas()
+    if receipt:
+        fixture = Path(__file__).with_name("fixtures") / "blackwater-v24.json"
+        a.restore(decode(fixture.read_text(encoding="utf8")), False)
+    else:
+        a.company.parcel(a.trip)
+        a.trip.hour = 17
+        a.company.parcel(a.trip)
+        assert a.company.parcel_end == "returned"
+        a.trip.town = 1
+        a.trip.hour = 31
+        assert not a.company.investigate(a.trip, "start")
+        a.trip.hour += 1
+        a.company.settle(a.trip)
+    before = a.trip.gold
+    press(a, pg.K_t, pg.K_2, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.investigation.events[1:] == ["receipt" if receipt else "rumour", "supplier"]
+    assert not a.company.investigate(a.trip, "bribe")
+    a.restore(decode(a.snapshot().encode()), False)
+    press(a, pg.K_t, pg.K_2, pg.K_RETURN)
+    assert a.company.investigation.events[-1] == "buyer"
+    press(a, pg.K_RETURN, pg.K_ESCAPE)
+    assert not a.company.investigation.branch
+    if bribe:
+        press(a, pg.K_DOWN)
+    press(a, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.investigation.events[-2] == ("bribe" if bribe else "expose")
+    assert a.trip.gold == before + (WEIGHTS.reward if bribe else 0)
+    assert a.company.standing[1] == -int(bribe)
+    path = tmp_path / "case.db"
+    save(path, a.snapshot())
+    for _ in range(2):
+        state = load(path)[0]
+        for action in ("start", "supplier", "buyer", "expose", "bribe"):
+            assert not state.company.investigate(state.trip, action)
+        assert state.encode() == a.snapshot().encode()
+    bad = json.loads(a.snapshot().encode())
+    bad["company"]["contracts"][WEIGHTS.key]["events"].remove("supplier")
+    with pytest.raises(ValueError):
+        decode(json.dumps(bad))
