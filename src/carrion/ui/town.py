@@ -190,6 +190,11 @@ class Visit:
         self.cart: dict[str, int] = {}
         self.quote: Quote | None = None
 
+    @property
+    def market_closed(self) -> bool:
+        trading = self.page in PRICES or self.page in ("market", "basket", "purchase", "sale", "food")
+        return trading and (self.market < 0 or market_id(self.t) != self.market)
+
     def memories(self) -> list[str]:
         pairs = self.c.care.keys() | self.c.rescues.keys()
         return sorted(pair for pair in pairs if pair.startswith(self.selected + ":"))
@@ -463,6 +468,9 @@ class Visit:
         key = e.key if e.type == pg.KEYDOWN else None
         click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
         p, t, c = self.page, self.t, self.c
+        if self.market_closed:
+            self.notice = "Quote expired. Market no longer available."
+            return key is not None or click
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
@@ -663,6 +671,16 @@ class Visit:
 
     def draw(self, s: pg.Surface, world: pg.Surface) -> None:
         p, t, c = self.page, self.t, self.c
+        if self.market_closed:
+            pg.transform.smoothscale(world, s.get_size(), s)
+            s.fill((66, 66, 66), special_flags=pg.BLEND_RGB_MULT)
+            panel = pg.Rect(382, 242, 516, 236)
+            pg.draw.rect(s, INK, panel, border_radius=10)
+            pg.draw.rect(s, GOLD, panel, 2, border_radius=10)
+            text(s, "Quote expired", 428, 275, 30, GOLD)
+            text(s, "Market no longer available. No trade made.", 428, 326, 20)
+            button(s, pg.Rect(428, 390, 424, 48), "Return to map   [Esc]", True)
+            return
         scene = "village" if t.town == 0 else "ford" if t.town == 1 else "road"
         title = TOWNS[t.town]
         if p == "town" and c.ruler(t.town) != "local":
@@ -1026,7 +1044,7 @@ class Visit:
             )
             text(s, schedule, 804, 472, 18)
             for i, buy in enumerate((True, False)):
-                outcome = c.ration_preview(t, buy=buy, quote=c.quote(t))
+                outcome = c.ration_preview(t, buy=buy, quote=self.quote or c.quote(t))
                 if not isinstance(outcome, str):
                     _, food, total = outcome
                     outcome = f"{food} rations / {t.gold - total} crowns left"

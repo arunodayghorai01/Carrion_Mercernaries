@@ -289,7 +289,7 @@ class Atlas:
             before = self.snapshot().encode() if activating and (self.persist or WEB) else None
             if self.visit.handle(e, pos):
                 changed = self.visit.camp_changed
-                if changed:
+                if changed or self.visit.market_closed:
                     self.notice = self.visit.notice
                 self.visit = None
                 if changed:

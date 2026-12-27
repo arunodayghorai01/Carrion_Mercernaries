@@ -751,3 +751,7 @@ Regional haze now distinguishes travelled corridors while town labels and route 
 ## 2026-12-27 - CAM-04 recruit skill comparison and schema 22 export check
 
 The fresh archive of 9d8a5717d passed 281 distinct focused tests and Ruff under the prior clean environment (Python 3.12.14, pygame-ce 2.5.9). Verified imports in that tree. Separately, recruit comparison now shows equipped skill, range, AP, two-hand restrictions and exact payday. Checked Beric against recovering reserve Ines and the founding swordsman before hiring and opening equipment. Reviewed 800x450 and 1280x720. 139 focused tests passed per copy after the UI change, Ruff and pip check passed. Optional local concept art remains outside the checkpoint. Next audit remaining merchant quote acceptance and display.
+
+## 2026-12-27 - CAM-06 departed merchant recovery
+
+Forced a clock change during road trade and reproduced a Market unavailable exception on confirmation. An expired visit now exits safely to the paused map. Ration previews use the selected quote. Tested single goods, basket and ration screens with unchanged campaign bytes after rejection. Normal visits still pause travel. Inspected 800x450 and 1280x720. 140 focused tests passed per working and isolated copy, Ruff and pip check passed. Next audit remaining campaign content against current contract conditions.

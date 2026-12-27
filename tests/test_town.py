@@ -428,3 +428,31 @@ def test_gear_preview_includes_other_soldiers_shield_without_mutation():
     assert c.owners["ines:2"] == "stash"
     assert "stash" in equipment_preview(c, "founder-1", "ines:2")[1]
     c.validate_gear()
+
+
+def test_departed_road_trader_rejects_open_quote_without_repricing():
+    from carrion.campaign.company import PRICES, trader_here
+
+    pg.font.init()
+    for path in ((0,), (len(PRICES), 2), (len(PRICES), 0, 0)):
+        a = Atlas()
+        a.target = 1
+        a.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_RETURN), (0, 0))
+        a.update(3)
+        assert trader_here(a.trip)
+
+        def click(rect, atlas=a):
+            atlas.handle(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1), rect.center)
+
+        click(ENTER)
+        for index in path:
+            click(row(index))
+        assert a.visit.quote is not None
+        a.trip.hour += 1
+        assert not trader_here(a.trip)
+        before = a.snapshot().encode()
+        a.draw(pg.Surface((1280, 720)))
+        click(row({1: 2, 2: 0, 3: len(PRICES)}[len(path)]))
+        assert a.visit is None and not a.speed
+        assert "expired" in a.notice
+        assert a.snapshot().encode() == before
