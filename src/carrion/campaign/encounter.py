@@ -17,6 +17,7 @@ class Encounter:
     hour: int
     slots: tuple[tuple[int, str], ...]
     ownership: tuple[tuple[str, str], ...]
+    roster: tuple[tuple[int, str], ...]
 
     def apply(self, state: Snapshot, report: Report | None) -> str:
         company = state.company
@@ -33,18 +34,37 @@ class Encounter:
         outcome = "Withdrawal"
         absent = []
         if report is not None:
-            rows = {row.id: row for row in report.rows}
             if (
-                report.seed != self.seed
-                or report.outcome not in ("Victory", "Defeat", "Draw")
-                or len(rows) != len(report.rows)
-                or set(rows) != set(range(3 + len(self.slots)))
-                or any(row.outcome not in ("Survived", "Fallen", "Lost") for row in report.rows)
+                type(report.seed) is not int
+                or report.seed != self.seed
+                or type(report.rounds) is not int
+                or not 1 <= report.rounds <= 100
+                or len(report.rows) != len(self.roster)
             ):
                 raise ValueError("Invalid battle report")
+            rows = {}
+            for row in report.rows:
+                if (
+                    type(row.id) is not int
+                    or not 0 <= row.id < len(self.roster)
+                    or row.id in rows
+                    or type(row.side) is not int
+                    or (row.side, row.name) != self.roster[row.id]
+                    or row.outcome not in ("Survived", "Fallen", "Lost")
+                    or type(row.hp) is not int
+                    or row.hp < 0
+                    or (row.outcome == "Fallen") != (row.hp == 0)
+                ):
+                    raise ValueError("Invalid battle report row")
+                rows[row.id] = row
+            remaining = {row.side for row in report.rows if row.outcome == "Survived"}
+            if report.outcome == "Draw":
+                # The report clamps a turn-limit draw to round 100.
+                if remaining and report.rounds != 100:
+                    raise ValueError("Invalid draw")
+            elif (report.outcome, remaining) not in (("Victory", {0}), ("Defeat", {1})):
+                raise ValueError("Invalid winning side")
             for slot, key in self.slots:
-                if rows[slot].side != 0:
-                    raise ValueError("Invalid ally slot")
                 if rows[slot].outcome != "Survived":
                     absent.append(key)
             outcome = report.outcome
@@ -91,4 +111,5 @@ def deploy(state: Snapshot) -> tuple[Encounter, Battle]:
         state.trip.hour,
         slots,
         tuple(sorted(state.company.owners.items())),
+        tuple((side, f.callsign) for side, f in zip(battle.side, battle.units, strict=True)),
     ), battle

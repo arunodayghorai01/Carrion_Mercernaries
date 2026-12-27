@@ -353,3 +353,7 @@ Forced a clock change during road trade and reproduced a Market unavailable exce
 ## 2026-12-27 - CAM-07 bounty search road
 
 Accept The Red Sash in Eastbank to mark its public patrol road with dashes on the regional map. The journal explains the search and fee. Verified the active marker survives restore, disappears on abandonment and produces identical frames when a hidden patrol moves elsewhere. Adjusted the visible patrol badge to preserve town labels. Inspected both play sizes. 141 focused tests passed per copy including the desktop and browser entry loops. Ruff and pip check passed. Remaining dependencies include custody outcomes and the rescue contract.
+
+## 2026-12-27 - CAM-05 and CAM-07 battle report validation
+
+Reproduced a contradictory victory with no surviving ally. Campaign settlement now verifies the deployed sides and callsigns against slot IDs, outcome and HP consistency, round bounds and winning side before any state changes. Invalid reports left the snapshot unchanged. A genuine turn-limit draw still settles once. 174 focused campaign and battle checks passed per working and isolated copy including desktop and staged web loops, Ruff and pip check passed. Next distinguish the named Red Sash objective from the general patrol reward.

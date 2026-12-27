@@ -264,3 +264,38 @@ def test_bounty_conditions_and_alternatives():
         loaded = decode(a.snapshot().encode())
         assert loaded.company.bounty.branch == ("refused" if action == "refuse" else "abandoned")
         assert loaded.trip.gold == 120
+
+
+def test_contradictory_report_cannot_award_or_injure():
+    state = contact()
+    encounter, battle = deploy(state)
+    for fighter, side in zip(battle.units, battle.side, strict=True):
+        if not side:
+            fighter.hp = 0
+    defeat = battle.results()
+    assert defeat.outcome == "Defeat"
+    before = state.encode()
+    enemy = next(row for row in defeat.rows if row.side)
+    for bad in ("Victory", "Draw"):
+        with pytest.raises(ValueError):
+            encounter.apply(state, replace(defeat, outcome=bad))
+        assert state.encode() == before
+    for change in ({"side": 0}, {"name": "Wrong slot"}, {"hp": 0}, {"id": True}):
+        rows = tuple(replace(row, **change) if row == enemy else row for row in defeat.rows)
+        with pytest.raises(ValueError):
+            encounter.apply(state, replace(defeat, rows=rows))
+        assert state.encode() == before
+    encounter.apply(state, defeat)
+    assert not state.company.available and not state.patrols.defeated
+
+
+def test_round_cap_draw_can_settle_once():
+    state = contact()
+    encounter, battle = deploy(state)
+    battle.round = 101
+    report = battle.results()
+    assert report.outcome == "Draw" and report.rounds == 100
+    encounter.apply(state, report)
+    saved = state.encode()
+    assert not encounter.apply(state, report)
+    assert saved == state.encode()
