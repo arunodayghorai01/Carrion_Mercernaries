@@ -23,7 +23,7 @@ def test_windows_launchers():
 
 
 @pytest.mark.parametrize("size", [(800, 450), (1280, 720)])
-@pytest.mark.parametrize("scenario", ["battle", "escort"])
+@pytest.mark.parametrize("scenario", ["battle", "escort", "cart"])
 def test_desktop_game_loop(size, scenario, tmp_path):
     root = Path(__file__).resolve().parents[1]
     subprocess.run(
@@ -51,6 +51,10 @@ def run_fixture(size, tmp_path, monkeypatch):
     monkeypatch.setattr(main, "randbits", lambda bits: 3)
     mode = pg.display.set_mode
     monkeypatch.setattr(pg.display, "set_mode", lambda requested, flags: mode(size, flags))
+    if sys.argv[4] == "cart":
+        monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
+        run_cart(monkeypatch, size, tmp_path)
+        return
     if sys.argv[4] == "escort":
         run_escort(monkeypatch)
         return
@@ -113,6 +117,82 @@ def run_fixture(size, tmp_path, monkeypatch):
     main.run()
     assert seen == [(False, 1, False, 0, "")] + [expected for _, expected in controls], seen
     assert frames == ["The Carrion Company  |  v0.1.0-dev"] * (4 + len(controls))
+
+
+def run_cart(monkeypatch, size, tmp_path):
+    """Use the desktop test harness to configure both squads through the editor."""
+    from carrion.combat.duel import UNITS
+
+    draw_setup = Setup.draw
+    draw_view = View.draw
+    phases = []
+    kinds = list(UNITS)
+
+    def keys(*codes):
+        for key in codes:
+            pg.event.post(pg.event.Event(pg.KEYDOWN, key=key))
+
+    def click(point):
+        pos = point[0] * size[0] // 1280, point[1] * size[1] // 720
+        for event in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
+            pg.event.post(pg.event.Event(event, pos=pos, button=1))
+
+    def prepare(setup, mouse):
+        draw_setup(setup, mouse)
+        for side, team in enumerate(setup.teams):
+            for _ in range(2):
+                click(Setup.counter(side, 1).center)
+            for n in range(4):
+                click(Setup.row(side, n).center)
+                kind = team[n].kind if n < 2 else main.Fighter((0, 0)).kind
+                options = len(kinds) + 2 * side
+                for _ in range((kinds.index("Archer") - kinds.index(kind)) % options):
+                    click(Setup.field(side, 0).center)
+        keys(pg.K_RETURN)
+
+    def inspect(view, mouse):
+        draw_view(view, mouse)
+        b = view.b
+        assert b.preset == "Crow's End Village" and b.tactics
+        assert len(b.units) == 8 and all(f.kind == "Archer" for f in b.units)
+        if not phases:
+            keys(pg.K_b, pg.K_1, pg.K_9, pg.K_RETURN)
+            phases.append("seed")
+        elif phases[-1] == "seed":
+            assert b.seed == 19 and not b.commands
+            keys(pg.K_v, pg.K_f, pg.K_f)
+            phases.append("watch")
+        else:
+            assert view.spectator and b.round <= 3 and not b.over
+            if b.interception and view.delay and 1 - view.delay / view.duration >= view.contact:
+                assert b.round == 3 and b.interception.source == "Wreck"
+                assert view.message == "Wreck intercepted the arrow / Kest"
+                phases.append("hit")
+
+    async def tick(clock):
+        return 0.1
+
+    frames = 0
+
+    def advance():
+        nonlocal frames
+        frames += 1
+        assert frames < 500
+        if frames == 1:
+            keys(pg.K_k)
+        elif frames == 3:
+            click((180, 348))
+            keys(pg.K_RETURN)
+        elif phases and phases[-1] == "hit":
+            pg.image.save(pg.display.get_surface(), str(tmp_path / "cart.png"))
+            pg.event.post(pg.event.Event(pg.QUIT))
+
+    monkeypatch.setattr(main.skirmish, "frame", tick)
+    monkeypatch.setattr(Setup, "draw", prepare)
+    monkeypatch.setattr(View, "draw", inspect)
+    monkeypatch.setattr(pg.display, "flip", advance)
+    main.run()
+    assert phases == ["seed", "watch", "hit"]
 
 
 def run_escort(monkeypatch):

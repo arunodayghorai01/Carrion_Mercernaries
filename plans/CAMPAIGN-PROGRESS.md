@@ -301,3 +301,7 @@ Seed 3 mixed tactics 6v8 at round six, command count 119. Synthetic scaled input
 ## 2026-12-27 - MAP-02 current broken-cart replay
 
 Four default Archers per side on Crow's End Village. Seed 19 intercepts Hilda versus Kest in round three in desktop tactics (Long Shot, 86 vs 70%) and round six in standard simulation (Bow, 37 vs 17%). Confirmed feedback timing at contact, no HP loss and equal traces at 1x, 2x and 4x. Inspected synthetic frames at both target sizes. Seed 3 historical mismatch confirmed in both modes. 143 focused tests passed per copy including the desktop loop, Ruff and pip check passed. Next exercise the exact test-harness menu route.
+
+## 2026-12-27 - UX-01 desktop harness cart route
+
+The main.py loop with the dedicated test flag accepted synthetic title, squad editor, village selection, B 19 Enter, V and 4x controls. At both 800x450 and 1280x720 the round-three wreck impact showed COVER and named Kest. Normal entry fixture still rejects automation. 145 focused tests passed in each working and isolated copy, Ruff and pip check passed. Images under build/cartreview800 and build/cartreview1280 are local test output. Physical device, visible 1080p and installed release checks remain outstanding.
