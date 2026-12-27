@@ -23,7 +23,7 @@ def test_windows_launchers():
 
 
 @pytest.mark.parametrize("size", [(800, 450), (1280, 720)])
-@pytest.mark.parametrize("scenario", ["battle", "escort", "cart", "ferry"])
+@pytest.mark.parametrize("scenario", ["battle", "escort", "cart", "ferry", "ford", "silk"])
 def test_desktop_game_loop(size, scenario, tmp_path):
     root = Path(__file__).resolve().parents[1]
     subprocess.run(
@@ -54,6 +54,9 @@ def run_fixture(size, tmp_path, monkeypatch):
     if sys.argv[4] == "cart":
         monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
         run_cart(monkeypatch, size, tmp_path)
+        return
+    if sys.argv[4] in ("ford", "silk"):
+        run_contact(monkeypatch, sys.argv[4])
         return
     if sys.argv[4] == "ferry":
         run_ferry(monkeypatch)
@@ -196,6 +199,53 @@ def run_cart(monkeypatch, size, tmp_path):
     monkeypatch.setattr(pg.display, "flip", advance)
     main.run()
     assert phases == ["seed", "watch", "hit"]
+
+
+def run_contact(monkeypatch, branch):
+    """The two contacts begin from identical evidence and survive title Continue."""
+    from carrion.campaign.desktop_save import latest, save
+    from carrion.campaign.snapshot import decode
+    from carrion.ui.controls import settings_path
+
+    path = settings_path().with_name("blackwater.sqlite3")
+    source = Path(__file__).with_name("fixtures") / "blackwater-v25.json"
+    save(path, decode(source.read_text(encoding="utf8")))
+    decision = (pg.K_DOWN,) if branch == "silk" else ()
+    frames = iter([
+        (pg.K_r,),
+        (pg.K_t, pg.K_2, *decision, pg.K_RETURN, pg.K_RETURN),
+        (pg.K_ESCAPE,) * 3,
+        (pg.K_r,),
+        (pg.K_y,),
+        (pg.K_t, pg.K_2, pg.K_RETURN, pg.K_RETURN),
+        (pg.K_ESCAPE,) * 4,
+        (pg.K_r,),
+        (pg.K_y,),
+    ])
+    draw = main.Atlas.draw
+    states = []
+
+    def inspect(atlas, screen):
+        draw(atlas, screen)
+        job = atlas.company.contact_job
+        if job:
+            assert job.template == branch
+            assert latest(path)[0].encode() == atlas.snapshot().encode()
+            states.append((atlas.trip.gold, job.accepted))
+
+    def advance():
+        keys = next(frames, None)
+        if keys is None:
+            pg.event.post(pg.event.Event(pg.QUIT))
+            return
+        for key in keys:
+            pg.event.post(pg.event.Event(pg.KEYDOWN, key=key))
+
+    monkeypatch.setattr(main.Atlas, "draw", inspect)
+    monkeypatch.setattr(pg.display, "flip", advance)
+    main.run()
+    gold = 160 if branch == "silk" else 144
+    assert states == [(gold, None)] * 2 + [(gold, 8)] * 2
 
 
 def run_ferry(monkeypatch):
