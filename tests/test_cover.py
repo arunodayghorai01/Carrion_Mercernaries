@@ -185,14 +185,15 @@ def test_interception_replay_across_speeds():
     assert traces[0] == traces[1] == traces[2]
 
 
-def test_village_four_archers_current_round_four_trace(monkeypatch):
+@pytest.mark.parametrize("tactics", [False, True])
+def test_village_four_archers_current_round_four_trace(monkeypatch, tactics):
     """Historical v0.0.5 cart shot has diverged. Track current replay independently."""
     pg.init()
     monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
     traces = []
     for speed in (1, 2, 4):
         teams = tuple([Fighter((0, 0), "Archer") for _ in range(4)] for _ in range(2))
-        b = Battle(3, rosters=teams, preset="Crow's End Village")
+        b = Battle(3, rosters=teams, preset="Crow's End Village", tactics=tactics)
         v = View(b)
         v.speed = speed
         v.muted = True
@@ -209,4 +210,39 @@ def test_village_four_archers_current_round_four_trace(monkeypatch):
         assert "81 vs 40%" in shots[0] and "18 vs 40%" in shots[1]
         assert not any("intercepted" in line for line in b.log)
         traces.append((b.commands, b.log, b.rng.getstate()))
+    assert traces[0] == traces[1] == traces[2]
+
+
+@pytest.mark.parametrize("tactics", [False, True])
+def test_village_seed_19_wreck_impact_at_contact(monkeypatch, tactics):
+    pg.init()
+    monkeypatch.setenv("CARRION_TEST_AUTOBATTLE", "1")
+    traces = []
+    for speed in (1, 2, 4):
+        teams = tuple([Fighter((0, 0), "Archer") for _ in range(4)] for _ in range(2))
+        b = Battle(19, rosters=teams, preset="Crow's End Village", tactics=tactics)
+        v = View(b)
+        v.muted = True
+        v.speed = speed
+        v.handle(pg.event.Event(pg.KEYDOWN, key=pg.K_v), (0, 0))
+        assert v.spectator and not b.commands
+        for _ in range(2000):
+            if b.over or (b.interception and b.interception.source == "Wreck"):
+                break
+            v.update(0.2)
+        turn, action, roll = (3, "skill", "86 vs 70%") if tactics else (6, "strike", "37 vs 17%")
+        assert b.round == turn and b.commands[-1] == Command(6, action, 5)
+        assert b.units[6].callsign == "Hilda" and b.units[5].callsign == "Kest"
+        assert b.interception.penalty == 20 and b.units[5].hp == v.before[5].hp
+        assert any(roll in line and "Arrow intercepted" in line for line in b.log[-6:])
+        traces.append((list(b.commands), list(b.log), b.rng.getstate()))
+        v.label = Mock(wraps=v.label)
+        v.draw((0, 0))
+        notice = "Wreck intercepted the arrow / Kest"
+        assert not any(notice in str(call.args[0]) for call in v.label.call_args_list)
+        v.label.reset_mock()
+        v.update(v.duration * (v.contact + 0.05) / speed)
+        v.draw((0, 0))
+        assert any(notice in str(call.args[0]) for call in v.label.call_args_list)
+        assert (b.commands, b.log, b.rng.getstate()) == traces[-1]
     assert traces[0] == traces[1] == traces[2]

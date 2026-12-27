@@ -313,3 +313,7 @@ Recovered the interrupted renderer change. Flat-board fence endpoints match the 
 ## 2026-12-27 - UX-01 and MAP-02 village replay checks
 
 Seed 3 mixed tactics 6v8 at round six, command count 119. Synthetic scaled input at 800x450 and 1280x720 distinguished Varro (45%) from blocked Kest. Right-click preserved AP, stamina, RNG and commands. Terrain issued nothing and an aimed click fired once. Inspected both sizes. Separately the historical 4v4 default Archer interception did not reproduce. Spectator harness at 1x, 2x and 4x gave identical logs and commands with Varro firing twice at Hilda in round four. Controlled wreck coverage still passes. No combat tuning. 140 focused checks passed per working and isolated copy including desktop launch loop, Ruff and pip check passed. Next check the remaining live fixture and release gaps. No physical input, live audio, visible 1080p or clean installed build claimed.
+
+## 2026-12-27 - MAP-02 current broken-cart replay
+
+Four default Archers per side on Crow's End Village. Seed 19 intercepts Hilda versus Kest in round three in desktop tactics (Long Shot, 86 vs 70%) and round six in standard simulation (Bow, 37 vs 17%). Confirmed feedback timing at contact, no HP loss and equal traces at 1x, 2x and 4x. Inspected synthetic frames at both target sizes. Seed 3 historical mismatch confirmed in both modes. 143 focused tests passed per copy including the desktop loop, Ruff and pip check passed. Next exercise the exact test-harness menu route.

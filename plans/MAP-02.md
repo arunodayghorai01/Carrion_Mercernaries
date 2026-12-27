@@ -51,6 +51,8 @@ Evidence from [cover tests](../tests/test_cover.py), [battlefield tests](../test
 
 ## Reproducible spectator demo
 
+**Current broken-cart check, 2026-12-27.** Use TestAutoBattle.cmd with four default Archers per side on Crow's End Village. After deployment press B, enter 19, press Enter and then V before giving orders. Desktop tactics mode has Hilda fire Long Shot at Kest in round three. The wreck reduces 90% to 70% and intercepts a roll of 86. Look for COVER and the interception message at contact. The separate standard-mode simulation intercepts Hilda's Bow shot at Kest in round six (37 against 17%).
+
 **Current replay, 2026-12-27.** The historical interception below no longer reproduces. With four default Archers per side, seed 3 and spectator control in the test harness, Varro fires twice at Hilda in round four. The rolls are 81 and 18 against 40%. Commands and logs agree at 1x, 2x and 4x. The controlled wreck test in tests/test_cover.py separately verifies interception. Normal play remains manual.
 
 **Crowded preview.** The separate mixed 6v8 tactics replay reaches round six after 119 commands. Edda can target Varro at 45% while adjacent Kest is blocked. The scaled test checks both hover previews, right-click cancellation, terrain and one committed shot on copies of the same state.
