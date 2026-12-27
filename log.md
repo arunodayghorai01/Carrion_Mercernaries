@@ -815,3 +815,7 @@ Campaign contracts, company, snapshot and town UI support Dunmere relief during 
 ## 2026-12-28 - CAM-07 / UX-01 direct campaign reports
 
 src/carrion/ui/town.py adds a nine-entry journal index with numbered shortcuts and pointer targets. Existing arrow and Enter paths remain. tests/test_town.py exercises both paths for all entries during active travel and checks unchanged encoded state and paused exit. Inspected 800x450 grain and siege reports. 185 focused checks passed in each tree, Ruff and pip check clean. Next packaged browser migration and end-to-end relief check on schema 31.
+
+## 2026-12-28 - SAVE-01 / UX-01 schema 31 packaged recovery
+
+Exported tracked 8df4f3b09 into build/source-8df4f3b09/tree. Python 3.12.14 and pygame-ce 2.5.9 imported that archive's main and carrion. Ruff and 327 focused tests passed. Built via tools/build_web.py and Pygbag 0.9.3. Private headless Chrome at 127.0.0.1 imported a real schema 25 browser export (90 crowns) and quicksaved. Imported schema 30 siege, accepted in Dunmere, crossed into occupied Greyford and sold grain. After page refresh A/Y restored the closed report with 132 crowns and 24 rations. J/9 matched byte for byte before and after refresh. L/Y restored the distinct 90-crown quicksave. Local dist/{migrated,grainpaid,ledger31,resumedledger,loaded31}.png. Server stopped. No deployment. Visible 1080p, physical input, live audio, standalone release and blanket suite remain open.
