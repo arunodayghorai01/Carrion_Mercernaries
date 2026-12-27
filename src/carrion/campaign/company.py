@@ -7,9 +7,13 @@ from carrion.campaign.contracts import (
     FERRY,
     FERRY_FARE,
     FERRY_HOURS,
+    FORD,
     RANSOM,
     ROLL,
     SASH,
+    SILK,
+    TRUCE_COST,
+    TRUCE_HOURS,
     WAGON,
     WEIGHTS,
     Contract,
@@ -17,7 +21,7 @@ from carrion.campaign.contracts import (
     offers,
 )
 from carrion.campaign.supply import ORIGINS, TARGET, Lane, lanes
-from carrion.campaign.travel import TOWNS, Journey
+from carrion.campaign.travel import TOWNS, Journey, route
 from carrion.combat.gear import DEFAULTS
 
 
@@ -525,6 +529,8 @@ class Company:
     @property
     def load(self) -> int:
         parcel = int(self.deadline is not None and not self.paid)
+        silk = self.contracts[SILK.key]
+        parcel += int(silk.accepted is not None and not silk.branch)
         return parcel + sum(self.cargo[key] * weight for key, weight in WEIGHT.items())
 
     def shortage(self, item: str, town: int) -> int:
@@ -709,6 +715,48 @@ class Company:
             self.standing[1] -= 1
             self.trade_revision += 1
         return True
+
+    @property
+    def contact_job(self) -> Contract | None:
+        if not self.investigation.branch:
+            return None
+        key = FORD.key if "expose" in self.investigation.events else SILK.key
+        return self.contracts[key]
+
+    def contact_action(self, trip: Journey, action: str) -> bool:
+        job = self.contact_job
+        if not job or job.branch or trip.stops or self.camp:
+            return False
+        ford = job.template == FORD.key
+        if action == "accept":
+            if trip.town != 1 or (not ford and self.load >= CAPACITY):
+                return False
+            return job.accept(trip.hour)
+        if job.accepted is None or trip.town != (1 if ford else 3):
+            return False
+        if ford and action == "guild":
+            self.reputation["guild"] = self.reputation.get("guild", 0) + 1
+        elif ford and action == "truce" and trip.gold >= TRUCE_COST:
+            trip.gold -= TRUCE_COST
+        elif not ford and action == "smuggle":
+            trip.gold += SILK.reward
+            self.report_theft(trip, "customs")
+            self.passage.pop(TOWN_IDS[3], None)
+        elif ford or action != "confess":
+            return False
+        job.progress = trip.hour
+        self.trade_revision += 1
+        return job.close(action, job.id + ":" + action)
+
+    def bridge_rebate(self, trip: Journey) -> int:
+        if trip.progress or not trip.stops or {trip.town, trip.stops[0]} != {1, 3}:
+            return 0
+        job = self.contracts[FORD.key]
+        if job.branch == "guild":
+            return FORD.reward
+        if job.branch == "truce" and trip.hour < job.progress + TRUCE_HOURS:
+            return route(1, 3)[1]
+        return 0
 
     def journal(self, trip: Journey) -> str:
         if self.parcel_end:

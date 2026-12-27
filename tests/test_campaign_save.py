@@ -1979,6 +1979,7 @@ def test_false_weights_ledgers_and_outcome(tmp_path, receipt, bribe):
         press(a, pg.K_DOWN)
     press(a, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
     assert a.company.investigation.events[-2] == ("bribe" if bribe else "expose")
+    assert a.company.contact_job.template == ("silk" if bribe else "ford")
     assert a.trip.gold == before + (WEIGHTS.reward if bribe else 0)
     assert a.company.standing[1] == -int(bribe)
     path = tmp_path / "case.db"
@@ -1992,3 +1993,102 @@ def test_false_weights_ledgers_and_outcome(tmp_path, receipt, bribe):
     bad["company"]["contracts"][WEIGHTS.key]["events"].remove("supplier")
     with pytest.raises(ValueError):
         decode(json.dumps(bad))
+
+
+@pytest.mark.parametrize("choice", ["guild", "truce", "confess", "smuggle"])
+def test_greyford_followups_from_same_save(tmp_path, choice):
+    from pathlib import Path
+
+    from carrion.campaign.contracts import FORD, SILK, TRUCE_COST, TRUCE_HOURS
+
+    a = Atlas()
+    original = Path(__file__).with_name("fixtures") / "blackwater-v25.json"
+    a.restore(decode(original.read_text(encoding="utf8")), False)
+    ford = choice in ("guild", "truce")
+    assert a.company.contact_job is None
+    press(a, pg.K_t, pg.K_2)
+    if not ford:
+        press(a, pg.K_DOWN)
+    press(a, pg.K_RETURN, pg.K_RETURN)
+    before = a.trip.gold
+    a.restore(decode(a.snapshot().encode()), False)
+    press(a, pg.K_t, pg.K_2, pg.K_RETURN, pg.K_RETURN)
+    expected, other = (FORD, SILK) if ford else (SILK, FORD)
+    assert a.company.contact_job.template == expected.key
+    assert a.company.contact_job.accepted == a.trip.hour
+    assert a.company.contracts[other.key].accepted is None
+    assert not a.company.contact_action(a.trip, "accept")
+    assert not a.company.contact_action(a.trip, "smuggle" if ford else "guild")
+    assert a.company.load == int(not ford)
+    a.restore(decode(a.snapshot().encode()), False)
+    if ford:
+        press(a, pg.K_t, pg.K_2, pg.K_RETURN)
+    else:
+        press(a, pg.K_x, pg.K_RIGHT, pg.K_RIGHT, pg.K_RETURN)
+        a.update(6)
+        assert a.patrols.contact == GANGS[0]
+        press(a, pg.K_e, pg.K_SPACE)
+        a.update(6)
+        assert a.trip.town == 3 and a.trip.gold == before - 12
+        before = a.trip.gold
+        a.company.heat[3] = 1
+        press(a, pg.K_t, pg.K_6)
+    if choice in ("smuggle", "truce"):
+        press(a, pg.K_DOWN)
+    press(a, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
+    assert a.company.contact_job.branch == choice
+    assert a.trip.gold == before + {"truce": -TRUCE_COST, "smuggle": SILK.reward}.get(choice, 0)
+    assert a.company.load == 0
+    assert a.company.heat[3] == (0 if ford else 1 + int(choice == "smuggle"))
+    assert a.company.reputation.get("guild", 0) == int(choice == "guild")
+    path = tmp_path / "lead.db"
+    save(path, a.snapshot())
+    for _ in range(2):
+        state = load(path)[0]
+        for action in ("accept", "guild", "truce", "confess", "smuggle"):
+            assert not state.company.contact_action(state.trip, action)
+        assert state.encode() == a.snapshot().encode()
+    bad = json.loads(a.snapshot().encode())
+    bad["company"]["contracts"][other.key]["accepted"] = 8
+    with pytest.raises(ValueError):
+        decode(json.dumps(bad))
+    if ford:
+        a.restore(state, False)
+        assert a.trip.depart(3)
+        gold = a.trip.gold
+        a.speed = 1
+        a.update(1)
+        assert a.trip.gold == gold - (6 if choice == "guild" else 0)
+        a.restore(decode(a.snapshot().encode()), False)
+        assert not a.company.bridge_rebate(a.trip)
+        if choice == "truce":
+            later = Journey(town=1, hour=8 + TRUCE_HOURS)
+            assert later.depart(3)
+            assert not a.company.bridge_rebate(later)
+
+
+def test_followup_capacity_and_truce_rejection():
+    from carrion.campaign.company import CAPACITY
+    from carrion.campaign.contracts import TRUCE_COST
+
+    for outcome in ("bribe", "expose"):
+        a = Atlas()
+        c, t = a.company, a.trip
+        c.parcel(t)
+        t.town = 1
+        c.parcel(t)
+        for action in ("start", "supplier", "buyer", outcome):
+            assert c.investigate(t, action)
+        if outcome == "bribe":
+            c.cargo["Linen"] = CAPACITY
+            before = a.snapshot().encode()
+            assert not c.contact_action(t, "accept")
+            assert a.snapshot().encode() == before
+            c.cargo["Linen"] -= 1
+            assert c.contact_action(t, "accept") and c.load == CAPACITY
+        else:
+            assert c.contact_action(t, "accept")
+            t.gold = TRUCE_COST - 1
+            before = a.snapshot().encode()
+            assert not c.contact_action(t, "truce")
+            assert a.snapshot().encode() == before

@@ -39,10 +39,14 @@ from carrion.campaign.contracts import (
     FERRY,
     FERRY_FARE,
     FERRY_HOURS,
+    FORD,
     RANSOM,
     ROLL,
     SASH,
     SASH_LEADER,
+    SILK,
+    TRUCE_COST,
+    TRUCE_HOURS,
     WAGON,
     WEIGHTS,
     lead,
@@ -299,7 +303,23 @@ class Visit:
                 items.append(("theft", "Merchant's herbs   /   Inspect"))
             if t.town in (3, 4):
                 items.append(("ferry", "Ferry   /   " + FERRY.title))
+            silk = c.contracts[SILK.key]
+            if t.town == 3 and silk.accepted is not None and not silk.branch:
+                items.append(("contact", "Customs   /   Inspect salt cargo"))
             return items
+        if p == "contact":
+            job = c.contact_job
+            if not job or job.branch:
+                return []
+            if job.accepted is None:
+                return [("follow:accept", "Accept commission")]
+            if job.template == FORD.key:
+                return [("guild", "Favour the guild"), ("truce", "Fund a short truce")]
+            if t.town == 3:
+                return [("confess", "Confess and surrender silk"), ("smuggle", "Cross with hidden silk")]
+            return []
+        if p in ("guild", "truce", "confess", "smuggle"):
+            return [("follow:" + p, "Confirm decision")]
         if p == "ferry":
             job = c.ferry
             if job.branch:
@@ -485,7 +505,8 @@ class Visit:
         if p == "weights":
             job = c.investigation
             if job.branch:
-                return []
+                return [("contact", "Town hall   /   Two Banks, One Ford" if "expose" in job.events
+                         else "Fence   /   Silk Under Salt")]
             if job.accepted is None:
                 return [("case:start", "Investigate the guild")]
             if "supplier" not in job.events:
@@ -551,6 +572,10 @@ class Visit:
                 self.page = "escort"
             if p == "close_bounty":
                 self.page = "bounty"
+            if p == "contact" and t.town == 1:
+                self.page = "weights"
+            if p in ("guild", "truce", "smuggle", "confess"):
+                self.page = "contact"
             if p in ("expose", "bribe"):
                 self.page = "weights"
             if p == "decline":
@@ -619,6 +644,10 @@ class Visit:
                 self.quote = c.quote(t)
             else:
                 self.notice = "Choose goods first"
+        elif action.startswith("follow:"):
+            if not c.contact_action(t, action[7:]):
+                self.notice = "Check pack space, funds and location."
+            self.page, self.index = "contact", 0
         elif action.startswith("case:"):
             c.investigate(t, action[5:])
             self.page, self.index = "weights", 0
@@ -877,6 +906,18 @@ class Visit:
                 f"Greyford   /   {RULERS[c.ruler(1)]}",
                 f"Linen in stock {c.stalls[1]['Linen']}   /   Shortage {c.shortage('Linen', 1)}",
             ]
+        elif p in ("contact", "guild", "truce", "confess", "smuggle"):
+            job = c.contact_job
+            ford = job.template == FORD.key
+            title, scene = (FORD if ford else SILK).title, "road"
+            status = "Confirm   /   " + p if p != "contact" else "Review terms before accepting."
+            if job.accepted is not None and p == "contact":
+                status = "Agree bridge terms." if ford else "Take the silk to Eastbank customs."
+            if job.branch:
+                status = "Settled   /   " + job.branch
+                if job.branch == "truce":
+                    status = f"Truce   /   {max(0, job.progress + TRUCE_HOURS - t.hour)} hours left"
+            lines = ["Greyford town hall" if ford else "Fence   /   Eastbank customs", status]
         elif p in ("weights", "expose", "bribe"):
             title, scene = WEIGHTS.title, "road"
             source = "Delivery receipt" if c.paid else "Market rumour"
@@ -1208,6 +1249,21 @@ class Visit:
                 details.append(f"{SASH_LEADER}   /   {c.bounty.target_report}")
             for i, line in enumerate(details):
                 text(s, line, 804, 364 + i * 36, 18, PAPER)
+        if p in ("contact", "guild", "truce", "confess", "smuggle"):
+            details = [
+                "Greyford to Eastbank   /   Either direction",
+                "Pay the toll first. Refund on road entry.",
+                f"Guild   /   +1 reputation, {FORD.reward} back each time.",
+                f"Truce   /   Spend {TRUCE_COST} for full refunds for {TRUCE_HOURS}h.",
+            ] if c.contact_job.template == FORD.key else [
+                "Silk under salt takes one pack space.",
+                "Confess   /   No fee or added warrant.",
+                f"Smuggle   /   +{SILK.reward} crowns, +1 local heat.",
+                "Smuggling costs 1 Eastbank standing.",
+                "Existing warrants remain either way.",
+            ]
+            for i, line in enumerate(details):
+                text(s, line, 804, 402 + i * 33, 18, GOLD if not i else PAPER)
         if p in ("weights", "expose", "bribe"):
             events = c.investigation.events
             details = [

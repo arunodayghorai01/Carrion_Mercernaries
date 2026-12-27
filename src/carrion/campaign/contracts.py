@@ -29,7 +29,10 @@ RANSOM = 12  # Provisional rescue terms.
 FERRY_FARE, FERRY_HOURS = 14, 6
 WEIGHTS = Template("false-weights", "False Weights", "greyford", "greyford", "greyford", 16)
 RUMOUR_HOUR = 24  # Provisional day-two alternative to a delivery receipt.
-JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS)}
+FORD = Template("ford", "Two Banks, One Ford", "greyford", "greyford", "eastbank", 6)
+SILK = Template("silk", "Silk Under Salt", "greyford", "greyford", "eastbank", 22)
+TRUCE_COST, TRUCE_HOURS = 6, 24  # Provisional bridge terms.
+JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY, WEIGHTS, FORD, SILK)}
 
 
 def lead(roll: "Contract", hour: int) -> str:
@@ -152,6 +155,21 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key in (FORD.key, SILK.key):
+            case = records[WEIGHTS.key]
+            source = "expose" if key == FORD.key else "bribe"
+            if obj.accepted is not None:
+                if source not in case.events or obj.accepted < case.accepted:
+                    raise ValueError("Wrong investigation branch")
+                if obj.branch:
+                    choices = ("guild", "truce") if key == FORD.key else ("confess", "smuggle")
+                    if obj.branch not in choices or not obj.accepted <= obj.progress <= hour:
+                        raise ValueError("Invalid follow-up outcome")
+                    expected.progress = obj.progress
+                    expected.close(obj.branch, expected.id + ":" + obj.branch)
+            if expected != obj:
+                raise ValueError("Invalid follow-up history")
+            continue
         if key == WEIGHTS.key:
             if obj.accepted is not None:
                 source = lead(records[ROLL.key], obj.accepted)

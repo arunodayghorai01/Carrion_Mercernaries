@@ -211,3 +211,9 @@ Accept the rescue at Eastbank. Find the ferryman at Saltwick after defeating the
 ## False Weights
 
 In Greyford, open False Weights after delivery to investigate a discrepancy in two ledgers. With an unpaid closed job, a rumour appears from day two and at least 24 hours after acceptance. Expose the guild for a town hall lead, or take 16 crowns and lose one Greyford standing for a fence lead. Timing and payment are provisional. Follow-up quests remain pending.
+
+## Follow the False Weights lead
+
+At Greyford use town slot 2, then the contact shown on the completed case. Exposing the guild opens Two Banks, One Ford. Favouring the guild grants one guild reputation and refunds six crowns on each Greyford-Eastbank bridge entry. Funding a truce costs six crowns and refunds the whole toll for 24 hours. Bring the full toll up front.
+
+Taking hush money instead opens Silk Under Salt. Reserve one pack space and bring the cargo to Eastbank. Choose Customs in town. Confessing surrenders the silk with existing warrants unchanged. Smuggling pays 22 crowns, adds one local heat and costs one local standing. All terms are provisional.

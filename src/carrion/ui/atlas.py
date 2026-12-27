@@ -555,7 +555,11 @@ class Atlas:
             if not self.trip.progress:
                 self.notice = self.company.pursue(self.trip)
             escorting = self.company.guarding(self.trip)
+            rebate = self.company.bridge_rebate(self.trip)
             self.patrols.tick(self.trip)
+            if rebate:
+                self.trip.gold += rebate
+                self.notice = f"Bridge agreement   /   {rebate} crowns refunded"
             if previous != self.trip.town:
                 if escorting:
                     self.company.escort.escort_event("arrived")

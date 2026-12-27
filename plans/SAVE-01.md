@@ -63,3 +63,7 @@ Older saves start with an unaccepted Eastbank rescue (fixture tests/fixtures/bla
 ## Schema 25 - False Weights
 
 Migrate earlier campaigns with the investigation unopened. The v24 fixture contains a delivery receipt. Validate the receipt or delayed rumour at acceptance, both ledger entries in order and a single confirmed resolution. The saved purse and local standing already include any bribe.
+
+## Schema 26 - Greyford contacts
+
+The v25 fixture stops before deciding False Weights. Earlier saves gain two empty offers. Only the contact supported by the saved decision can accept. Store resolution time in progress for the truce boundary. Bridge refunds accompany the first paid road tick, never a resumed leg. One pack space is reserved until customs resolves the silk job. No payment, heat or standing changes are replayed on restore.
