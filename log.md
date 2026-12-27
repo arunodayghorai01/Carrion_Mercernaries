@@ -727,3 +727,7 @@ Four default Archers per side on Crow's End Village. Seed 19 intercepts Hilda ve
 ## 2026-12-27 - UX-01 desktop harness cart route
 
 The main.py loop with the dedicated test flag accepted synthetic title, squad editor, village selection, B 19 Enter, V and 4x controls. At both 800x450 and 1280x720 the round-three wreck impact showed COVER and named Kest. Normal entry fixture still rejects automation. 145 focused tests passed in each working and isolated copy, Ruff and pip check passed. Images under build/cartreview800 and build/cartreview1280 are local test output. Physical device, visible 1080p and installed release checks remain outstanding.
+
+## 2026-12-27 - UX-01 pursuit report reconciliation
+
+Seed 1 Greenfields 6v8 with duplicate names. Both pursuit choices in both modes matched fatal hit records, logged losses, roster IDs, HP, damage, kills and displayed side totals. Inspected tactics report at 800x450 for release and 1280x720 for pursuit. Five allies survived and one fell. Five enemies fell and three were lost, explicitly released or routed off map. 145 focused tests passed per working and isolated copy, Ruff and pip check passed. Remaining release evidence includes live hardware, clean installation and full-suite review.

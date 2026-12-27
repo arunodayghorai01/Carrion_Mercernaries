@@ -194,6 +194,40 @@ def test_six_vs_eight_hidden_actors_do_not_change_intel(tactics, monkeypatch):
     assert probe((18, 13), "Hidden West") == probe((19, 14), "Hidden East")
 
 
+def verify_pursuit_report(view):
+    from unittest.mock import Mock, patch
+
+    b = view.b
+    report = b.results()
+    assert [row.id for row in report.rows] == list(range(14))
+    assert sum(line.endswith(" fell") for line in b.log) == sum(not f.hp for f in b.units)
+    assert sum(" lost / fled the field at " in line for line in b.log) == sum(
+        f.lost and not f.allowed_to_flee for f in b.units
+    )
+    assert sum(line.endswith(" lost / allowed to flee") for line in b.log) == sum(
+        f.allowed_to_flee for f in b.units
+    )
+    for row in report.rows:
+        fighter = b.units[row.id]
+        assert row.side == b.side[row.id] and row.hp == fighter.hp
+        assert row.damage == b.damage[row.id] and row.kills == b.kills[row.id]
+        fatal = [hit for hit in b.hits if hit.victim == row.id and hit.fatal]
+        assert fatal == ([row.fatal_hit] if not fighter.hp else [])
+        if fighter.lost:
+            assert row.condition == ("Allowed to flee" if fighter.allowed_to_flee else "Routed off map")
+    with patch.object(view, "label", Mock(wraps=view.label)) as label:
+        view.report()
+        cells = [call.args[0] for call in label.call_args_list]
+        for side in (0, 1):
+            team = [u for u, owner in zip(b.units, b.side, strict=True) if owner == side]
+            alive = sum(f.on_field for f in team)
+            dead = sum(not f.hp for f in team)
+            gone = sum(f.lost for f in team)
+            assert alive + dead + gone == len(team)
+            assert report.counts(side) == (alive, dead, gone)
+            assert f"{alive} survived      {dead} fallen      {gone} lost" in cells
+
+
 @pytest.mark.parametrize("tactics", [False, True])
 @pytest.mark.parametrize("release", [False, True])
 def test_full_pursuit_choice_and_clean_restart(monkeypatch, tactics, release):
@@ -235,6 +269,7 @@ def test_full_pursuit_choice_and_clean_restart(monkeypatch, tactics, release):
                 v.handle(key(pg.K_ESCAPE), (0, 0))
             v.update(1)
         assert b.over and not any(b.units[j].allowed_to_flee for j in fleeing)
+    verify_pursuit_report(v)
     report = b.results()
     for _ in range(3):
         v.update(2)
