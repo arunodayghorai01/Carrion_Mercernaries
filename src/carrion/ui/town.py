@@ -151,6 +151,28 @@ def equipment_preview(c: Company, soldier: str, item: str) -> tuple[str, str]:
     return result, f"{member_name(owner)} takes {received}"
 
 
+def contact_report(c: Company, hour: int) -> list[str]:
+    job = c.contact_job
+    if job is None:
+        return []
+    ford = job.template == FORD.key
+    name = FORD.title if ford else SILK.title
+    issuer = "Greyford town hall" if ford else "Greyford fence"
+    if job.branch:
+        remaining = max(0, job.progress + TRUCE_HOURS - hour)
+        return [name, issuer, {
+            "guild": f"Guild +1   /   {FORD.reward} back each bridge entry.",
+            "truce": f"Truce   /   {remaining} hours of toll refunds left.",
+            "confess": "Silk surrendered. No extra warrant.",
+            "smuggle": f"Paid {SILK.reward}. Eastbank heat +1, standing -1.",
+            "abandoned": "Abandoned without reward or penalty.",
+        }[job.branch]]
+    objective = "Choose bridge terms." if ford else "Take silk to Eastbank customs."
+    if job.accepted is None:
+        objective = "Meet the issuer at Greyford."
+    return [name, issuer + "   /   No deadline", objective, "Abandon in Greyford without pay or fine."]
+
+
 def regional_report(c: Company) -> list[str]:
     """Show only announced events and current shipment estimates."""
     phase = c.rival_phase
@@ -313,12 +335,13 @@ class Visit:
                 return []
             if job.accepted is None:
                 return [("follow:accept", "Accept commission")]
+            leave = ("abandon", "Abandon without pay or penalty")
             if job.template == FORD.key:
-                return [("guild", "Favour the guild"), ("truce", "Fund a short truce")]
+                return [("guild", "Favour the guild"), ("truce", "Fund a short truce"), leave]
             if t.town == 3:
                 return [("confess", "Confess and surrender silk"), ("smuggle", "Cross with hidden silk")]
-            return []
-        if p in ("guild", "truce", "confess", "smuggle"):
+            return [leave]
+        if p in ("guild", "truce", "confess", "smuggle", "abandon"):
             return [("follow:" + p, "Confirm decision")]
         if p == "ferry":
             job = c.ferry
@@ -574,7 +597,7 @@ class Visit:
                 self.page = "bounty"
             if p == "contact" and t.town == 1:
                 self.page = "weights"
-            if p in ("guild", "truce", "smuggle", "confess"):
+            if p in ("guild", "truce", "smuggle", "confess", "abandon"):
                 self.page = "contact"
             if p in ("expose", "bribe"):
                 self.page = "weights"
@@ -906,11 +929,13 @@ class Visit:
                 f"Greyford   /   {RULERS[c.ruler(1)]}",
                 f"Linen in stock {c.stalls[1]['Linen']}   /   Shortage {c.shortage('Linen', 1)}",
             ]
-        elif p in ("contact", "guild", "truce", "confess", "smuggle"):
+        elif p in ("contact", "guild", "truce", "confess", "smuggle", "abandon"):
             job = c.contact_job
             ford = job.template == FORD.key
             title, scene = (FORD if ford else SILK).title, "road"
-            status = "Confirm   /   " + p if p != "contact" else "Review terms before accepting."
+            status = "Confirm   /   " + p if p != "contact" else "No deadline. Review terms first."
+            if p == "abandon":
+                status = "End permanently? Esc cancels."
             if job.accepted is not None and p == "contact":
                 status = "Agree bridge terms." if ford else "Take the silk to Eastbank customs."
             if job.branch:
@@ -1249,7 +1274,7 @@ class Visit:
                 details.append(f"{SASH_LEADER}   /   {c.bounty.target_report}")
             for i, line in enumerate(details):
                 text(s, line, 804, 364 + i * 36, 18, PAPER)
-        if p in ("contact", "guild", "truce", "confess", "smuggle"):
+        if p in ("contact", "guild", "truce", "confess", "smuggle", "abandon"):
             details = [
                 "Greyford to Eastbank   /   Either direction",
                 "Pay the toll first. Refund on road entry.",
@@ -1262,6 +1287,12 @@ class Visit:
                 "Smuggling costs 1 Eastbank standing.",
                 "Existing warrants remain either way.",
             ]
+            if p == "abandon":
+                details = ["No payment, fine or change to standing.", "The job cannot be accepted again."]
+                if c.contact_job.template == SILK.key:
+                    details.append("Return the silk and free one pack space.")
+            elif c.contact_job.branch:
+                details = contact_report(c, t.hour)
             for i, line in enumerate(details):
                 text(s, line, 804, 402 + i * 33, 18, GOLD if not i else PAPER)
         if p in ("weights", "expose", "bribe"):
@@ -1300,10 +1331,7 @@ class Visit:
                     "Compare two ledgers." if lead(c.roll, t.hour) else "Check again later.",
                 ]
                 if c.investigation.branch:
-                    details[-1] = (
-                        "Fraud exposed   /   Town hall lead"
-                        if "expose" in c.investigation.events else "Bribe taken   /   Fence lead"
-                    )
+                    details = [details[1], *contact_report(c, t.hour)]
             for i, line in enumerate(details):
                 y = 450 + i * 24 if p == "journal" else 402 + i * 33
                 text(s, line, 804, y, 18, GOLD if not i else PAPER)

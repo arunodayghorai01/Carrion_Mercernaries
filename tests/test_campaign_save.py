@@ -2092,3 +2092,42 @@ def test_followup_capacity_and_truce_rejection():
             before = a.snapshot().encode()
             assert not c.contact_action(t, "truce")
             assert a.snapshot().encode() == before
+
+
+@pytest.mark.parametrize("silk", [True, False])
+def test_leave_greyford_job_without_replaying_case(silk):
+    from pathlib import Path
+
+    from carrion.ui.town import contact_report
+
+    a = Atlas()
+    fixture = Path(__file__).with_name("fixtures") / f"blackwater-v{26 if silk else 25}.json"
+    a.restore(decode(fixture.read_text(encoding="utf8")), False)
+    c, t = a.company, a.trip
+    if not silk:
+        assert c.investigate(t, "expose")
+        assert c.contact_action(t, "accept")
+    assert c.load == int(silk)
+    assert "No deadline" in contact_report(c, t.hour)[1]
+    assert not c.contact_action(Journey(town=3), "abandon")
+    before = a.snapshot().encode()
+    press(a, pg.K_t, pg.K_2, pg.K_RETURN)
+    if not silk:
+        press(a, pg.K_UP)
+    press(a, pg.K_RETURN, pg.K_ESCAPE)
+    assert a.snapshot().encode() == before
+    press(a, pg.K_RETURN, pg.K_RETURN, pg.K_RETURN)
+    assert c.contact_job.branch == "abandoned"
+    assert c.load == 0 and t.gold == (160 if silk else 144)
+    assert c.standing[1] == -int(silk)
+    saved = a.snapshot().encode()
+    for _ in range(2):
+        state = decode(saved)
+        assert "Abandoned" in contact_report(state.company, t.hour)[-1]
+        assert not state.company.contact_action(state.trip, "accept")
+        assert not state.company.contact_action(state.trip, "abandon")
+        assert state.encode() == saved
+    downgraded = json.loads(saved)
+    downgraded["schema"] = 26
+    with pytest.raises(ValueError):
+        decode(json.dumps(downgraded))

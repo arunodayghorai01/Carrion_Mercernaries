@@ -24,7 +24,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 26, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 27, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -341,6 +341,11 @@ def decode(raw: str) -> Snapshot:
                 check(jobs.get(template.key, offer) == offer)
                 jobs[template.key] = offer
             data["schema"] = 26
+        if type(data["schema"]) is int and data["schema"] == 26:
+            jobs = data["company"]["contracts"]
+            for template in (FORD, SILK):
+                check(jobs[template.key]["branch"] != "abandoned")
+            data["schema"] = 27
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:

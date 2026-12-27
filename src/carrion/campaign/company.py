@@ -732,7 +732,13 @@ class Company:
             if trip.town != 1 or (not ford and self.load >= CAPACITY):
                 return False
             return job.accept(trip.hour)
-        if job.accepted is None or trip.town != (1 if ford else 3):
+        if job.accepted is None:
+            return False
+        if action == "abandon" and trip.town == 1:
+            job.progress = trip.hour
+            self.trade_revision += 1
+            return job.close("abandoned", job.id + ":abandoned")
+        if trip.town != (1 if ford else 3):
             return False
         if ford and action == "guild":
             self.reputation["guild"] = self.reputation.get("guild", 0) + 1

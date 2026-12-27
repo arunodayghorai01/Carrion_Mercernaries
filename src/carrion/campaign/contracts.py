@@ -163,7 +163,7 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
                     raise ValueError("Wrong investigation branch")
                 if obj.branch:
                     choices = ("guild", "truce") if key == FORD.key else ("confess", "smuggle")
-                    if obj.branch not in choices or not obj.accepted <= obj.progress <= hour:
+                    if obj.branch not in (*choices, "abandoned") or not obj.accepted <= obj.progress <= hour:
                         raise ValueError("Invalid follow-up outcome")
                     expected.progress = obj.progress
                     expected.close(obj.branch, expected.id + ":" + obj.branch)

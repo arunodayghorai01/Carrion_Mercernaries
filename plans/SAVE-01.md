@@ -67,3 +67,7 @@ Migrate earlier campaigns with the investigation unopened. The v24 fixture conta
 ## Schema 26 - Greyford contacts
 
 The v25 fixture stops before deciding False Weights. Earlier saves gain two empty offers. Only the contact supported by the saved decision can accept. Store resolution time in progress for the truce boundary. Bridge refunds accompany the first paid road tick, never a resumed leg. One pack space is reserved until customs resolves the silk job. No payment, heat or standing changes are replayed on restore.
+
+## Schema 27 - Closing a Greyford commission
+
+Migrate active jobs unchanged (v26 fixture carries hidden silk). Only schema 27 supports the abandoned outcome. Keep its closing hour and one event. The earlier investigation decision, money and standing remain intact. Derive pack occupancy from the open job.

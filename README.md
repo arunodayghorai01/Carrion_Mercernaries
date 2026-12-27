@@ -217,3 +217,5 @@ In Greyford, open False Weights after delivery to investigate a discrepancy in t
 At Greyford use town slot 2, then the contact shown on the completed case. Exposing the guild opens Two Banks, One Ford. Favouring the guild grants one guild reputation and refunds six crowns on each Greyford-Eastbank bridge entry. Funding a truce costs six crowns and refunds the whole toll for 24 hours. Bring the full toll up front.
 
 Taking hush money instead opens Silk Under Salt. Reserve one pack space and bring the cargo to Eastbank. Choose Customs in town. Confessing surrenders the silk with existing warrants unchanged. Smuggling pays 22 crowns, adds one local heat and costs one local standing. All terms are provisional.
+
+Open J to check the active Greyford objective. Neither follow-up has a deadline. Before settlement, return to the issuer in Greyford to abandon without pay or penalty. Confirming this closes the job permanently and returns any hidden silk. The original False Weights decision stands.
