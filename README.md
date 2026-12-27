@@ -203,3 +203,7 @@ From the project root, export the latest compatible save to a new file or import
 .\.venv\Scripts\python.exe tools\campaign_transfer.py export vale.json
 .\.venv\Scripts\python.exe tools\campaign_transfer.py import vale.json "Return to Greyford"
 ```
+
+## The Empty Ferry
+
+Accept the rescue at Eastbank. Find the ferryman at Saltwick after defeating the Red Sashes or pay 12 crowns to free him. Return to Eastbank for 20 crowns and a restored ferry. The crossing to Greyford costs 14 crowns and six rations. Six hours pass without road patrols. Wages and deadlines still apply. Clear warrants at both ends first. These terms are provisional.

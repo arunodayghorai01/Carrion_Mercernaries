@@ -288,7 +288,7 @@ class Atlas:
             )
             before = self.snapshot().encode() if activating and (self.persist or WEB) else None
             if self.visit.handle(e, pos):
-                changed = self.visit.camp_changed
+                changed = self.visit.checkpoint_on_exit
                 if changed or self.visit.market_closed:
                     self.notice = self.visit.notice
                 self.visit = None
@@ -398,7 +398,7 @@ class Atlas:
         ):
             self.speed = 0
             self.drag = None
-            self.visit = Visit(t, self.company)
+            self.visit = Visit(t, self.company, self.patrols)
             self.visit.page = "journal"
             return False
         if self.march and not self.march.path and (
@@ -406,7 +406,7 @@ class Atlas:
         ):
             self.speed = 0
             self.drag = None
-            self.visit = Visit(t, self.company)
+            self.visit = Visit(t, self.company, self.patrols)
             self.visit.field = (self.patrols, self.march.pos)
             self.visit.page = "rest"
             return False
@@ -420,7 +420,7 @@ class Atlas:
         ):
             self.speed = 0
             self.drag = None
-            self.visit = Visit(t, self.company)
+            self.visit = Visit(t, self.company, self.patrols)
             return False
         if self.company.camp is not None:
             if k == pg.K_ESCAPE or (

@@ -55,3 +55,7 @@ Keep a sorted set of travelled grid cells (20 columns and 12 rows, 48 map units 
 ## Schema 23 - Red Sash report
 
 For accepted contracts record Rust's battle outcome immediately before the one-time patrol receipt. Distinguish fallen, routed off the field and explicitly allowed to flee. None grants custody or a second reward. Older paid jobs migrate to an unknown target outcome without changing the ledger. Test fixture tests/fixtures/blackwater-v22.json contains an actual prior receipt.
+
+## Schema 24 - The Empty Ferry
+
+Older saves start with an unaccepted Eastbank rescue (fixture tests/fixtures/blackwater-v23.json). Save extraction or ransom separately from the return receipt. Only a paid return unlocks the crossing. Restore time, supplies and payroll from the arrival checkpoint without replaying the trip.

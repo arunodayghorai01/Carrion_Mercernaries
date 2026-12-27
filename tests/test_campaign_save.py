@@ -1844,3 +1844,102 @@ def test_overview_memory_parity_and_concealment(tmp_path):
     assert GANGS[0] not in state.patrols.visible((695, 378), 7)
     state.patrols.scout((695, 378), 7)
     assert state.patrols.contact is None
+
+
+@pytest.mark.parametrize("clear", [True, False])
+def test_empty_ferry_service_and_payroll(tmp_path, clear):
+    from pathlib import Path
+
+    from carrion.campaign.browser_save import recover
+    from carrion.campaign.contracts import FERRY, FERRY_FARE, FERRY_HOURS, RANSOM
+
+    a = Atlas()
+    fixture = Path(__file__).parent / "fixtures/blackwater-v23.json"
+    old = fixture.read_text(encoding="utf8")
+    assert json.loads(old)["schema"] == 23
+    a.restore(decode(old), False)
+    a.company.hire(a.trip, "ines")
+    a.trip.town = 3
+    assert not a.company.cross_river(a.trip)
+    press(a, pg.K_t, pg.K_4, pg.K_RETURN, pg.K_ESCAPE, pg.K_ESCAPE)
+    assert a.company.ferry.accepted == 8
+    a.restore(decode(a.snapshot().encode()), False)
+    a.trip.town = 4
+    if clear:
+        a.patrols.defeated.add(GANGS[4])
+        a.company.bounty.close("unavailable", "sashes:cleared")
+    press(a, pg.K_t, pg.K_3, pg.K_RETURN)
+    if not clear:
+        press(a, pg.K_ESCAPE)
+        assert a.trip.gold == 90 and not a.company.ferry.rescue
+        press(a, pg.K_RETURN, pg.K_RETURN)
+    press(a, pg.K_RETURN)
+    assert a.company.ferry.rescue == ("extracted" if clear else "ransomed")
+    expected = 90 if clear else 90 - RANSOM
+    assert a.trip.gold == expected
+    body = a.snapshot().encode()
+    record = {"kind": "quick", "slot": "", "revision": 1, "body": body}
+    a.restore(recover([record], "quick").snapshot, False)
+    a.trip.town = 3
+    press(a, pg.K_t, pg.K_4, pg.K_RETURN)
+    assert a.trip.gold == expected + FERRY.reward
+    assert a.company.ferry.receipt and not a.company.ferry_block(a.trip)
+    for town in (1, 3):
+        a.company.heat[town] = 1
+        blocked = a.snapshot().encode()
+        assert not a.company.cross_river(a.trip)
+        assert a.snapshot().encode() == blocked
+        a.company.heat[town] = 0
+    for field, minimum in (("gold", FERRY_FARE), ("food", FERRY_HOURS)):
+        original = getattr(a.trip, field)
+        setattr(a.trip, field, minimum - 1)
+        blocked = a.snapshot().encode()
+        assert not a.company.cross_river(a.trip)
+        assert a.snapshot().encode() == blocked
+        setattr(a.trip, field, original)
+    a.trip.hour = 25
+    a.restore(decode(a.snapshot().encode()), False)
+    before = a.snapshot().encode()
+    press(a, pg.K_t, pg.K_4, pg.K_RETURN, pg.K_ESCAPE)
+    assert a.snapshot().encode() == before
+    press(a, pg.K_RETURN, pg.K_RETURN)
+    assert a.visit is None and not a.speed
+    assert (a.trip.town, a.trip.hour, a.trip.food) == (1, 25 + FERRY_HOURS, 36 - FERRY_HOURS)
+    assert a.trip.gold == expected + FERRY.reward - FERRY_FARE - 4
+    saved = a.snapshot().encode()
+    path = tmp_path / "ferry.db"
+    save(path, a.snapshot())
+    for _ in range(2):
+        state = load(path)[0]
+        assert not state.company.cross_river(state.trip)
+        assert state.company.rescue_action(state.trip, "return", cleared=clear) == "Unavailable"
+        state.company.settle(state.trip)
+        assert state.encode() == saved
+    corrupt = json.loads(saved)
+    corrupt["company"]["contracts"][FERRY.key]["events"].insert(1, "ransomed")
+    with pytest.raises(ValueError):
+        decode(json.dumps(corrupt))
+
+
+def test_empty_ferry_closed_branches_and_insufficient_ransom():
+    for accept in (False, True):
+        a = Atlas()
+        a.trip.town = 3
+        press(a, pg.K_t, pg.K_4)
+        if accept:
+            press(a, pg.K_RETURN)
+        else:
+            press(a, pg.K_DOWN)
+        press(a, pg.K_RETURN, pg.K_RETURN)
+        restored = decode(a.snapshot().encode())
+        assert restored.company.ferry.branch == ("abandoned" if accept else "refused")
+        assert not restored.company.cross_river(restored.trip)
+        assert restored.trip.gold == 120
+    a = Atlas()
+    a.trip.town = 3
+    a.company.rescue_action(a.trip, "accept", cleared=False)
+    a.trip.town, a.trip.gold = 4, 0
+    before = a.snapshot().encode()
+    for action in ("ransom", "extract", "return"):
+        a.company.rescue_action(a.trip, action, cleared=False)
+        assert a.snapshot().encode() == before

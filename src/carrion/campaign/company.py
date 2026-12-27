@@ -3,7 +3,17 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
 
-from carrion.campaign.contracts import ROLL, SASH, WAGON, Contract, offers
+from carrion.campaign.contracts import (
+    FERRY,
+    FERRY_FARE,
+    FERRY_HOURS,
+    RANSOM,
+    ROLL,
+    SASH,
+    WAGON,
+    Contract,
+    offers,
+)
 from carrion.campaign.supply import ORIGINS, TARGET, Lane, lanes
 from carrion.campaign.travel import TOWNS, Journey
 from carrion.combat.gear import DEFAULTS
@@ -224,6 +234,62 @@ class Company:
         ):
             trip.gold += job.escort_fee
             return f"Charcoal delivered / +{job.escort_fee} crowns"
+        return "Unavailable"
+
+    @property
+    def ferry(self) -> Contract:
+        return self.contracts[FERRY.key]
+
+    def ferry_block(self, trip: Journey) -> str:
+        if self.ferry.branch != "paid" or trip.town != 3 or trip.stops or self.camp:
+            return "Ferry unavailable."
+        if self.heat[3] or self.heat[1]:
+            return "Clear Eastbank and Greyford warrants."
+        if trip.food < FERRY_HOURS or trip.gold < FERRY_FARE:
+            return "Need more crowns or food."
+        return ""
+
+    def cross_river(self, trip: Journey) -> bool:
+        if self.ferry_block(trip):
+            return False
+        trip.gold -= FERRY_FARE
+        trip.food -= FERRY_HOURS
+        trip.hour += FERRY_HOURS
+        trip.town = 1
+        self.settle(trip)
+        return True
+
+    def rescue_action(self, trip: Journey, action: str, *, cleared: bool) -> str:
+        job = self.ferry
+        if trip.stops or job.branch or self.camp is not None:
+            return "Unavailable"
+        if TOWN_IDS[trip.town] == job.issuer:
+            if job.rescue:
+                if action == "return" and job.close("paid", job.id + ":paid"):
+                    trip.gold += FERRY.reward
+                    return f"Ferry restored / +{FERRY.reward} crowns"
+            elif action == "accept" and job.accept(trip.hour):
+                return "Find the ferryman in Saltwick."
+            elif action == "close":
+                ending = "refused" if job.accepted is None else "abandoned"
+                job.close(ending, job.id + ":" + ending)
+                return "Rescue " + ending
+        if (
+            TOWN_IDS[trip.town] == job.target and job.accepted is not None
+            and not job.rescue and action in ("extract", "ransom")
+        ):
+            if action == "extract":
+                if not cleared:
+                    return "The Red Sashes still hold the road."
+                job.events.append("extracted")
+            else:
+                if cleared:
+                    return "Road clear. Extract without payment."
+                if trip.gold < RANSOM:
+                    return "Not enough crowns for ransom."
+                trip.gold -= RANSOM
+                job.events.append("ransomed")
+            return "Bring the ferryman back to Eastbank."
         return "Unavailable"
 
     def bounty_action(self, trip: Journey, action: str) -> str:

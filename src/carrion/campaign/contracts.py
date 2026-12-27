@@ -24,7 +24,10 @@ SASH_RESULTS = {
 }
 SASH = Template("red-sash", "The Red Sash", "eastbank", "eastbank", "sashes", 35)
 WAGON = Template("charcoal", "Charcoal for the Wall", "greyford", "greyford", "highwatch", 30)
-JOBS = {job.key: job for job in (ROLL, SASH, WAGON)}
+FERRY = Template("empty-ferry", "The Empty Ferry", "eastbank", "eastbank", "saltwick", 20)
+RANSOM = 12  # Provisional rescue terms.
+FERRY_FARE, FERRY_HOURS = 14, 6
+JOBS = {job.key: job for job in (ROLL, SASH, WAGON, FERRY)}
 
 
 @dataclass
@@ -72,6 +75,10 @@ class Contract:
         if self.template != SASH.key or self.branch != "paid":
             return ""
         return SASH_RESULTS[self.events[-2].removeprefix("target:")]
+
+    @property
+    def rescue(self) -> str:
+        return next((e for e in self.events if e in ("extracted", "ransomed")), "")
 
     def escort_event(self, action: str) -> bool:
         if self.template != WAGON.key or self.branch or self.accepted is None:
@@ -135,6 +142,19 @@ def restore(raw: dict, hour: int, cleared: bool, battles: int) -> dict[str, Cont
             if type(obj.accepted) is not int or not 0 <= obj.accepted <= hour:
                 raise ValueError("Invalid acceptance")
             expected.accept(obj.accepted)
+        if key == FERRY.key:
+            if obj.rescue:
+                if obj.accepted is None or (obj.rescue == "extracted" and not cleared):
+                    raise ValueError("Invalid rescue")
+                expected.events.append(obj.rescue)
+            if obj.branch:
+                allowed = "paid" if obj.rescue else "refused" if obj.accepted is None else "abandoned"
+                if obj.branch != allowed:
+                    raise ValueError("Invalid ferry settlement")
+                expected.close(allowed, expected.id + ":" + allowed)
+            if expected != obj:
+                raise ValueError("Invalid ferry events")
+            continue
         if key == WAGON.key:
             for event in ("raided", "arrived"):
                 if event in obj.events:

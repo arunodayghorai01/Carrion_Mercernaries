@@ -35,7 +35,16 @@ from carrion.campaign.company import (
     item_name,
     market_id,
 )
-from carrion.campaign.contracts import ROLL, SASH, SASH_LEADER, WAGON
+from carrion.campaign.contracts import (
+    FERRY,
+    FERRY_FARE,
+    FERRY_HOURS,
+    RANSOM,
+    ROLL,
+    SASH,
+    SASH_LEADER,
+    WAGON,
+)
 from carrion.campaign.snapshot import GANG_IDS
 from carrion.campaign.supply import ORIGINS
 from carrion.campaign.travel import TOWNS, Journey
@@ -172,13 +181,14 @@ def member_name(key: str) -> str:
 
 
 class Visit:
-    def __init__(self, trip: Journey, company: Company):
+    def __init__(self, trip: Journey, company: Company, patrols: Patrols | None = None):
+        self.patrols = patrols
         self.t = trip
         self.c = company
         self.market = market_id(trip)
         self.road = self.market == TRADER
         self.field: tuple[Patrols, tuple[float, float]] | None = None
-        self.camp_changed = False
+        self.checkpoint_on_exit = False
         self.shift = 0
         self.role = ""
         self.page = "watch" if company.camp is not None else "market" if self.road else "town"
@@ -194,6 +204,10 @@ class Visit:
     def market_closed(self) -> bool:
         trading = self.page in PRICES or self.page in ("market", "basket", "purchase", "sale", "food")
         return trading and (self.market < 0 or market_id(self.t) != self.market)
+
+    @property
+    def road_clear(self) -> bool:
+        return self.patrols is not None and GANG_IDS[SASH.target] in self.patrols.defeated
 
     def memories(self) -> list[str]:
         pairs = self.c.care.keys() | self.c.rescues.keys()
@@ -279,7 +293,30 @@ class Visit:
                 items.append(("escort", "Escort   /   " + WAGON.title))
             if t.town in (0, 1) and not c.heat[t.town]:
                 items.append(("theft", "Merchant's herbs   /   Inspect"))
+            if t.town in (3, 4):
+                items.append(("ferry", "Ferry   /   " + FERRY.title))
             return items
+        if p == "ferry":
+            job = c.ferry
+            if job.branch:
+                return [("sail", "Ferry to Greyford")] if job.receipt and t.town == 3 else []
+            if t.town == 3:
+                if job.rescue:
+                    return [("rescue:return", f"Return ferryman   /   +{FERRY.reward} crowns")]
+                if job.accepted is None:
+                    return [("rescue:accept", "Accept rescue"), ("end_ferry", "Refuse rescue")]
+                return [("end_ferry", "Abandon rescue")]
+            if job.accepted is not None and not job.rescue:
+                if self.road_clear:
+                    return [("rescue:extract", "Extract ferryman   /   No ransom")]
+                return [("negotiate", "Negotiate release")]
+            return []
+        if p == "negotiate":
+            return [("rescue:ransom", f"Pay {RANSOM} crowns to free the ferryman")]
+        if p == "end_ferry":
+            return [("rescue:close", "Confirm closure without reward")]
+        if p == "sail":
+            return [("board", "Confirm crossing to Greyford")]
         if p == "escort":
             job = c.escort
             if job.branch:
@@ -426,6 +463,7 @@ class Visit:
             return [
                 ("ledger", "View " + SASH.title),
                 ("region", "Greyford road report"),
+                ("ferry_log", "View " + FERRY.title),
                 ("wagon_log", "View " + WAGON.title),
             ]
         if p == "ledger":
@@ -474,7 +512,7 @@ class Visit:
         if key == pg.K_ESCAPE or (click and BACK.collidepoint(pos)):
             if self.field and p == "rest":
                 return True
-            if p in ("town", "journal", "ledger", "region", "wagon_log", "watch") or (self.road and p == "market"):
+            if p in ("town", "journal", "ledger", "region", "ferry_log", "wagon_log", "watch") or (self.road and p == "market"):
                 return True
             self.page = "inn" if p in CANDIDATES else "market" if p in PRICES else "town"
             if p in ("purchase", "sale", "food"):
@@ -490,6 +528,8 @@ class Visit:
                 self.page = "duties"
             if p == "duties":
                 self.page = "rest"
+            if p in ("negotiate", "end_ferry", "sail"):
+                self.page = "ferry"
             if p == "close_escort":
                 self.page = "escort"
             if p == "close_bounty":
@@ -610,6 +650,15 @@ class Visit:
         elif action.startswith("item:"):
             self.notice = c.equip(self.selected, action[5:])
             self.page, self.index = "kit", 0
+        elif action.startswith("rescue:"):
+            self.notice = c.rescue_action(t, action[7:], cleared=self.road_clear)
+            self.page, self.index = "ferry", 0
+        elif action == "board":
+            self.notice = c.ferry_block(t)
+            if not self.notice and c.cross_river(t):
+                self.notice = "Arrived in Greyford by ferry."
+                self.checkpoint_on_exit = True
+                return True
         elif action.startswith("wagon:"):
             self.notice = c.escort_action(t, action[6:])
             self.page, self.index = "escort", 0
@@ -646,22 +695,22 @@ class Visit:
             self.quote = c.quote(t)
         elif action == "start_watch":
             self.notice = c.start_watch(t)
-            self.camp_changed = c.camp is not None
-            return self.camp_changed
+            self.checkpoint_on_exit = c.camp is not None
+            return self.checkpoint_on_exit
         elif action in ("resume_watch", "leave_watch"):
             self.notice = c.end_watch(t, leave=action == "leave_watch")
-            self.camp_changed = c.camp is None
-            return self.camp_changed
+            self.checkpoint_on_exit = c.camp is None
+            return self.checkpoint_on_exit
         elif action == "field_rest" and self.field:
             patrols, point = self.field
             start = t.hour
             self.notice = patrols.field_rest(point, t, c)
-            self.camp_changed = t.hour != start
-            return self.camp_changed
+            self.checkpoint_on_exit = t.hour != start
+            return self.checkpoint_on_exit
         elif action == "sleep":
             self.notice = c.rest(t)
             if c.camp is not None:
-                self.camp_changed = True
+                self.checkpoint_on_exit = True
                 return True
             self.page, self.index = "town", 0
         else:
@@ -761,6 +810,29 @@ class Visit:
                 lines = [
                     f"Company  {c.cargo[p]}    /    Merchant  {c.stalls[self.market][p]}",
                     f"Pack {c.load}/{CAPACITY}  /  Unit load {WEIGHT[p]}  /  Merchant has {c.cash[self.market]} crowns",
+                ]
+        elif p in ("ferry", "ferry_log", "negotiate", "end_ferry", "sail"):
+            title, scene = FERRY.title, "road"
+            job = c.ferry
+            status = "Accept at Eastbank. No deadline."
+            if job.receipt:
+                status = f"Ferry restored   /   Paid {FERRY.reward} crowns"
+            elif job.branch:
+                status = job.branch.capitalize() + "   /   Ferry closed"
+            elif job.rescue:
+                status = job.rescue.capitalize() + "   /   Return to Eastbank"
+            elif job.accepted is not None:
+                status = "Find the ferryman in Saltwick."
+            if p == "negotiate":
+                status = f"After payment {t.gold - RANSOM} crowns" if t.gold >= RANSOM else "Not enough crowns."
+            if p == "end_ferry":
+                status = "Close permanently? Esc cancels."
+            lines = ["Eastbank quays   /   Rescue", status]
+            if p == "sail":
+                arrive = t.hour + FERRY_HOURS
+                lines = [
+                    f"Greyford   /   Day {1 + arrive // 24} at {arrive % 24:02}:00",
+                    c.ferry_block(t) or f"{FERRY_FARE} crowns   /   {FERRY_HOURS} rations   /   Payroll {c.payroll_at(arrive)}",
                 ]
         elif p in ("escort", "wagon_log", "close_escort"):
             title, scene = WAGON.title, "road"
@@ -884,7 +956,7 @@ class Visit:
         heading = "ROAD TRADER" if self.road else TOWNS[t.town].upper()
         if self.field:
             heading = "FIELD CAMP"
-        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "wagon_log") else heading, 36, 19, 26, GOLD)
+        text(s, "JOURNAL" if p in ("journal", "ledger", "region", "ferry_log", "wagon_log") else heading, 36, 19, 26, GOLD)
         text(s, f"Day {1 + t.hour // 24}    /    {t.hour % 24:02}:00", 440, 22)
         text(s, f"{t.gold} crowns      /      {t.food} rations", 804, 20, 23, GOLD)
         text(s, title, 804, 95, 36, GOLD)
@@ -1050,6 +1122,27 @@ class Visit:
                     outcome = f"{food} rations / {t.gold - total} crowns left"
                 label = "Buy" if buy else "Sell"
                 text(s, f"{label}   /   {outcome}", 804, 381 + 36 * i, 19, GOLD)
+        if p in ("ferry", "ferry_log", "negotiate", "end_ferry", "sail"):
+            details = [
+                f"Defeat the Red Sashes or pay {RANSOM} crowns.",
+                f"Return him to Eastbank for {FERRY.reward} crowns.",
+                "No deposit. No fee if abandoned.",
+                "His return restores the Greyford ferry.",
+            ]
+            if c.ferry.rescue:
+                details[0] = (
+                    "Ransom paid. The ferryman is free."
+                    if c.ferry.rescue == "ransomed" else "Ferryman extracted without ransom."
+                )
+            if c.ferry.branch:
+                details = ([
+                    f"Eastbank to Greyford   /   {FERRY_HOURS} hours",
+                    f"Fare {FERRY_FARE} crowns and {FERRY_HOURS} rations.",
+                    "Wages and deadlines still apply.",
+                    "No road patrols during the crossing.",
+                ] if c.ferry.receipt else ["No payment. The ferry remains closed."])
+            for i, line in enumerate(details):
+                text(s, line, 804, 402 + i * 33, 18, GOLD if not i else PAPER)
         if p in ("escort", "wagon_log", "close_escort"):
             details = [
                 "Take the direct road from Greyford.",
@@ -1097,7 +1190,8 @@ class Visit:
                 "No fee for refusal, abandonment or late return.",
             ]
             for i, line in enumerate(details):
-                text(s, line, 804, 402 + i * 33, 18, GOLD if not i else PAPER)
+                y = 450 + i * 24 if p == "journal" else 402 + i * 33
+                text(s, line, 804, y, 18, GOLD if not i else PAPER)
         if c.deadline is not None and not c.paid and p == "town" and len(self.options()) < 6:
             text(
                 s,
@@ -1113,7 +1207,7 @@ class Visit:
             self.notice
             or (
                 "Enter   /   View report     Travel paused"
-                if p in ("journal", "ledger", "region", "wagon_log")
+                if p in ("journal", "ledger", "region", "ferry_log", "wagon_log")
                 else "Number   Open service     /     Esc   Leave"
                 if p == "town"
                 else "Up / Down   Choose      Enter   Select"
@@ -1124,7 +1218,7 @@ class Visit:
             GOLD,
         )
         back = "Leave town   [Esc]" if p == "town" else "Back   [Esc]"
-        if p in ("journal", "ledger", "region", "wagon_log"):
+        if p in ("journal", "ledger", "region", "ferry_log", "wagon_log"):
             back = "Close journal   [Esc]"
         if self.road and p == "market":
             back = "Return to road   [Esc]"
