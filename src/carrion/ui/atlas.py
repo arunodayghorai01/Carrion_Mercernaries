@@ -532,7 +532,9 @@ class Atlas:
             while self.elapsed + 1e-9 >= 1 / TICKS and m.path:
                 self.elapsed = max(0, self.elapsed - 1 / TICKS)
                 self.notice = self.company.pursue(t) if m.pos == XY[t.town] else ""
+                self.patrols.observe(m.pos, t.hour * TICKS + m.ticks)
                 m.tick(t)
+                self.patrols.observe(m.pos, t.hour * TICKS + m.ticks)
                 if not m.path and m.town is not None:
                     t.town = m.town
                     self.march = None
@@ -672,8 +674,10 @@ class Atlas:
                 GOLD if i == (m.town if m else self.target) else PAPER,
             )
         occupied = [pg.Rect(x - 66, y + 10, 132, 33) for x, y in map(self.screen_point, XY)]
+        occupied.append(pg.Rect(center.x - 33, center.y - 69, 75, 79))
         spotted = False
-        for gang in self.patrols.visible(tuple(marker), now):
+        visible = self.patrols.visible(tuple(marker), now)
+        for gang in visible:
             u, v = self.screen_point(gang.location(now))
             alerted = gang.sees(tuple(marker), now)
             spotted |= alerted
@@ -683,7 +687,7 @@ class Atlas:
             if not VIEW.collidepoint(u, v):
                 continue
             offset = 0
-            for shift in (0, 60, -30, 90, -60, -90):
+            for shift in (0, -30, 90, -60, -90, 120, -120, 150):
                 tag = pg.Rect(u - 65, v + shift - 41, 130, 55)
                 if tag.collidelist(occupied) == -1 and VIEW.contains(tag):
                     if shift:
@@ -697,6 +701,28 @@ class Atlas:
             plate = pg.Rect(u - 65, v + offset - 41, 130, 25)
             pg.draw.rect(s, "#501e18", plate, 0, 5)
             label(s, gang.name, *plate.center, 15)
+        if self.zoom == 1.0:
+            for gang, tick in sorted(self.patrols.sightings.items(), key=lambda pair: pair[0].name):
+                age = now - tick / TICKS
+                if gang in visible or gang in self.patrols.defeated or not 0 <= age < 24:
+                    continue
+                u, v = self.screen_point(gang.location(tick / TICKS))
+                if not VIEW.collidepoint(u, v):
+                    continue
+                for shift in (-37, 13, -66, 42):
+                    tag = pg.Rect(u - 91, v + shift, 182, 24)
+                    if VIEW.contains(tag) and tag.collidelist(occupied) == -1:
+                        clear = pg.Rect(u - 7, v - 7, 14, 14).collidelist(occupied) == -1
+                        occupied.append(tag)
+                        if clear:
+                            pg.draw.circle(s, PAPER, (u, v), 7, 2)
+                            pg.draw.line(s, PAPER, (u, v), tag.center)
+                        pg.draw.rect(s, INK, tag, 0, 5)
+                        if not clear:
+                            pg.draw.circle(s, PAPER, (tag.left + 10, tag.centery), 5, 1)
+                        when = f"{int(age)}h ago" if age >= 1 else "<1h ago"
+                        label(s, f"{gang.name} / {when}", *tag.center, 15)
+                        break
         x, y = self.screen_point(marker)
         s.blit(self.wagon, (x - 32, y - 27))
         for i, (dx, dy) in enumerate(((19, -9), (30, 1), (12, 5))):

@@ -43,3 +43,7 @@ The schema 18 fixture in tests/fixtures/blackwater-v18.json covers migration, de
 ## Schema 20 wagon escort
 
 Schema 19 and earlier receive an unaccepted Charcoal for the Wall offer. The stable charcoal:1 record preserves acceptance, optional raid, road arrival and receipt in order. A raid halves the provisional delivery fee. Only Highwatch pays, once. Decline and abandonment close the offer without a reward. Migration tests use tests/fixtures/blackwater-v19.json. Keep a separate older save for use in older builds.
+
+## Schema 21 - regional patrol sightings
+
+Store the last visible simulation tick per patrol ID during road and free travel. Reconstruct the historical location using the deterministic patrol route at that tick. Hidden patrols never update the record. Reject unknown IDs, defeated patrols and future ticks. A hollow regional marker lasts 24 hours (provisional) and has no combat action. Older saves start without observations. See tests/fixtures/blackwater-v20.json. Keep a copy of saves for older builds.

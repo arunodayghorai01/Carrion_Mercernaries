@@ -333,3 +333,7 @@ Archived f6e6ae19477aa806bba5f93aaba52607640a95bc into build/source-f6e6ae194. V
 ## 2026-12-27 - UX-01 fresh Windows source installation
 
 Verified f6e6ae194 from its archive in a new venv under build/source-f6e6ae194/install using Python 3.12.14 directly (py unavailable). pygame-ce 2.5.9. Main campaign entry worked before dev extras. 279 distinct focused tests passed after dev extras, plus Ruff and pip check. Exact groups in plans/UX-01.md. Synthetic SDL only. Physical input, visible 1080p, audio hardware, packaged WASM and full-suite review remain outstanding.
+
+## 2026-12-27 - CAM-02 regional sighting memory / SAVE-01 schema 21
+
+Road and free travel record only visible patrols at simulation steps. Regional hollow markers use historical patrol ticks and expire after a provisional 24 hours. No combat action added. Fixed a banner overlap at Greyford. Checked v20 fixture migration, desktop and browser bridge recovery, invalid tick and ID rejection, woodland concealment, victory removal, expiry, zoom and 1x/4x free march parity. Inspected 800x450 and 1280x720 renders. 138 focused tests passed per working and isolated copy including desktop and staged browser loops. Ruff and pip check passed. The fresh install evidence above predates schema 21. Next check route discovery and overview behavior.

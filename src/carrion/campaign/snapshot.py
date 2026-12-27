@@ -23,7 +23,7 @@ from .supply import Lane, lanes
 from .travel import ROADS, TOWNS, Journey
 
 GANG_IDS = dict(zip(("wolves", "knives", "rats", "crows", "sashes", "hounds"), GANGS, strict=True))
-VERSION = {"schema": 20, "world": "blackwater-vale", "roads": 1, "rules": 1}
+VERSION = {"schema": 21, "world": "blackwater-vale", "roads": 1, "rules": 1}
 
 
 @dataclass
@@ -54,6 +54,7 @@ class Snapshot:
             waypoint=self.waypoint,
             patrols={
                 "passed": p.passed,
+                "sightings": {ids[g]: tick for g, tick in p.sightings.items() if g not in p.defeated},
                 "contact": ids[p.contact] if p.contact else None,
                 "defeated": sorted(ids[g] for g in p.defeated),
                 "avoided": sorted(ids[g] for g in p.avoided),
@@ -305,6 +306,9 @@ def decode(raw: str) -> Snapshot:
             data["schema"] = 19
         if type(data["schema"]) is int and data["schema"] == 19:
             data["schema"] = 20
+        if type(data["schema"]) is int and data["schema"] == 20:
+            data["patrols"]["sightings"] = {}
+            data["schema"] = 21
         for key, expected in VERSION.items():
             value = data[key]
             if type(value) is not type(expected) or value != expected:
@@ -350,6 +354,12 @@ def decode(raw: str) -> Snapshot:
             passed=p["passed"],
         )
         check(patrols.contact not in patrols.defeated)
+        check(isinstance(p["sightings"], dict))
+        now = trip.hour * TICKS + (march.ticks if march else 0)
+        for key, tick in p["sightings"].items():
+            gang = GANG_IDS[key]
+            check(gang not in patrols.defeated)
+            patrols.sightings[gang] = number(tick, now)
         party = company(data["company"], trip.hour, GANG_IDS["sashes"] in patrols.defeated)
         if party.camp is not None:
             camp = party.camp

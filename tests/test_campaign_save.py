@@ -1751,3 +1751,58 @@ def test_picker_quick_recovery_collision_and_stale_confirmation(tmp_path):
     assert restored.quick and restored.recovered
     assert restored.state.trip.gold == a.trip.gold - 5
     assert slots(path, CAMPAIGN)[0].manual
+
+
+def test_last_seen_markers_migration_visibility_and_storage(tmp_path, monkeypatch):
+    from pathlib import Path
+    from unittest.mock import Mock
+
+    from carrion.campaign.browser_save import recover, validate
+    from carrion.campaign.overland import TICKS
+    from carrion.ui import atlas
+
+    fixture = Path(__file__).parent / "fixtures/blackwater-v20.json"
+    old = fixture.read_text(encoding="utf8")
+    assert json.loads(old)["schema"] == 20
+    a = Atlas()
+    a.restore(decode(old), False)
+    assert not a.patrols.sightings
+    press(a, pg.K_x, pg.K_RIGHT, pg.K_RETURN)
+    a.update(6)
+    rats = GANGS[2]
+    assert a.patrols.sightings[rats] == 8 * TICKS
+    assert rats not in a.patrols.visible(XY[a.trip.town], a.trip.hour)
+    body = a.snapshot().encode()
+    db = tmp_path / "seen.db"
+    save(db, a.snapshot())
+    assert load(db)[0].encode() == body
+    record = {"kind": "quick", "slot": "", "revision": 1, "body": body}
+    a.restore(recover([record], "quick").snapshot, False)
+    for bad in ({"rats": 14 * TICKS + 1}, {"rats": False}, {"unknown": 1}, []):
+        raw = json.loads(body)
+        raw["patrols"]["sightings"] = bad
+        assert not validate(json.dumps(raw))
+    pg.font.init()
+    label = Mock(wraps=atlas.label)
+    monkeypatch.setattr(atlas, "label", label)
+    screen = pg.Surface((1280, 720))
+
+    def notes():
+        label.reset_mock()
+        a.draw(screen)
+        return [c.args[1] for c in label.call_args_list if "ago" in str(c.args[1])]
+
+    assert "Mill Rats / 6h ago" in notes()
+    assert a.snapshot().encode() == body and not a.patrols.contact
+    a.zoom = 1.25
+    assert not notes()
+    a.zoom = 1.0
+    a.trip.hour = 32
+    assert not any("Mill Rats" in note for note in notes())
+    patrols = Patrols()
+    patrols.observe((745, 310), 7 * TICKS)
+    patrols.observe((695, 378), 7 * TICKS + 1)
+    assert patrols.sightings[GANGS[0]] == 7 * TICKS
+    patrols.contact = GANGS[0]
+    patrols.resolve(a.trip, "Victory")
+    assert GANGS[0] not in patrols.sightings

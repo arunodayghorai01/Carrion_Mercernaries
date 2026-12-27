@@ -7,7 +7,7 @@ from carrion.combat.duel import Fighter
 from carrion.combat.skirmish import Battle
 
 from .company import CANDIDATES, FOUNDERS, Company
-from .overland import Point, bank, clear_view, road_point, sight
+from .overland import TICKS, XY, Point, bank, clear_view, road_point, sight
 from .travel import Journey, route
 
 
@@ -52,6 +52,12 @@ class Patrols:
     passed: bool = False
 
     avoided: set[Gang] = field(default_factory=set)
+
+    sightings: dict[Gang, int] = field(default_factory=dict)
+
+    def observe(self, point: Point, tick: int) -> None:
+        for gang in self.visible(point, tick / TICKS):
+            self.sightings[gang] = tick
 
     def visible(self, point: Point, hour: float) -> list[Gang]:
         return [
@@ -124,7 +130,11 @@ class Patrols:
         if self.contact or not t.stops:
             return
         a, b = t.town, t.stops[0]
+        self.observe(road_point(a, b, t.progress), t.hour * TICKS)
         t.tick()
+        self.observe(
+            road_point(a, b, t.progress) if t.progress else XY[t.town], t.hour * TICKS
+        )
         if not t.progress:
             self.passed = False
             return
@@ -146,6 +156,7 @@ class Patrols:
             return ""
         if outcome == "Victory":
             self.defeated.add(gang)
+            self.sightings.pop(gang, None)
             t.gold += gang.reward
             note = f"Road cleared. +{gang.reward} crowns"
         elif outcome == "Evade":
