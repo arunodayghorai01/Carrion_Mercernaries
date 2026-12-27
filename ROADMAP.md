@@ -341,3 +341,7 @@ Road and free travel record only visible patrols at simulation steps. Regional h
 ## 2026-12-27 - CAM-02 travelled ground / SAVE-01 schema 22
 
 Regional haze now distinguishes travelled corridors while town labels and route planning remain usable. Sightings dim with age. A version 21 fixture retained sighting times and began with empty travel history. Checked 1x/4x road parity, browser bridge and desktop round trips, malformed cells, and concealment even with the entire grid travelled. Inspected both play sizes. 139 focused tests passed per copy including desktop and staged browser loops, Ruff and pip check passed. Next verify the latest schema from a clean archive. No changes to actual patrol vision or battle rules.
+
+## 2026-12-27 - CAM-04 recruit skill comparison and schema 22 export check
+
+The fresh archive of 9d8a5717d passed 281 distinct focused tests and Ruff under the prior clean environment (Python 3.12.14, pygame-ce 2.5.9). Verified imports in that tree. Separately, recruit comparison now shows equipped skill, range, AP, two-hand restrictions and exact payday. Checked Beric against recovering reserve Ines and the founding swordsman before hiring and opening equipment. Reviewed 800x450 and 1280x720. 139 focused tests passed per copy after the UI change, Ruff and pip check passed. Optional local concept art remains outside the checkpoint. Next audit remaining merchant quote acceptance and display.

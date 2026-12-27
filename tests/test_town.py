@@ -398,7 +398,14 @@ def test_recruit_comparison_and_equipment_handoff(monkeypatch):
     a.visit.draw(pg.Surface((1280, 720)), pg.Surface((754, 648)))
     assert "Ines Vale   /   Reserve" in labels
     assert "Recovering   /   Loyalty +0   /   Daily wage 4" in labels
-    assert "Day 2 payroll   /   10 crowns   /   56 left" in labels
+    assert "Day 2 at 06:00   /   Payroll 10   /   56 left" in labels
+    assert "Long Shot   /   6 AP   /   Range 2-6" in labels
+    assert "Long Thrust   /   4 AP   /   Range 2-3" in labels
+    labels.clear()
+    press(pg.K_RIGHT)
+    a.visit.draw(pg.Surface((1280, 720)), pg.Surface((754, 648)))
+    assert sum("Two hands / no shield" in line for line in labels) == 2
+    assert "Feint   /   4 AP   /   Range 1" in labels
     assert a.snapshot().encode() == before
     press(pg.K_RETURN, pg.K_RETURN, pg.K_DOWN, pg.K_RETURN)
     assert a.visit.page == "kit" and a.visit.selected == "beric"

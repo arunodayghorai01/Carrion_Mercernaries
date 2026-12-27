@@ -39,7 +39,8 @@ from carrion.campaign.contracts import ROLL, SASH, WAGON
 from carrion.campaign.snapshot import GANG_IDS
 from carrion.campaign.supply import ORIGINS
 from carrion.campaign.travel import TOWNS, Journey
-from carrion.combat.gear import DEFAULTS
+from carrion.combat.duel import SKILLS
+from carrion.combat.gear import DEFAULTS, WEAPONS
 
 ART = Path(__file__).resolve().parents[3] / "assets/campaign/concepts/blackwater-vale"
 GOLD, PAPER, INK = "#e6bb75", "#f2e5cd", "#191b1b"
@@ -152,6 +153,16 @@ def regional_report(c: Company) -> list[str]:
         details.append(f"Council relief expected day {1 + end // 24}, {end % 24:02}:00")
     details += [inbound(c, 1), inbound(c, 0)]
     return details
+
+
+def kit_summary(weapon: str, suit: str, shield: str) -> tuple[str, str]:
+    offhand = "Two hands / no shield" if weapon in ("Claymore", "Bow") else f"Shield {shield}"
+    skill = SKILLS[WEAPONS[weapon].style]
+    reach = str(skill.reach) if skill.minimum == skill.reach else f"{skill.minimum}-{skill.reach}"
+    return (
+        f"{weapon}   /   {suit}   /   {offhand}",
+        f"{skill.name}   /   {skill.ap} AP   /   Range {reach}",
+    )
 
 
 def member_name(key: str) -> str:
@@ -873,23 +884,24 @@ class Visit:
             text(s, second, 804, 546, 18)
         if p in CANDIDATES:
             joined = p in c.hired
-            weapon, suit, shield = c.kit(p) if joined else DEFAULTS[r.kind]
-            offhand = "Two hands / no shield" if weapon in ("Claymore", "Bow") else f"Shield {shield}"
-            text(s, f"{weapon}   /   {suit}   /   {offhand}", 804, 349, 18, GOLD)
+            kit, skill = kit_summary(*(c.kit(p) if joined else DEFAULTS[r.kind]))
+            text(s, kit, 804, 344, 18, GOLD)
+            text(s, skill, 804, 370, 18)
             pay = c.dawn_payroll(t) + (0 if joined else r.wage)
             remaining = t.gold - (0 if joined else r.fee) - pay
             result = f"{remaining} left" if remaining >= 0 else f"short by {-remaining}"
-            text(s, f"Day {1 + c.next_pay // 24} payroll   /   {pay} crowns   /   {result}", 804, 381, 18)
+            text(s, f"Day {1 + c.next_pay // 24} at {c.next_pay % 24:02}:00   /   Payroll {pay}   /   {result}", 804, 396, 18)
             if not joined:
-                text(s, "Fit for duty   /   Starting loyalty +0", 804, 411, 18)
+                text(s, "Fit for duty   /   Starting loyalty +0", 804, 422, 18)
                 other = c.members[self.compare_index]
                 status = "Reserve" if other in c.reserves else "Formation"
                 text(s, f"{member_name(other)}   /   {status}", 804, 460, 19, GOLD)
-                weapon, suit, shield = c.kit(other)
-                text(s, f"{weapon}   /   {suit}   /   Shield {shield}", 804, 492, 18)
+                kit, skill = kit_summary(*c.kit(other))
+                text(s, kit, 804, 488, 18)
+                text(s, skill, 804, 514, 18)
                 health = "Recovering" if other in c.recovering else "Fit"
                 wage = CANDIDATES[other].wage if other in CANDIDATES else 0
-                text(s, f"{health}   /   Loyalty {c.loyalty(other):+d}   /   Daily wage {wage}", 804, 524, 18)
+                text(s, f"{health}   /   Loyalty {c.loyalty(other):+d}   /   Daily wage {wage}", 804, 540, 18)
         if p in PRICES:
             ask, bid = c.price(p, self.market)
             maximum, sale = c.limits(t, p)
